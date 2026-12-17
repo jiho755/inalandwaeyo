@@ -156,3 +156,5 @@ export async function device(browser, store, { w = 360, h = 800, date = new Date
 let pass = 0, fail = 0;
 export const ok = (c, name, extra) => { if (c) { pass++; console.log('PASS', name); } else { fail++; console.log('FAIL', name, extra === undefined ? '' : (typeof extra === 'string' ? extra : JSON.stringify(extra))); } };
 export const summary = () => { console.log(`\n${pass} passed, ${fail} failed`); return fail; };
+
+export async function bulkAdd(page, text) { await page.locator('button[data-fk=bulkopen]').click(); await page.locator('#bulk').fill(text); await page.locator('dialog[open] button[data-fk=addbulk]').click(); }

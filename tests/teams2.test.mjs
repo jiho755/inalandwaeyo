@@ -1,4 +1,4 @@
-import { chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 7000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -70,7 +70,7 @@ ok(document_ok(await p.evaluate(() => document.activeElement && document.activeE
 function document_ok(id) { return id === 'newMember'; }
 await p.locator('#newMember').fill('이도윤'); await p.locator('#newMember').press('Enter'); await dlgBtn(p, '다른 사람이에요');
 r = await root(p); ok(r.teams[1].members.find(m => m.name === '이도윤').personId !== r.teams[0].members.find(m => m.name === '이도윤').personId, 'different person (same name) gets a new personId');
-await p.locator('#bulk').fill('최민준\n정하은\n새사람\n'); await p.locator('button[data-fk=addbulk]').click();
+await p.locator('button[data-fk=bulkopen]').click(); await p.locator('#bulk').fill('최민준\n정하은\n새사람\n'); await p.locator('dialog[open] button[data-fk=addbulk]').click();
 ok((await p.locator('dialog[open]').innerText()).includes('최민준') && (await p.locator('dialog[open]').innerText()).includes('정하은') && !(await p.locator('dialog[open]').innerText()).includes('새사람'), 'pasted list: one screen for the names found elsewhere');
 await p.locator('button[data-fk="diff:1"]').click(); await dlgBtn(p, '더하기');
 r = await root(p); const cm = r.teams[1].members;
@@ -79,15 +79,15 @@ await p.locator('#newMember').fill('박지우'); await p.locator('#newMember').p
 ok((await p.locator('dialog[open]').innerText()).includes('같은 이름이 있어요') && (await p.locator('dialog[open] input').inputValue()) === '박지우B', 'duplicate inside a team asks for a label (박지우B)');
 await dlgBtn(p, '이 이름으로 더하기');
 ok((await root(p)).teams[1].members.some(m => m.name === '박지우B'), 'labelled member added');
-ok((await p.locator('main').innerText()).includes('미디어팀도 해요'), 'member row shows "미디어팀도 해요"');
+ok((await p.locator('.mrow .tag', { hasText: '미디어팀' }).count()) >= 1, 'member row shows the other team as a small tag');
+await p.locator('.mrow', { hasText: '박지우' }).first().click(); ok((await p.locator('dialog[open]').innerText()).includes('미디어팀도 해요'), 'edit dialog says "미디어팀도 해요"'); await dlgBtn(p, '취소');
 // 이름 바꾸기: 두 팀에서 함께
-const inp = p.locator('input[aria-label="팀원 이름"]', { hasText: '' }).filter({ has: p.locator('xpath=.') });
-await p.locator('input[aria-label="팀원 이름"]').nth(0).fill('김서연2'); await p.locator('input[aria-label="팀원 이름"]').nth(0).blur();
+await p.locator('.mrow', { hasText: '김서연' }).first().click(); await p.fill('#editName', '김서연2'); await dlgBtn(p, '저장');
 ok((await p.locator('dialog[open]').innerText()).includes('다른 팀에서도 바꿀까요?'), 'renaming a shared person offers to rename in both teams');
 await dlgBtn(p, '모두 바꾸기');
 r = await root(p); ok(r.teams[0].members.some(m => m.name === '김서연2') && r.teams[1].members.some(m => m.name === '김서연2'), 'renamed in both teams');
-await p.locator('input[aria-label="팀원 이름"]').nth(1).fill('김서연2'); await p.locator('input[aria-label="팀원 이름"]').nth(1).blur();
-ok((await txt(p)).includes('이미 있어요'), 'rename to an existing name in the team is refused with a hint');
+await p.locator('.mrow', { hasText: '윤서아' }).first().click(); await p.fill('#editName', '김서연2'); await dlgBtn(p, '저장');
+ok((await p.locator('dialog[open]').innerText()).includes('이미 있어요'), 'rename to an existing name in the team is refused with a hint'); await dlgBtn(p, '취소');
 
 /* ===== 지우기: 빈자리, 이름 흔적, 되돌리기 ===== */
 await open(p, 't_media');
@@ -95,7 +95,7 @@ r = await root(p); const del = r.teams[0].members.find(m => m.name === '황예�
 // 지난 달 기록 만들기: 2026-11 에 황예진을 넣어 둬요
 await p.evaluate(([id]) => { const t = window.__rota.getRoot().teams[0]; t.plan['2026-11-01'] = { r1: [{ m: id, lock: false }] }; }, [del.id]);
 const hasSlot = Object.keys(r.teams[0].plan).filter(d => idsOn(r.teams[0], d).includes(del.id));
-await p.locator(`button[data-fk="mdel:${del.id}"]`).click();
+await p.locator(`button[data-fk="medit:${del.id}"]`).click(); await p.locator('dialog[open] button[data-fk=mdel]').click();
 const dd = await p.locator('dialog[open]').innerText();
 ok(dd.includes('황예진') && dd.includes('빈자리') && /\d자리/.test(dd), 'delete confirm names the slots that become empty', dd);
 await dlgBtn(p, '지우기');

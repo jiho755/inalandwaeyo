@@ -1,4 +1,4 @@
-import { chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -36,7 +36,7 @@ await tab(lp, '설정');
 await lp.locator('#teamName').fill('미디어팀'); await lp.locator('#teamName').blur();
 for (const r of ['자막', '카메라', '음향']) { await lp.locator('#newRole').fill(r); await lp.locator('#newRole').press('Enter'); }
 await tab(lp, '팀원');
-await lp.locator('#bulk').fill(NAMES.join('\n')); await click(lp, '한꺼번에 더하기');
+await bulkAdd(lp, NAMES.join('\n'));
 ok(await until(() => { const d = store.get('leaders/u1'); return d && cj('u1').members.length === 8 && cj('u1').team === '미디어팀'; }, 6000), 'new team is saved to leaders/u1 (debounced)');
 ok((await lp.locator('#syncline').innerText()) === '저장했어요' || await until(async () => (await lp.locator('#syncline').innerText()) === '저장했어요'), 'status after save');
 const rev1 = store.get('leaders/u1').rev;
@@ -311,7 +311,7 @@ await lp3.close();
 /* ===== 17. 링크 만들기는 로그인이 필요 ===== */
 const L4 = await device(browser, store); const lp4 = L4.page;
 await lp4.goto(base); await lp4.waitForSelector('.sample'); await click(lp4, '새로 시작'); await click(lp4, '새로 시작', 'dialog[open]');
-await tab(lp4, '설정'); await lp4.locator('#newRole').fill('자막'); await lp4.locator('#newRole').press('Enter'); await tab(lp4, '팀원'); await lp4.locator('#bulk').fill('가나\n다라'); await click(lp4, '한꺼번에 더하기');
+await tab(lp4, '설정'); await lp4.locator('#newRole').fill('자막'); await lp4.locator('#newRole').press('Enter'); await tab(lp4, '팀원'); await bulkAdd(lp4, '가나\n다라');
 await tab(lp4, '못 하는 날'); await click(lp4, '링크 만들기');
 ok((await lp4.locator('dialog[open]').innerText()).includes('로그인이 필요해요'), 'link needs login -> sends to sign-in');
 await lp4.close();

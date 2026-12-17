@@ -396,7 +396,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.locator('button[aria-label="카메라 필요 인원 늘리기"]').click();
   ok((await page.evaluate(() => Object.entries(window.__rota.getState().plan).every(([d, e]) => e.r2.length === (d === '2027-01-17' ? 4 : 3)))), 'plan grows');
   await clickText(page, '팀원', 'nav'); await page.locator('button[data-fk="tcard:t_media"]').click();
-  await page.locator('button[aria-label="강현우 지우기"]').click();
+  await page.locator('button[data-fk="medit:m6"]').click(); await page.locator('dialog[open] button[data-fk=mdel]').click();
   ok(await page.locator('dialog[open]').count() === 1, 'delete asks confirmation');
   await clickText(page, '지우기', 'dialog');
   const cl = await page.evaluate(() => { const s = window.__rota.getState(); return !s.members.some(m => m.id === 'm6') && !s.off.m6 && !JSON.stringify(s.plan).includes('"m6"') && s.gone.some(g => g.id === 'm6'); });
@@ -421,8 +421,8 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.locator('#newRole').fill('건반'); await page.locator('#newRole').press('Enter');
   await page.locator('button[aria-label="건반 필요 인원 늘리기"]').click();
   await clickText(page, '팀원', 'nav');
-  await page.locator('#bulk').fill('가나다, 라마바\n<img src=x onerror=1>\n사아자');
-  await clickText(page, '한꺼번에 더하기');
+  await page.locator('button[data-fk=bulkopen]').click(); await page.locator('#bulk').fill('가나다, 라마바\n<img src=x onerror=1>\n사아자');
+  await page.locator('dialog[open] button[data-fk=addbulk]').click();
   ok((await page.evaluate(() => window.__rota.getState().members.length)) === 4, 'bulk add 4 members');
   ok((await page.locator('main img').count()) === 0 && (await page.locator('img').count()) === 0, 'img name inert (no img element)');
   await page.locator('#newMember').fill('차카타'); await page.locator('#newMember').press('Enter');

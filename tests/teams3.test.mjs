@@ -83,7 +83,7 @@ ok((await mp.locator('.duty .d').first().innerText()).includes('1월 10일'), 't
 await tab(p, '순번표'); await p.getByRole('button', { name: '답 다시 받기' }).click(); await dlgBtn(p, '다시 받기');
 ok(await until(() => { const d = store.get('polls/' + pid); return d.status === 'open' && !Object.values(d.members).includes('번개'); }), 'reopen drops the temp from the poll again');
 // 정식 팀원으로
-await plist(p); await p.locator('button[data-fk="tcard:t1"]').click(); await p.locator('button[data-fk="tpromote:' + tid + '"]').click(); await dlgBtn(p, '정식 팀원으로 바꾸기');
+await plist(p); await p.locator('button[data-fk="tcard:t1"]').click(); await p.locator('button[data-fk="tedit:' + tid + '"]').click(); await p.locator('dialog[open] button[data-fk=tpromote]').click(); await dlgBtn(p, '정식 팀원으로 바꾸기');
 r = await root(p); const nm = r.teams[0].members.find(x => x.name === '번개');
 ok(nm && nm.id !== tid && !r.teams[0].temps.some(x => x.id === tid) && r.teams[0].plan['2027-01-10'].r1[0].m === nm.id, 'promote: regular member created, existing assignment remapped');
 await tab(p, '순번표'); await tab(p, '팀원'); await p.locator('button[data-fk=undo]').count();
@@ -92,7 +92,7 @@ await p.evaluate(() => document.querySelector('[data-fk=undo]') && 0);
 await tab(p, '순번표'); await p.locator('button[data-fk=undo]').click();
 r = await root(p); ok(r.teams[0].temps.some(x => x.id === tid) && !r.teams[0].members.some(x => x.name === '번개') && r.teams[0].plan['2027-01-10'].r1[0].m === tid, 'undo promote restores the temp and its slot');
 // 지우기 / 날짜 빼기
-await plist(p); await p.locator('button[data-fk="tcard:t1"]').click(); await p.locator('button[data-fk="tdel:' + tid + '"]').click();
+await plist(p); await p.locator('button[data-fk="tcard:t1"]').click(); await p.locator('button[data-fk="tedit:' + tid + '"]').click(); await p.locator('dialog[open] button[data-fk=tdel]').click();
 ok((await p.locator('dialog[open]').innerText()).includes('1자리가 빈자리'), 'delete temp confirm says slots become empty'); await dlgBtn(p, '지우기');
 r = await root(p); ok(!r.teams[0].temps.some(x => x.id === tid) && r.teams[0].plan['2027-01-10'].r1[0].m === null, 'deleting a temp empties their slots');
 await tab(p, '순번표'); await p.locator('button[data-fk=undo]').click();
@@ -139,7 +139,7 @@ ok(p.errs.length === 0 && mp.errs.length === 0, 'no errors (temps)', [p.errs, mp
   };
   for (const t of ['순번표', '못 하는 날', '팀원', '설정']) { await tab(sp, t); await audit(t + ' (tab bar has 4 tabs)'); }
   await plist(sp); await audit('team cards, long names'); await sp.locator('button[data-fk="tcard:t1"]').click(); await audit('team detail, 24 members');
-  ok((await sp.locator('#msearch').count()) === 1, 'search box appears above 15 members'); await sp.fill('#msearch', '23'); ok((await sp.locator('input[aria-label="팀원 이름"]').count()) < 24, 'search filters the list');
+  ok((await sp.locator('#msearch').count()) === 1, 'search box appears above 15 members'); await sp.fill('#msearch', '23'); ok((await sp.locator('.mrow').count()) < 24, 'search filters the list');
   await sp.fill('#msearch', '');
   await sp.locator('nav button', { hasText: '순번표' }).click(); await sp.locator('button[data-fk=tsw]').first().click(); await audit('team menu open');
   ok(true, 'done'); await sp.keyboard.press('Escape');

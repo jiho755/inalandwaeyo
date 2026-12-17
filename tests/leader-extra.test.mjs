@@ -1,4 +1,4 @@
-import { chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 7000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -10,7 +10,7 @@ const seedTeam = async p => { // 새로 시작 + 팀원
   await p.locator('main button', { hasText: '새로 시작' }).first().click(); await p.locator('dialog[open] button', { hasText: '새로 시작' }).click();
   await tab(p, '설정'); await p.locator('#teamName').fill('미디어팀'); await p.locator('#teamName').blur();
   await p.locator('#newRole').fill('자막'); await p.locator('#newRole').press('Enter');
-  await tab(p, '팀원'); await p.locator('#bulk').fill('가나\n다라\n마바'); await p.locator('main button', { hasText: '한꺼번에 더하기' }).click(); await tab(p, '설정');
+  await tab(p, '팀원'); await bulkAdd(p, '가나\n다라\n마바'); await tab(p, '설정');
 };
 
 /* 1. 카카오톡 인앱 브라우저: 로그인 대신 안내 */

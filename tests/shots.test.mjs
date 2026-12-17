@@ -1,5 +1,5 @@
 // 스크린샷(390x844) + 360px 넘침/글자 크기/터치 크기 점검
-import { chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 7000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -24,7 +24,7 @@ async function run(scheme) {
   await p.locator('main button', { hasText: '새로 시작' }).first().click(); await p.locator('dialog[open] button', { hasText: '새로 시작' }).click();
   await tab(p, '설정'); await p.locator('#teamName').fill('미디어팀'); await p.locator('#teamName').blur();
   for (const r of ['자막', '카메라', '음향']) { await p.locator('#newRole').fill(r); await p.locator('#newRole').press('Enter'); }
-  await tab(p, '팀원'); await p.locator('#bulk').fill('김서연\n이도윤\n박지우\n최민준\n정하은\n강현우'); await p.locator('main button', { hasText: '한꺼번에 더하기' }).click();
+  await tab(p, '팀원'); await bulkAdd(p, '김서연\n이도윤\n박지우\n최민준\n정하은\n강현우');
   await tab(p, '설정'); await p.locator('#tStart').fill('09:00'); await p.locator('#tEnd').fill('12:00'); await p.locator('#place').fill('본당 2층 미디어실'); await p.locator('#place').blur();
   await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + 'l-2-team' + sfx + '.png' }); await audit(p, 'team ' + scheme);
   ok(!(await p.evaluate(() => document.body.innerText)).split('\n').includes('null'), 'team ' + scheme + ': null 글자가 안 보임');
