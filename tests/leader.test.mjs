@@ -3,7 +3,7 @@ import fs from 'node:fs';
 const require = createRequire('/opt/npm-tools/node_modules/');
 const { chromium } = require('playwright');
 
-const FILE = 'file:///home/claude/service-rota/index.html';
+const FILE = new URL('../index.html', import.meta.url).href;
 let pass = 0, fail = 0;
 const ok = (c, name, extra) => { if (c) { pass++; console.log('PASS', name); } else { fail++; console.log('FAIL', name, extra ?? ''); } };
 

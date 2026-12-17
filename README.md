@@ -3,8 +3,8 @@
 모임이나 단체의 팀장이 한 달 역할 배정을 짜고, 팀원은 링크 하나로 안 되는 날을 답하는 웹 앱이에요.
 GitHub Pages로 올리고, 저장과 답 받기는 Firebase(Firestore, 구글 로그인)를 써요.
 
-- 팀장 앱: `https://jiho755.github.io/service-rota/`
-- 팀원 링크: `https://jiho755.github.io/service-rota/r/#<링크번호>` (팀장 앱이 만들어 줘요)
+- 팀장 앱: `https://jiho755.github.io/mateunjari/`
+- 팀원 링크: `https://jiho755.github.io/mateunjari/r/#<링크번호>` (팀장 앱이 만들어 줘요)
 
 ## 폴더 구조
 
