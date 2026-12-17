@@ -72,12 +72,12 @@ await p.locator('#newMember').fill('이도윤'); await p.locator('#newMember').p
 r = await root(p); ok(r.teams[1].members.find(m => m.name === '이도윤').personId !== r.teams[0].members.find(m => m.name === '이도윤').personId, 'different person (same name) gets a new personId');
 await p.locator('button[data-fk=bulkopen]').click(); await p.locator('#bulk').fill('최민준\n정하은\n새사람\n'); await p.locator('dialog[open] button[data-fk=addbulk]').click();
 ok((await p.locator('dialog[open]').innerText()).includes('최민준') && (await p.locator('dialog[open]').innerText()).includes('정하은') && !(await p.locator('dialog[open]').innerText()).includes('새사람'), 'pasted list: one screen for the names found elsewhere');
-await p.locator('button[data-fk="diff:1"]').click(); await dlgBtn(p, '더하기');
+await p.locator('button[data-fk="diff:1"]').click(); await dlgBtn(p, '추가');
 r = await root(p); const cm = r.teams[1].members;
 ok(cm.find(m => m.name === '최민준').personId === r.teams[0].members.find(m => m.name === '최민준').personId && cm.find(m => m.name === '정하은').personId !== r.teams[0].members.find(m => m.name === '정하은').personId && cm.some(m => m.name === '새사람'), 'default same person, per-name override, plain names just added');
 await p.locator('#newMember').fill('박지우'); await p.locator('#newMember').press('Enter');
 ok((await p.locator('dialog[open]').innerText()).includes('같은 이름이 있어요') && (await p.locator('dialog[open] input').inputValue()) === '박지우B', 'duplicate inside a team asks for a label (박지우B)');
-await dlgBtn(p, '이 이름으로 더하기');
+await dlgBtn(p, '이 이름으로 추가');
 ok((await root(p)).teams[1].members.some(m => m.name === '박지우B'), 'labelled member added');
 ok((await p.locator('.mrow .tag', { hasText: '운영팀' }).count()) >= 1, 'member row shows the other team as a small tag');
 await p.locator('.mrow', { hasText: '박지우' }).first().click(); ok((await p.locator('dialog[open]').innerText()).includes('운영팀도 해요'), 'edit dialog says "운영팀도 해요"'); await dlgBtn(p, '취소');

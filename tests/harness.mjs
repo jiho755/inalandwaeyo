@@ -36,13 +36,13 @@ export function makeStore() {
   function strictPoll(d, uid, tag) {      // 규칙보다 엄격한, 우리 코드가 실제로 보내야 하는 모양
     const bad = [];
     if (JSON.stringify(Object.keys(d).sort()) !== JSON.stringify([...POLL_KEYS].sort())) bad.push('keys');
-    if (!(d.deadline === null || /^\d{4}-\d{2}-\d{2}$/.test(d.deadline))) bad.push('deadline');
+    if (!(d.deadline === null || /^\d{4}-\d{2}-\d{2}(T([01]\d|2[0-3]):[0-5]\d)?$/.test(d.deadline))) bad.push('deadline');
     if (!isMap(d.assignments)) bad.push('assignments');
     if (!(d.time === null || (isMap(d.time) && /^\d{2}:\d{2}$/.test(d.time.start) && /^\d{2}:\d{2}$/.test(d.time.end)))) bad.push('time');
     if (typeof d.place !== 'string' || d.place.length > 60) bad.push('place');
     if (!Object.values(d.members).every(n => typeof n === 'string' && n.length >= 1 && n.length <= 20)) bad.push('member names');
     if (!d.dates.every(x => /^\d{4}-\d{2}-\d{2}$/.test(x) && x.startsWith(d.month))) bad.push('dates');
-    if (d.closesAt !== null) { const p = d.deadline.split('-').map(Number); if (d.closesAt.$ts !== Date.UTC(p[0], p[1] - 1, p[2] + 1) - 9 * 3600e3) bad.push('closesAt kst'); }
+    if (d.closesAt !== null) { const p = d.deadline.slice(0, 10).split('-').map(Number), t = d.deadline.length > 10 ? d.deadline.slice(11).split(':').map(Number) : null; const want = (t ? Date.UTC(p[0], p[1] - 1, p[2], t[0], t[1]) : Date.UTC(p[0], p[1] - 1, p[2] + 1)) - 9 * 3600e3; if (d.closesAt.$ts !== want) bad.push('closesAt kst'); }
     Object.values(d.assignments).forEach(l => l.forEach(a => { if (!(hasOnly(a, ['role', 'memberId', 'name']) && typeof a.role === 'string' && a.memberId in d.members)) bad.push('assignment shape'); }));
     if (bad.length) store.violations.push(tag + ': ' + bad.join(','));
   }
@@ -138,8 +138,8 @@ export function makeStore() {
 
 /* ---------- 기기(브라우저 컨텍스트) 하나 ---------- */
 const FAKE = fs.readFileSync(new URL('./fakesdk.js', import.meta.url), 'utf8');
-export async function device(browser, store, { w = 360, h = 800, date = new Date(2026, 11, 17, 12), user = null, sdk = true, ua, colorScheme } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale: 'ko-KR', acceptDownloads: true, userAgent: ua, colorScheme, permissions: [] });
+export async function device(browser, store, { w = 360, h = 800, date = new Date(2026, 11, 17, 12), user = null, sdk = true, ua, colorScheme, tz, clock = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale: 'ko-KR', timezoneId: tz, acceptDownloads: true, userAgent: ua, colorScheme, permissions: [] });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   if (sdk) {
     await ctx.exposeBinding('__fbCall', (source, op, a) => store.handle(source, op, a));
@@ -150,7 +150,7 @@ export async function device(browser, store, { w = 360, h = 800, date = new Date
   page.errs = [];
   page.on('pageerror', e => page.errs.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') page.errs.push('console: ' + m.text()); });
-  await page.clock.setFixedTime(date);
+  if (clock) await page.clock.install({ time: date }); else await page.clock.setFixedTime(date);
   return { ctx, page };
 }
 let pass = 0, fail = 0;
@@ -158,3 +158,17 @@ export const ok = (c, name, extra) => { if (c) { pass++; console.log('PASS', nam
 export const summary = () => { console.log(`\n${pass} passed, ${fail} failed`); return fail; };
 
 export async function bulkAdd(page, text) { await page.locator('button[data-fk=bulkopen]').click(); await page.locator('#bulk').fill(text); await page.locator('dialog[open] button[data-fk=addbulk]').click(); }
+
+export const syncStatus = p => p.evaluate(() => window.__rota.sync.status);
+export async function setTeamName(p, name) {
+  await p.locator('nav button', { hasText: '팀원' }).click();
+  if (!(await p.locator('#teamName').count())) await p.locator('button[data-fk^="tcard:"]').first().click();
+  await p.locator('#teamName').fill(name); await p.locator('#teamName').blur();
+  await p.locator('nav button', { hasText: '설정' }).click();
+}
+export async function setGather(p, { start, end, place, days }) {
+  await p.locator('nav button', { hasText: '못 하는 날' }).click();
+  if (!(await p.locator('#tStart').count())) await p.locator('button[data-fk=gather]').click();
+  if (start != null) await p.locator('#tStart').fill(start); if (end != null) await p.locator('#tEnd').fill(end);
+  if (place != null) { await p.locator('#place').fill(place); await p.locator('#place').blur(); }
+}

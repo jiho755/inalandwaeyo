@@ -21,6 +21,13 @@ async function newPage(w = 390, h = 844, opts = {}) {
   return page;
 }
 
+async function setTeamName(p, name) {
+  await p.locator('nav button', { hasText: '팀원' }).click();
+  if (!(await p.locator('#teamName').count())) await p.locator('button[data-fk^="tcard:"]').first().click();
+  await p.locator('#teamName').fill(name); await p.locator('#teamName').blur();
+  await p.locator('nav button', { hasText: '설정' }).click();
+}
+
 /* ================= pure logic ================= */
 {
   const page = await newPage();
@@ -237,14 +244,15 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   ok(offTxt.indexOf('링크로 답 받기') < offTxt.indexOf('팀장이 직접 고치기') && offTxt.includes('날짜별로 못 하는 사람'), 'link section first, leader correction after, per-date list stays');
   const histD = await page.evaluate(() => window.__rota.hist());
   await page.locator('#deadline').fill('2026-12-17'); await page.locator('#deadline').blur();
-  ok((await text(page, 'main')).includes('오늘 마감'), 'deadline today');
+  ok((await text(page, 'main')).includes('오늘 오후 11시 59분 마감'), 'deadline today shows the time (old date-only keeps 23:59 until edited)', (await text(page, '#dlstatus')));
   await page.locator('#deadline').fill('2026-12-10'); await page.locator('#deadline').blur();
   ok((await text(page, 'main')).includes('마감 지남'), 'deadline passed');
   ok((await page.evaluate(() => window.__rota.hist())) === histD + 2, 'deadline edits are undoable steps');
   await clickText(page, '마감 없애기');
   ok(!(await text(page, 'main')).includes('마감까지'), 'no deadline status when none');
-  for (let i = 0; i < 3; i++) await clickText(page, '되돌리기');
-  ok((await page.evaluate(() => window.__rota.getState().deadline['2027-01'])) === '2026-12-20', 'undo restores deadline');
+  ok((await page.locator('button[data-fk=undo-off]').count()) === 0, 'no undo button on the off tab');
+  await clickText(page, '배정표', 'nav'); for (let i = 0; i < 3; i++) await clickText(page, '되돌리기'); await clickText(page, '못 하는 날', 'nav');
+  ok((await page.evaluate(() => window.__rota.getState().deadline['2027-01'])) === '2026-12-20', 'undo (from 배정표) restores deadline');
   // leader's own correction: collapsed by default, opens, works
   ok((await page.locator('.chip.mc').count()) === 0, 'leader correction is collapsed by default');
   ok((await text(page, 'main')).includes('링크를 못 여는 분이 있거나 답을 고쳐야 할 때 써요.'), 'hint is shown while collapsed');
@@ -254,8 +262,9 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.locator('.chip.mc', { hasText: '강현우' }).click();
   await page.locator('.dbtn', { hasText: '3일' }).click();
   ok(/20명 중 19명 답했어요/.test(await text(page, 'main')), 'toggling a date marks answered');
-  await clickText(page, '되돌리기');
-  ok(/20명 중 18명 답했어요/.test(await text(page, 'main')), 'toggle undone');
+  await clickText(page, '배정표', 'nav'); await clickText(page, '되돌리기'); await clickText(page, '못 하는 날', 'nav');
+  ok(/20명 중 18명 답했어요/.test(await text(page, 'main')), 'toggle undone (from 배정표)');
+  await page.locator('button[data-fk=hand]').click();
   await page.locator('.chip.mc', { hasText: '조은우' }).click();
   await page.locator('button', { hasText: '다 돼요' }).last().click();
   ok(/20명 중 19명 답했어요/.test(await text(page, 'main')), '다 돼요 marks answered');
@@ -326,7 +335,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   ok(emp.members.length === 0 && emp.roles.length === 0 && !emp.sample, '새로 시작 clears');
   ok((await page.locator('.sample').count()) === 0, 'sample line gone');
   // build from empty (reset lands on the team's member screen)
-  await page.locator('#teamName').fill('공연팀'); await page.locator('#teamName').blur();
+  await setTeamName(page, '공연팀');
   await clickText(page, '설정', 'nav');
   await page.locator('#newRole').fill('진행'); await page.locator('#newRole').press('Enter');
   await page.locator('#newRole').fill('건반'); await page.locator('#newRole').press('Enter');

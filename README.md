@@ -9,7 +9,7 @@ GitHub Pages로 올리고, 저장과 답 받기는 Firebase(Firestore, 구글 �
 ## 폴더 구조
 
 ```
-index.html          팀장 앱 (로그인 없이도 이 폰에서 쓸 수 있어요). 탭 4개: 배정표 / 못 하는 날 / 팀원 / 설정
+index.html          팀장 앱 (로그인 없이도 이 폰에서 쓸 수 있어요). 탭 4개: 배정표 / 못 하는 날(모이는 날, 링크로 답 받기) / 팀원 / 설정(계정, 역할)
 r/index.html        팀원 페이지 (로그인 없음, 검색에 안 나오게 noindex)
 vendor/             Firebase를 묶은 파일 (빌드 결과, 같이 올려요)
 tools/              묶는 도구: package.json, build.mjs, leader-entry.js, member-entry.js
@@ -62,6 +62,8 @@ node tests/shots.test.mjs           # 화면 크기, 글자 크기, 스크린샷
 node tests/teams.test.mjs           # 옮기기(로컬/클라우드+링크), 다른 팀 화면일 때 답 도착, 팀 지우기, 클라우드 쓰기 없음
 node tests/teams2.test.mjs          # 같은 날 다른 팀, 같은 사람 묻기, 이름 겹침/바꾸기, 지우기와 되돌리기
 node tests/teams3.test.mjs          # 임시 멤버, 두 기기 충돌(v2), 360px, 스크린샷(shots3)
+node tests/offtab.test.mjs         # 못 하는 날 탭: 링크로만 받기, 재촉 문구, 직접 고치기
+node tests/gather-deadline.test.mjs # 모이는 날, 답장 마감 날짜+시간(정확한 분, KST 아닌 기기), 저장 토스트
 ```
 
 시험은 Playwright와 Chrome이 필요해요. 가짜 서버(`tests/harness.mjs`)는 `firestore.rules`를 JS로 옮겨서, 페이지가 보내는 모든 쓰기가 규칙의 항목과 형식에 맞는지 검사해요.

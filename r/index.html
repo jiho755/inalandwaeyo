@@ -113,6 +113,7 @@ summary{ min-height:48px; padding:10px 14px; cursor:pointer; font-weight:600; di
   .btn,.day,.nm{ transition:background-color .15s, border-color .15s, color .15s; }
 }
 @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
+body{ word-break:keep-all; overflow-wrap:anywhere; }
 </style>
 </head>
 <body>
@@ -143,7 +144,10 @@ const dowOf = s => { const p = parseD(s); return new Date(p.y, p.m - 1, p.d).get
 const daysIn = (y, m) => new Date(y, m, 0).getDate();
 const todayStr = () => { const n = new Date(); return ymd(n.getFullYear(), n.getMonth() + 1, n.getDate()); };
 const dayDiff = (a, b) => { const x = parseD(a), y = parseD(b); return Math.round((Date.UTC(y.y, y.m - 1, y.d) - Date.UTC(x.y, x.m - 1, x.d)) / 864e5); };
+const kstToday = () => { const k = new Date(Date.now() + 9 * 3600 * 1000); return ymd(k.getUTCFullYear(), k.getUTCMonth() + 1, k.getUTCDate()); };
+const timeKo = t => { const hh = +t.slice(0, 2), mm = +t.slice(3, 5); return (hh < 12 ? '오전 ' : '오후 ') + (hh % 12 || 12) + '시' + (mm ? ' ' + mm + '분' : ''); };
 const shortD = s => { const p = parseD(s); return p.m + '/' + p.d + '(' + DOWS[dowOf(s)] + ')'; };
+const dlShort = dl => shortD(dl.slice(0, 10)) + (dl.length > 10 ? ' ' + timeKo(dl.slice(11, 16)) : '');
 const longD = s => { const p = parseD(s); return p.m + '월 ' + p.d + '일 ' + DOWF[dowOf(s)]; };
 const compact = s => s.replace(/-/g, '');
 const nextDay = s => { const p = parseD(s); const d = new Date(p.y, p.m - 1, p.d + 1); return ymd(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
@@ -306,8 +310,8 @@ function deadlineText() {
   const dl = app.data.deadline;
   if (!dl) return { t: '', attn: false };
   if (isClosed()) return { t: '마감이 지났어요', attn: true };
-  const left = dayDiff(todayStr(), dl);
-  return { t: shortD(dl) + '까지 답해 주세요' + (left === 0 ? ' · 오늘 마감이에요' : ''), attn: left === 0 };
+  const left = dayDiff(kstToday(), dl.slice(0, 10));
+  return { t: dlShort(dl) + '까지 답해 주세요' + (left === 0 ? ' · 오늘 마감이에요' : ''), attn: left === 0 };
 }
 
 /* ---------- navigation ---------- */
@@ -343,9 +347,22 @@ async function boot() {
     const d = await backend.pollGet(pid);
     if (pid !== app.pollId) return;
     if (!d) { app.screen = 'gone'; render(); return; }
-    app.data = d;
+    app.data = d; armClose();
   } catch (e) { if (pid === app.pollId) { app.screen = e.code === 'network' ? 'offline' : 'loadfail'; render(); } return; }
   app.screen = 'who'; app.askRemember = true; render();
+}
+// 마감 시각이 되면 다시 열지 않아도 닫혀요
+let closeTimer = 0;
+function armClose() {
+  clearTimeout(closeTimer);
+  const c = app.data && app.data.closesAtMs;
+  if (!c || app.data.status === 'confirmed') return;
+  const left = c - Date.now(); if (left <= 0) return;
+  closeTimer = setTimeout(() => {
+    if (Date.now() < c) { armClose(); return; }
+    if (app.screen === 'pick') app.screen = myAnswer() ? 'done' : 'closed';
+    if (['who', 'pick', 'done', 'closed'].includes(app.screen)) render();
+  }, Math.min(left, 2147483000));
 }
 window.addEventListener('hashchange', boot);
 
@@ -355,7 +372,7 @@ async function recheck(sentName) {
   let d;
   try { d = await backend.pollGet(pid); } catch (e) { return 'network'; }
   if (!d) { app.screen = 'gone'; render(); return 'gone'; }
-  const before = app.data; app.data = d;
+  const before = app.data; app.data = d; armClose();
   if (d.status === 'confirmed') { app.screen = 'mine'; render(); return 'confirmed'; }
   if (d.closesAtMs && Date.now() >= d.closesAtMs) { app.screen = 'closed'; render(); return 'closed'; }
   const set = new Set(d.dates);
@@ -506,7 +523,7 @@ function viewDone() {
   root.append(h('section', { class: 'card' }, h('h2', { text: '보낸 내용' }),
     h('p', { style: 'margin-top:6px', text: off.length ? '안 되는 날: ' + off.map(shortD).join(', ') : '다 돼요' })));
   if (!closed) {
-    root.append(h('p', { class: 'hint', style: 'margin-top:12px', text: app.data.deadline ? shortD(app.data.deadline) + '까지 고칠 수 있어요.' : '' }),
+    root.append(h('p', { class: 'hint', style: 'margin-top:12px', text: app.data.deadline ? dlShort(app.data.deadline) + '까지 고칠 수 있어요.' : '' }),
       h('button', { class: 'btn fill big', style: 'margin-top:12px', text: '고치기', onclick: () => { app.off = new Set(off); app.error = ''; app.failed = false; app.screen = 'pick'; render(); window.scrollTo(0, 0); } }));
   } else root.append(h('p', { class: 'err', text: '마감이 지났어요. 바꿀 일이 있으면 팀장님께 말씀해 주세요.' }));
   root.append(h('button', { class: 'btn link', style: 'margin-top:12px', text: '다른 사람 이름으로 답하기', onclick: toWho }));

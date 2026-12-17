@@ -1,4 +1,4 @@
-import { chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { setTeamName, setGather, syncStatus, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 7000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -36,7 +36,7 @@ r = await root(p); t1 = r.teams[0];
 ok(t1.plan['2027-01-03'].r1[0].m === 'tmp_x1', 'temp is preferred over a regular on their day when slots stay filled');
 await tab(p, '배정표');
 ok((await p.locator('.tag', { hasText: '임시' }).count()) >= 1, 'small 임시 tag beside the name');
-ok((await p.locator('main').innerText()).includes('임시 멤버: 박하늘'), 'count bars: temps on their own short line');
+ok(!(await p.locator('main').innerText()).includes('이번 달 맡은 횟수') && !(await p.locator('main').innerText()).includes('임시 멤버: 박하늘'), 'count section (and its temp line) removed from 배정표');
 ok((await p.evaluate(() => window.__rota.buildText())).includes('박하늘(임시)'), 'copied text writes 박하늘(임시)');
 // 회원 수/답 수/문구에 안 들어가요
 await tab(p, '못 하는 날'); ok(!(await txt(p)).includes('박하늘'), 'temp is outside answered counts, reminders and the ask text');
@@ -106,11 +106,11 @@ ok(p.errs.length === 0 && mp.errs.length === 0, 'no errors (temps)', [p.errs, mp
   const s2 = makeStore(); const a = await device(browser, s2, { w: 390, h: 844, user: U }); const ap = a.page;
   await ap.goto(base); await ap.waitForSelector('h1');
   await ap.evaluate(r => window.__rota.setRoot(r), R2([mkTeam('t1', '운영팀', [{ id: 'r1', name: '접수', need: 1 }], [['a', '가나', ['r1']]]), mkTeam('t2', '공연팀', [{ id: 'r9', name: '진행', need: 1 }], [['b', '다라', ['r9']], ['c', '마바', ['r9']]])]));
-  await ap.locator('nav button', { hasText: '설정' }).click(); await ap.locator('#teamName').fill('운영팀A'); await ap.locator('#teamName').blur();
+  await ap.locator('nav button', { hasText: '설정' }).click(); await setTeamName(ap, '운영팀A');
   await until(() => s2.get('leaders/u1') && JSON.parse(s2.get('leaders/u1').json).v === 2, 6000); await sleep(1800);
   const b = await device(browser, s2, { w: 390, h: 844, user: U }); const bp = b.page; await bp.goto(base); await bp.waitForSelector('h1'); await until(async () => (await root(bp)).teams.length === 2);
-  await bp.locator('nav button', { hasText: '설정' }).click(); await bp.locator('#teamName').fill('운영팀B'); await bp.locator('#teamName').blur(); await until(() => JSON.parse(s2.get('leaders/u1').json).teams[0].team === '운영팀B', 6000);
-  await ap.locator('#teamName').fill('운영팀C'); await ap.locator('#teamName').blur();
+  await bp.locator('nav button', { hasText: '설정' }).click(); await setTeamName(bp, '운영팀B'); await until(() => JSON.parse(s2.get('leaders/u1').json).teams[0].team === '운영팀B', 6000);
+  await setTeamName(ap, '운영팀C');
   ok(await until(async () => (await ap.locator('dialog[open]').count()) === 1, 8000), 'v2 two-device conflict opens the choice dialog');
   const dt = await ap.locator('dialog[open]').innerText();
   ok(dt.includes('운영팀C · 팀원 1명') && dt.includes('공연팀 · 팀원 2명') && dt.includes('운영팀B · 팀원 1명'), 'dialog summarises team names and member counts of both sides', dt);

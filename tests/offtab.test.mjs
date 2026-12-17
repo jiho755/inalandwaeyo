@@ -1,4 +1,4 @@
-import { bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { setTeamName, setGather, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -8,6 +8,7 @@ const store = makeStore();
 const gs = p => p.evaluate(() => window.__rota.getState());
 const tab = (p, t) => p.locator('nav button', { hasText: t }).click();
 const main = p => p.locator('main').innerText();
+const undoFromPlan = async (p, reopen) => { await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click(); await tab(p, '못 하는 날'); if (reopen) await p.locator('button[data-fk=hand]').click(); };
 const NAMES = ['김서연', '이도윤', '박지우', '최민준', '정하은', '강현우', '윤서아', '조은우'];
 const stubClip = p => p.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); });
 const shot = async (p, n) => { await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + n + '.png', fullPage: true }); };
@@ -18,7 +19,7 @@ await lp.evaluate(() => { window.__nextSignIn = { uid: 'u1', email: 'leader@exam
 await tab(lp, '설정'); await lp.locator('button[data-fk=signin]').click();
 await until(async () => (await main(lp)).includes('leader@example.com'));
 await tab(lp, '배정표'); await lp.locator('main button', { hasText: '새로 시작' }).first().click(); await lp.locator('dialog[open] button', { hasText: '새로 시작' }).click();
-await tab(lp, '설정'); await lp.locator('#teamName').fill('운영팀'); await lp.locator('#teamName').blur();
+await setTeamName(lp, '운영팀');
 await lp.locator('#newRole').fill('접수'); await lp.locator('#newRole').press('Enter');
 await tab(lp, '팀원'); await bulkAdd(lp, NAMES.join('\n'));
 
@@ -40,10 +41,10 @@ await lp.locator('.chip.mc', { hasText: '김서연' }).click(); await lp.locator
 t = await main(lp);
 ok(/8명 중 1명 답했어요/.test(t) && t.includes('아직 안 한 사람: ') && !t.includes('아직 안 한 사람: 김서연'), 'no link: count + unanswered list once an answer exists');
 ok((await lp.locator('.chip.mc').count()) === 8, 'stays open after the action');
-ok(await lp.locator('button[data-fk=undo-off]').isVisible() && (await lp.locator('.note').count()) >= 1, 'note line and 되돌리기 visible after action');
+ok((await lp.locator('button[data-fk=undo-off]').count()) === 0 && !/되돌리기|초기화/.test(await main(lp)), 'no undo/reset button on the off tab');
 await shot(lp, 'a-nolink-light');
-await lp.locator('button[data-fk=undo-off]').click();
-ok(!/명 중 \d+명 답했어요/.test(await main(lp)) && (await lp.locator('.chip.mc').count()) === 8, 'undo works, section stays open');
+await undoFromPlan(lp, true);
+ok(!/명 중 \d+명 답했어요/.test(await main(lp)) && (await lp.locator('.chip.mc').count()) === 8, 'undo (from 배정표) works');
 await tab(lp, '배정표'); await tab(lp, '못 하는 날');
 ok((await lp.locator('.chip.mc').count()) === 0, 'collapsed again after leaving the tab');
 
@@ -64,11 +65,11 @@ ok((await lp.locator('button[data-fk=nudge]').count()) === 1, 'nudge button show
 await lp.locator('button[data-fk=nudge]').click();
 ok(await until(async () => !!(await lp.evaluate(() => window.__copied))), 'nudge copied');
 let nz = await lp.evaluate(() => window.__copied);
-ok(nz === `[운영팀] 1월 답을 아직 못 받았어요.\n12/20(일)까지예요\n윤서아, 조은우 님은 링크에서 안 되는 날을 골라 주세요.\n${link}`, 'nudge text with link', nz);
+ok(nz === `[운영팀] 1월 답을 아직 못 받았어요.\n12/20(일) 오후 9시까지예요\n윤서아, 조은우 님은 링크에서 안 되는 날을 골라 주세요.\n${link}`, 'nudge text with link', nz);
 ok(!/[가-힣]+: \d/.test(nz) && !/\d+일/.test(nz.split('\n')[2]), 'no name: date wording');
 const nt = async (date) => lp.evaluate(d => { const s = window.__rota.getState(); return d; }, date);
 // deadline variants via nudgeText
-for (const [dl, want] of [['2026-12-17', '오늘까지예요'], ['2026-12-10', '마감이 지났어요']]) {
+for (const [dl, want] of [['2026-12-17', '오늘 오후 9시까지예요'], ['2026-12-10', '마감이 지났어요']]) {
   await lp.locator('#deadline').fill(dl); await lp.locator('#deadline').blur();
   const open = await lp.locator('button[data-fk=nudge]').count();
   const txt = await lp.evaluate(() => window.__rota.nudgeText());
@@ -81,7 +82,7 @@ await shot(lp, 'b-open-light');
 await lp.locator('button[data-fk=hand]').click();
 await lp.locator('.chip.mc', { hasText: '윤서아' }).click(); await lp.locator('button', { hasText: '다 돼요' }).last().click();
 ok(/8명 중 7명 답했어요/.test(await main(lp)), 'leader correction marks answered');
-await lp.locator('button[data-fk=undo-off]').click();
+await undoFromPlan(lp, true);
 ok(/8명 중 6명 답했어요/.test(await main(lp)), 'undo after leader correction');
 await lp.locator('.chip.mc', { hasText: '윤서아' }).click(); await lp.locator('button', { hasText: '다 돼요' }).last().click();
 await lp.locator('.chip.mc', { hasText: '조은우' }).click(); await lp.locator('button', { hasText: '다 돼요' }).last().click();

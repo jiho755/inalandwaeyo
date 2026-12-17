@@ -1,4 +1,4 @@
-import { chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { syncStatus, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 7000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -43,7 +43,7 @@ const store = makeStore();
 store.putLeader('u1', v1(), 1); store.docs.set('polls/' + PID, { data: pollDoc(), version: 1 });
 const L = await device(browser, store, { w: 390, h: 844, user: { uid: 'u1', email: 'leader@example.com' } }); const lp = L.page;
 await lp.goto(base); await lp.waitForSelector('h1');
-ok(await until(async () => (await root(lp)).teams.length === 1 && (await root(lp)).teams[0].team === '운영팀' && (await lp.locator('#syncline').innerText().catch(() => '')) === '저장했어요'), 'cloud v1 is loaded as one team');
+ok(await until(async () => (await root(lp)).teams.length === 1 && (await root(lp)).teams[0].team === '운영팀' && (await syncStatus(lp)) === 'saved'), 'cloud v1 is loaded as one team');
 ok(JSON.parse(store.get('leaders/u1').json).members?.length === 3, 'cloud still holds the old shape until something changes');
 // 새 팀 추가 -> 보고 있는 팀을 바꿔요
 await tab(lp, '팀원'); await lp.locator('button[data-fk=teamadd]').click(); await lp.fill('#newTeamName', '공연팀'); await lp.locator('#copyRoles').selectOption({ label: '운영팀의 역할 가져오기' }); await dlgBtn(lp, '팀 만들기');
