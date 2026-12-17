@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>맡은자리 - 날짜 답하기</title>
-<meta name="claude:search" content="A short page a member of any group opens from a link to say which days they cannot take. You pick your name, tap the days you cannot do on a real month calendar, and send. After the leader confirms the assignment you see your own duties and can add them to Google or iPhone calendar. Plain white ground, deep plum, large calendar cells.">
+<meta name="claude:search" content="A short page a member of any group opens from a link to say which days they cannot take. You pick your name, tap the days you cannot do on a real month calendar, and send. After the leader confirms the assignment you see your own duties and can add them to the phone's own calendar. Plain white ground, deep plum, large calendar cells.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../icon-180.png">
@@ -224,15 +224,6 @@ function calendarModel(month) {
 
 /* ---------- calendar links / ics ---------- */
 const eventTitle = (team, role) => team + ' · ' + role;
-function googleLink(o) {
-  let dates;
-  if (o.time) dates = compact(o.date) + 'T' + o.time.start.replace(':', '') + '00/' + compact(o.date) + 'T' + o.time.end.replace(':', '') + '00';
-  else dates = compact(o.date) + '/' + compact(nextDay(o.date));
-  const p = parseD(o.date);
-  let u = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(eventTitle(o.team, o.role)) + '&dates=' + dates + '&ctz=Asia%2FSeoul&details=' + encodeURIComponent(p.m + '월 ' + p.d + '일 ' + o.role + ' 맡은 날이에요.');
-  if (o.place) u += '&location=' + encodeURIComponent(o.place);
-  return u;
-}
 const icsEsc = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 function foldLine(line) {
   const enc = new TextEncoder(), out = []; let cur = '', bytes = 0;
@@ -545,8 +536,7 @@ function viewMine() {
     const card = h('section', { class: 'card' }, h('h2', { text: '내가 맡은 자리 ' + duties.length + '번' }));
     duties.forEach(du => {
       const meta = [d.time ? d.time.start + '–' + d.time.end : '', d.place].filter(Boolean).join(' · ');
-      card.append(h('div', { class: 'duty' }, h('div', { class: 'd', text: longD(du.date) + ' · ' + du.role }), meta ? h('div', { class: 'm', text: meta }) : null,
-        h('a', { class: 'btn', href: googleLink({ team: d.team, date: du.date, role: du.role, time: d.time, place: d.place }), target: '_blank', rel: 'noopener', text: '구글 캘린더에 넣기', 'aria-label': longD(du.date) + ' 구글 캘린더에 넣기' })));
+      card.append(h('div', { class: 'duty' }, h('div', { class: 'd', text: longD(du.date) + ' · ' + du.role }), meta ? h('div', { class: 'm', text: meta }) : null));
     });
     root.append(card);
     if (IN_KAKAO) {
@@ -576,7 +566,7 @@ function saveIcs() {
   try {
     const d = app.data;
     saveFile('mateunjari-' + d.month + '.ics', buildIcs({ team: d.team, memberId: app.meId, duties: myDuties(), time: d.time, place: d.place }), 'text/calendar');
-  } catch (e) { app.saveErr = '파일을 저장하지 못했어요. 구글 캘린더 버튼을 이용해 주세요.'; render(); }
+  } catch (e) { app.saveErr = '파일을 저장하지 못했어요. Chrome이나 Safari에서 이 링크를 다시 열어 주세요.'; render(); }
 }
 
 function render() {
@@ -600,7 +590,7 @@ function render() {
   window.scrollTo(0, sy);
 }
 
-window.__member = { buildIcs, googleLink, calendarModel, foldLine, getApp: () => app, randomAlnum };
+window.__member = { buildIcs, calendarModel, foldLine, getApp: () => app, randomAlnum };
 boot();
 })();
 </script>

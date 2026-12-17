@@ -171,8 +171,7 @@ const MV = await device(browser, store); const mv = MV.page;
 await mv.goto(link); await mv.waitForSelector('.nm');
 await mv.locator('.nm', { hasText: dutyMember.name }).click(); await mv.waitForSelector('.day.mine');
 ok((await mv.locator('.duty').first().innerText()).includes(dutyMember.role), 'member sees own duty with role');
-const gl = new URL(await mv.locator('.duty a').first().getAttribute('href'));
-ok(gl.searchParams.get('text') === `운영팀 · ${dutyMember.role}` && gl.searchParams.get('dates').includes('T090000/') && gl.searchParams.get('location') === '2층 회의실', 'google link title/time/place', gl.href);
+ok((await mv.locator('.duty a').count()) === 0 && (await mv.locator('.duty .m').first().innerText()) === '09:00–12:00 · 2층 회의실', 'duty shows time and place, no google link');
 // 이름이 없는 새 사람은 맡은 자리 없음
 await mv.getByRole('button', { name: '이름 다시 고르기' }).click(); await mv.click('#addopen'); await mv.fill('#newname', '구경꾼'); await mv.click('#newok');
 ok((await mv.locator('main').innerText()).includes('이번 달은 맡은 자리가 없어요.'), 'no duty message');

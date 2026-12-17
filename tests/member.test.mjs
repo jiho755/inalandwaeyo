@@ -117,9 +117,7 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   await page.locator('.nm', { hasText: '김서연' }).click(); await page.waitForSelector('.day.mine');
   ok((await page.locator('.day.mine').count()) === 2 && (await page.locator('.duty').count()) === 2, 'my dates marked, duty list');
   ok((await page.locator('.duty .d').first().innerText()) === '1월 3일 일요일 · 접수, 촬영', 'same-day roles merged, date label', await page.locator('.duty .d').first().innerText());
-  const href = await page.locator('.duty a').first().getAttribute('href'); const u = new URL(href);
-  ok(u.searchParams.get('text') === '운영팀 · 접수, 촬영' && u.searchParams.get('dates') === '20270103T090000/20270103T120000' && u.searchParams.get('ctz') === 'Asia/Seoul' && u.searchParams.get('location') === '본당 2층', 'google link params', href);
-  ok((await page.locator('.duty a').first().getAttribute('target')) === '_blank' && (await page.locator('.duty a').first().getAttribute('rel')).includes('noopener'), 'new tab + noopener');
+  ok((await page.locator('.duty a').count()) === 0 && !(await page.locator('main').innerText()).includes('구글'), 'no google calendar button');
   await overflow(page, 'confirmed');
   await page.screenshot({ path: SHOT + 'm-4-mine.png' });
   const dl = page.waitForEvent('download'); await page.click('#icsbtn'); const f = await dl; const body = (await import('node:fs')).readFileSync(await f.path(), 'utf8');
@@ -133,7 +131,7 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   // KakaoTalk in-app browser
   const kp = await mpage(id, { ua: 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36 KAKAOTALK 10.0.0' });
   await kp.locator('.nm', { hasText: '김서연' }).click(); await kp.waitForSelector('.day.mine');
-  ok((await kp.locator('#icsbtn').count()) === 0 && (await kp.locator('#kakaonote').innerText()).includes('캘린더에 한 번에 넣으려면 카톡 밖에서 열어 주세요') && (await kp.locator('#openext').getAttribute('href')) === 'kakaotalk://web/openExternal?url=' + encodeURIComponent(kp.url()) && (await kp.locator('#copylink').count()) === 1 && (await kp.locator('.duty a').count()) === 2, 'KakaoTalk: note + copy link, ics hidden, google links stay');
+  ok((await kp.locator('#icsbtn').count()) === 0 && (await kp.locator('#kakaonote').innerText()).includes('캘린더에 한 번에 넣으려면 카톡 밖에서 열어 주세요') && (await kp.locator('#openext').getAttribute('href')) === 'kakaotalk://web/openExternal?url=' + encodeURIComponent(kp.url()) && (await kp.locator('#copylink').count()) === 1 && (await kp.locator('.duty a').count()) === 0, 'KakaoTalk: note + copy link, ics hidden, google links stay');
   await kp.screenshot({ path: SHOT + 'm-5-kakao.png' });
   ok(page.errs.length === 0 && kp.errs.length === 0, 'no console errors (confirmed)', [page.errs, kp.errs]);
 }
