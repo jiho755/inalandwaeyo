@@ -126,10 +126,14 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   ok(body.startsWith('BEGIN:VCALENDAR') && (body.match(/BEGIN:VEVENT/g) || []).length === 2 && body.includes('LOCATION:본당 2층') && body.includes('DTSTART;TZID=Asia/Seoul:20270103T090000'), 'downloaded ics valid');
   await page.getByRole('button', { name: '이름 다시 고르기' }).click(); await page.locator('.nm', { hasText: '박지우' }).click();
   ok((await page.locator('main').innerText()).includes('이번 달은 맡은 자리가 없어요.'), 'no duty message');
+  for (const [ua, label, hint] of [['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', '아이폰 캘린더에 모두 넣기', '모두 추가'], ['Mozilla/5.0 (Linux; Android 15; K) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36', '폰 캘린더에 모두 넣기', '삼성 캘린더']]) {
+    const q = await mpage(id, { ua }); await q.locator('.nm', { hasText: '김서연' }).click(); await q.waitForSelector('.day.mine');
+    ok((await q.locator('#icsbtn').innerText()) === label && (await q.locator('main').innerText()).includes(hint), 'calendar button for ' + label);
+  }
   // KakaoTalk in-app browser
   const kp = await mpage(id, { ua: 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36 KAKAOTALK 10.0.0' });
   await kp.locator('.nm', { hasText: '김서연' }).click(); await kp.waitForSelector('.day.mine');
-  ok((await kp.locator('#icsbtn').count()) === 0 && (await kp.locator('#kakaonote').innerText()).includes('Safari나 Chrome에서 열면 달력에 넣을 수 있어요') && (await kp.locator('#copylink').count()) === 1 && (await kp.locator('.duty a').count()) === 2, 'KakaoTalk: note + copy link, ics hidden, google links stay');
+  ok((await kp.locator('#icsbtn').count()) === 0 && (await kp.locator('#kakaonote').innerText()).includes('캘린더에 한 번에 넣으려면 카톡 밖에서 열어 주세요') && (await kp.locator('#openext').getAttribute('href')) === 'kakaotalk://web/openExternal?url=' + encodeURIComponent(kp.url()) && (await kp.locator('#copylink').count()) === 1 && (await kp.locator('.duty a').count()) === 2, 'KakaoTalk: note + copy link, ics hidden, google links stay');
   await kp.screenshot({ path: SHOT + 'm-5-kakao.png' });
   ok(page.errs.length === 0 && kp.errs.length === 0, 'no console errors (confirmed)', [page.errs, kp.errs]);
 }
