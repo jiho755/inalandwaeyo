@@ -337,9 +337,12 @@ function chooseNew(raw) {
 }
 function toWho() { app.screen = 'who'; app.meId = null; app.pendingName = ''; app.askRemember = false; app.search = ''; app.addOpen = false; app.nameError = ''; render(); window.scrollTo(0, 0); }
 
-function pollIdFromHash() { const id = (location.hash || '').replace(/^#/, ''); return /^[A-Za-z0-9]{20,40}$/.test(id) ? id : null; }
+// #링크번호, 카톡에서 브라우저로 넘어올 때만 #링크번호.팀원id
+function fromHash() { const m = /^#([A-Za-z0-9]{20,40})(?:\.([A-Za-z0-9_-]{1,40}))?$/.exec(location.hash || ''); return m ? { pid: m[1], mid: m[2] || null } : { pid: null, mid: null }; }
+const externalUrl = () => 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href.split('#')[0] + '#' + app.pollId + '.' + app.meId);
 async function boot() {
-  app.pollId = pollIdFromHash(); app.data = null; app.meId = null; app.pendingName = '';
+  const hs = fromHash();
+  app.pollId = hs.pid; app.data = null; app.meId = null; app.pendingName = '';
   if (!app.pollId) { app.screen = 'invalid'; render(); return; }
   app.screen = 'loading'; render();
   const pid = app.pollId;
@@ -349,6 +352,8 @@ async function boot() {
     if (!d) { app.screen = 'gone'; render(); return; }
     app.data = d; armClose();
   } catch (e) { if (pid === app.pollId) { app.screen = e.code === 'network' ? 'offline' : 'loadfail'; render(); } return; }
+  if (hs.mid) { try { history.replaceState(null, '', '#' + pid); } catch (e) { /* ignore */ } }   // 주소를 다시 공유해도 내 이름이 따라가지 않게 해요
+  if (hs.mid && app.data.status === 'confirmed' && member(hs.mid)) { choose(hs.mid); return; }
   app.screen = 'who'; app.askRemember = true; render();
 }
 // 마감 시각이 되면 다시 열지 않아도 닫혀요
@@ -557,8 +562,8 @@ function viewMine() {
     });
     root.append(card);
     if (IN_KAKAO) {
-      root.append(h('div', { class: 'card', id: 'kakaonote' }, h('p', { text: (IS_IOS ? '아이폰' : '삼성 같은 폰') + ' 캘린더에 한 번에 넣으려면 카톡 밖에서 열어 주세요. 이름은 한 번 더 골라야 해요.' }),
-        h('a', { class: 'btn fill wide', style: 'margin-top:10px', id: 'openext', href: 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href), text: '브라우저로 열기' }),
+      root.append(h('div', { class: 'card', id: 'kakaonote' }, h('p', { text: (IS_IOS ? '아이폰' : '삼성 같은 폰') + ' 캘린더에는 카톡 밖 브라우저에서 넣을 수 있어요. 누르면 내 일정이 바로 열려요.' }),
+        h('a', { class: 'btn fill wide', style: 'margin-top:10px', id: 'openext', href: externalUrl(), text: '캘린더에 넣기' }),
         h('button', { class: 'btn wide', style: 'margin-top:10px', id: 'copylink', text: '링크 복사', onclick: copyLink }),
         app.linkBox ? h('input', { type: 'text', id: 'linkbox', readonly: true, value: location.href, 'aria-label': '링크', style: 'margin-top:8px' }) : null,
         app.notice ? h('p', { class: 'hint', role: 'status', style: 'margin-top:8px', text: app.notice }) : null));

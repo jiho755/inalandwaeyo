@@ -131,8 +131,17 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   // KakaoTalk in-app browser
   const kp = await mpage(id, { ua: 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36 KAKAOTALK 10.0.0' });
   await kp.locator('.nm', { hasText: '김서연' }).click(); await kp.waitForSelector('.day.mine');
-  ok((await kp.locator('#icsbtn').count()) === 0 && (await kp.locator('#kakaonote').innerText()).includes('캘린더에 한 번에 넣으려면 카톡 밖에서 열어 주세요') && (await kp.locator('#openext').getAttribute('href')) === 'kakaotalk://web/openExternal?url=' + encodeURIComponent(kp.url()) && (await kp.locator('#copylink').count()) === 1 && (await kp.locator('.duty a').count()) === 0, 'KakaoTalk: note + copy link, ics hidden, google links stay');
-  await kp.screenshot({ path: SHOT + 'm-5-kakao.png' });
+  ok((await kp.locator('#icsbtn').count()) === 0 && (await kp.locator('#kakaonote').innerText()).includes('누르면 내 일정이 바로 열려요') && (await kp.locator('#openext').getAttribute('href')) === 'kakaotalk://web/openExternal?url=' + encodeURIComponent(kp.url() + '.m0') && (await kp.locator('#copylink').count()) === 1 && (await kp.locator('.duty a').count()) === 0, 'KakaoTalk: note + copy link, ics hidden, google links stay');
+  await kp.screenshot({ path: SHOT + 'm-5-kakao.png', fullPage: true });
+  {
+    const ext = decodeURIComponent((await kp.locator('#openext').getAttribute('href')).split('url=')[1]);
+    const q = await mpage(id); await q.goto('about:blank'); await q.goto(ext); await q.waitForSelector('.day.mine');
+    ok((await q.locator('header, main').first().innerText()).includes('김서연') || (await q.locator('body').innerText()).includes('김서연 님'), 'external link opens my schedule without picking a name');
+    ok((await q.locator('#icsbtn').count()) === 1 && q.url().endsWith('#' + id), 'calendar button there, name removed from the address', q.url());
+    await q.goto('about:blank'); await q.goto(ext.replace('.m0', '.zzz')); await q.waitForSelector('button');
+    ok((await q.locator('.day.mine').count()) === 0 && !(await q.locator('body').innerText()).includes('undefined'), 'unknown member id falls back to picking a name');
+    ok(q.errs.length === 0, 'no errors with external link', q.errs);
+  }
   ok(page.errs.length === 0 && kp.errs.length === 0, 'no console errors (confirmed)', [page.errs, kp.errs]);
 }
 /* ===== states: closed, gone, invalid, dark, other month shapes ===== */
