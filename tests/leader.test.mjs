@@ -380,6 +380,23 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   ok(t[1].includes('순번이 나왔어요') && !t[1].includes('답해 주세요') && t[1].includes('#AAAA'), 'share text after confirmation', t[1]);
   await page.context().close();
 }
+{
+  const page = await newPage(360, 800);
+  const fill = n => page.evaluate(n => { const R = window.__rota, s = R.getState(); s.sample = false; s.polls['2027-01'] = { id: 'A'.repeat(24), status: 'open' }; s.answerInfo['2027-01'] = {}; s.members.slice(0, n).forEach((m, i) => { s.answerInfo['2027-01'][m.id] = { at: Date.now() - i * 60000, edited: false }; }); }, n);
+  const rows = () => page.locator('[data-at]').count(), all = page.locator('button[data-fk=respall]');
+  const nav = t => page.locator('nav button', { hasText: t }).click();
+  await fill(3); await nav('못 하는 날');
+  ok((await rows()) === 3 && (await all.count()) === 0, 'three answers: no 모두 보기');
+  await nav('순번표'); await fill(20); await nav('못 하는 날');
+  ok((await rows()) === 3 && (await all.innerText()).includes('모두 보기 (20명)') && (await all.getAttribute('aria-expanded')) === 'false', 'answers folded to the latest 3 by default');
+  await page.screenshot({ path: '/home/claude/check/resp.png', fullPage: true });
+  await all.click();
+  ok((await rows()) === 20 && (await all.innerText()) === '접기', 'opens to everyone');
+  await all.click(); ok((await rows()) === 3, 'folds again');
+  await all.click(); await nav('팀원'); await nav('못 하는 날'); ok((await rows()) === 3, 'folded again after leaving the tab');
+  ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 360 && page.errs.length === 0, 'no overflow or errors', page.errs);
+  await page.context().close();
+}
 /* screenshots + dark + theme */
 {
   const page = await newPage(390, 844);

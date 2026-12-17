@@ -852,7 +852,7 @@ function nudgeText(st, month) {
   const un = st.members.filter(m => !isAnswered(st, m.id, month)).map(m => m.name);
   return ['[' + teamName(st) + '] ' + pm.m + '월 봉사 날짜를 아직 못 받았어요.'].concat(dlLine, [un.join(', ') + ' 님은 링크에서 안 되는 날을 골라 주세요.', pollLink(p.id)]).join('\n');
 }
-function go(tab) { if (tab === 'people' && ui.tab === 'people') ui.peopleTeam = null; ui.search = ''; ui.rfilter = ''; if (tab !== ui.tab) ui.handOpen = false; ui.tab = tab; ui.note = ''; ui.onote = ''; ui.tnote = ''; render(); window.scrollTo(0, 0); }
+function go(tab) { if (tab === 'people' && ui.tab === 'people') ui.peopleTeam = null; ui.search = ''; ui.rfilter = ''; if (tab !== ui.tab) { ui.handOpen = false; ui.respOpen = false; } ui.tab = tab; ui.note = ''; ui.onote = ''; ui.tnote = ''; render(); window.scrollTo(0, 0); }
 
 /* ---------- 순번표 ---------- */
 function runAuto() {
@@ -1666,10 +1666,11 @@ function responseList(month) {
   const info = state.answerInfo[month] || {}, rows = state.members.filter(m => info[m.id]).sort((a, b) => info[b.id].at - info[a.id].at);
   if (!rows.length) return null;
   const box = h('div', { style: 'margin-top:8px' });
-  rows.forEach(m => {
+  (ui.respOpen ? rows : rows.slice(0, 3)).forEach(m => {
     const i = info[m.id], n = offCount(state, m.id, month);
     box.append(h('div', { class: 'sumrow' }, h('span', { class: 'd', text: m.name }), ' ', h('span', { class: 'hint', 'data-at': String(i.at), 'data-edited': i.edited ? '1' : '0', text: relTime(i.at, i.edited) }), h('span', { class: 'hint', text: ' · ' + (n ? '못 하는 날 ' + n + '개' : '다 돼요') })));
   });
+  if (rows.length > 3) box.append(h('button', { class: 'btn ghost wide', style: 'margin-top:8px', fk: 'respall', 'aria-expanded': ui.respOpen ? 'true' : 'false', text: ui.respOpen ? '접기' : '답한 사람 모두 보기 (' + rows.length + '명)', onclick: () => { ui.respOpen = !ui.respOpen; render(); } }));
   return box;
 }
 function pendingSection(pid) {
