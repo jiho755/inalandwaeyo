@@ -24,7 +24,17 @@
   window.__FB_OVERRIDE = {
     Timestamp,
     initializeApp: () => ({}), getFirestore: () => ({}), getAuth: () => auth,
-    GoogleAuthProvider: class {},
+    GoogleAuthProvider: class { static credential(t) { return { idToken: t }; } },
+    indexedDBLocalPersistence: {}, browserLocalPersistence: {},
+    initializeAuth: (app, o) => { window.__authOpts = o; return auth; },
+    async signInWithCredential(a, c) {
+      if (window.__fbOffline) throw new FirebaseError('auth/network-request-failed');
+      const n = window.__credUser;
+      if (!n || !c || c.idToken !== n.token) throw new FirebaseError('auth/invalid-credential');
+      current = { uid: n.uid, email: n.email, providerData: [{ providerId: 'google.com' }] };
+      try { localStorage.setItem('__fbUser', JSON.stringify(current)); } catch (e) { /* */ }
+      notify();
+    },
     serverTimestamp: () => SERVER,
     doc: (db, ...p) => ({ path: p.join('/') }),
     collection: (db, ...p) => ({ path: p.join('/'), isCol: true }),

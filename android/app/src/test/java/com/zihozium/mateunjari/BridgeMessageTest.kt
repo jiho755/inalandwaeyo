@@ -1,0 +1,60 @@
+package com.zihozium.mateunjari
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BridgeMessageTest {
+    private fun ok(raw: String) = (BridgeMessage.parse(raw) as ParseResult.Ok).request
+
+    @Test fun parsesEachOp() {
+        assertEquals(BridgeRequest.SignIn("n1", "abc-1.apps.googleusercontent.com"),
+            ok("""{"id":"n1","op":"signIn","webClientId":"abc-1.apps.googleusercontent.com"}"""))
+        assertEquals(BridgeRequest.SignOut("n2"), ok("""{"id":"n2","op":"signOut"}"""))
+        assertEquals(BridgeRequest.Copy("n3", "안녕\n하세요"), ok("""{"id":"n3","op":"copy","text":"안녕\n하세요"}"""))
+        assertEquals(BridgeRequest.Share("n4", "글"), ok("""{"id":"n4","op":"share","text":"글"}"""))
+    }
+
+    @Test fun extraFieldsAreIgnored() {
+        assertEquals(BridgeRequest.SignOut("n2"), ok("""{"id":"n2","op":"signOut","x":1}"""))
+        // nonce 는 쓰지 않아요
+        assertEquals(BridgeRequest.SignIn("n1", "abc"), ok("""{"id":"n1","op":"signIn","webClientId":"abc","nonce":"zzz"}"""))
+    }
+
+    @Test fun rejectsBadMessages() {
+        assertEquals(ParseResult.Invalid(null), BridgeMessage.parse(null))
+        assertEquals(ParseResult.Invalid(null), BridgeMessage.parse(""))
+        assertEquals(ParseResult.Invalid(null), BridgeMessage.parse("not json"))
+        assertEquals(ParseResult.Invalid(null), BridgeMessage.parse("[1,2]"))
+        assertEquals(ParseResult.Invalid(null), BridgeMessage.parse("""{"op":"signOut"}"""))
+        assertEquals(ParseResult.Invalid(null), BridgeMessage.parse("""{"id":5,"op":"signOut"}"""))
+        assertEquals(ParseResult.Invalid(null), BridgeMessage.parse("""{"id":"a b","op":"signOut"}"""))
+        assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1"}"""))
+        assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"format"}"""))
+        assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":7}"""))
+        assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"signIn"}"""))
+        assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"signIn","webClientId":""}"""))
+        assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"signIn","webClientId":"a b"}"""))
+        assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"copy"}"""))
+        assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"copy","text":""}"""))
+        assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"share","text":5}"""))
+    }
+
+    @Test fun rejectsHugeInput() {
+        val big = "x".repeat(BridgeMessage.MAX_TEXT + 1)
+        assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"copy","text":"$big"}"""))
+        assertEquals(ParseResult.Invalid(null), BridgeMessage.parse("x".repeat(BridgeMessage.MAX_RAW + 1)))
+    }
+
+    @Test fun repliesAreJson() {
+        val a = JSONObject(BridgeMessage.okReply("n1", "tok"))
+        assertEquals("n1", a.getString("id")); assertTrue(a.getBoolean("ok")); assertEquals("tok", a.getString("idToken"))
+        val b = JSONObject(BridgeMessage.okReply("n2"))
+        assertTrue(b.getBoolean("ok")); assertFalse(b.has("idToken"))
+        val c = JSONObject(BridgeMessage.failReply("n3", "cancelled"))
+        assertFalse(c.getBoolean("ok")); assertEquals("cancelled", c.getString("code")); assertNull(c.opt("idToken"))
+    }
+}

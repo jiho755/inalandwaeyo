@@ -12,6 +12,8 @@ GitHub Pages로 올리고, 저장과 답 받기는 Firebase(Firestore, 구글 �
 index.html          팀장 앱 (로그인 없이도 이 폰에서 쓸 수 있어요). 탭 4개: 배정표(배정결과 공유) / 못 하는 날(모이는 날, 링크로 답 받기) / 팀 관리(팀 추가 화면, 역할, 팀원) / 설정(계정만)
 r/index.html        팀원 페이지 (로그인 없음, 검색에 안 나오게 noindex)
 vendor/             Firebase를 묶은 파일 (빌드 결과, 같이 올려요)
+android/            팀장용 안드로이드 앱 (웹뷰로 위 index.html을 열어요)
+.github/workflows/  android.yml: 시험 앱(APK)을 GitHub에서 만들어요
 tools/              묶는 도구: package.json, build.mjs, leader-entry.js, member-entry.js
 tests/              playwright 시험 (페이지에는 안 올라가요)
 firestore.rules     Firestore 보안 규칙 (Firebase 콘솔에 붙여 넣는 파일)
@@ -48,6 +50,15 @@ npm run build
 
 `firebase 13.4.0`, `esbuild 0.28.2`로 고정했어요. 팀장 앱은 app+auth+firestore, 팀원 페이지는 app+firestore/lite만 담아요.
 
+## 안드로이드 앱 (팀장용)
+
+`android/`는 Kotlin 웹뷰 앱이에요. 화면은 그대로 https://jiho755.github.io/mateunjari/ 를 열고, 앱이 하는 일은 구글 로그인(Credential Manager), 복사, 공유하기, 뒤로 가기뿐이에요. 팀원 페이지(`/r/`)는 앱 안에서 열지 않고 브라우저로 보내요. 웹 쪽 연결은 `index.html`의 `MateunjariNative`(앱 안에서만 생겨요)이고, 브라우저에서는 달라지는 게 없어요.
+
+- 만들기: 내 컴퓨터에는 안 깔아도 돼요. `android/`를 바꿔 올리면 GitHub Actions(`android.yml`)가 APK를 만들어 Artifacts의 `mateunjari-test-apk`에 올려요. 직접 하려면 Android SDK와 Gradle 8.14.3으로 `cd android && gradle assembleDebug lintDebug testDebugUnitTest`.
+- 시험 앱: `com.zihozium.mateunjari.test`, 이름 "맡은자리 시험". `android/test.keystore`(비밀번호 mateunjari-test, 별칭 test)로 서명해요. 시험 전용 키라서 저장소에 올려 뒀고, 배포에는 쓰지 않아요. 이 키의 SHA-1을 Firebase의 시험 앱에 등록해야 구글 로그인이 돼요.
+- 배포 앱: `com.zihozium.mateunjari`, 이름 "맡은자리". 서명 키는 저장소에 두지 않고 환경 변수(`MATEUNJARI_KEYSTORE_PATH`, `MATEUNJARI_KEYSTORE_PASSWORD`, `MATEUNJARI_KEY_ALIAS`, `MATEUNJARI_KEY_PASSWORD`)로만 받아요. 없으면 `assembleRelease`는 일부러 멈춰요. 배포 키를 만들면 그 SHA-1도 Firebase에 등록해요.
+- 로그인: `index.html`의 `WEB_CLIENT_ID`(웹 클라이언트 ID, 공개 값)로 앱이 구글 idToken을 받고, 웹 페이지가 `signInWithCredential`로 Firebase에 로그인해요. nonce는 쓰지 않아요.
+
 ## 시험
 
 ```
@@ -64,6 +75,7 @@ node tests/teams2.test.mjs          # 같은 날 다른 팀, 같은 사람 묻�
 node tests/teams3.test.mjs          # 임시 멤버, 두 기기 충돌(v2), 360px, 스크린샷(shots3)
 node tests/offtab.test.mjs         # 못 하는 날 탭: 링크로만 받기, 재촉 문구, 직접 고치기
 node tests/teamscreen-share.test.mjs # 팀 추가 화면, 역할, 모든 날에 적용, 링크 창/줄, 배정결과 공유
+node tests/app-bridge.test.mjs      # 안드로이드 앱 연결(가짜 MateunjariNative): 로그인, 복사, 공유, 뒤로 가기, 브라우저는 그대로
 node tests/gather-deadline.test.mjs # 모이는 날, 답장 마감 날짜+시간(정확한 분, KST 아닌 기기), 저장 토스트
 ```
 

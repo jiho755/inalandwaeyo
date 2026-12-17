@@ -1,0 +1,57 @@
+name: Android 시험 앱
+
+on:
+  push:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - uses: actions/setup-java@v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Android SDK(compileSdk 36)는 GitHub 실행 환경에 이미 있어요. 라이선스만 동의해 둬요.
+      - name: Android SDK 라이선스 확인
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+        working-directory: .
+
+      - uses: gradle/actions/setup-gradle@v4.4.1
+        with:
+          gradle-version: '8.14.3'
+
+      - name: 시험 앱 만들기 (assembleDebug)
+        run: gradle --no-daemon assembleDebug
+
+      - name: 점검 (lintDebug)
+        run: gradle --no-daemon lintDebug
+
+      - name: 단위 시험 (testDebugUnitTest)
+        run: gradle --no-daemon testDebugUnitTest
+
+      - name: 시험 앱 올리기
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: mateunjari-test-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+          retention-days: 30

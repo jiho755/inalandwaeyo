@@ -853,6 +853,7 @@ function copyOut(text, okMsg, scope) {
       [h('button', { class: 'btn fill', text: '닫기', onclick: closeDlg })]);
     ta.focus(); ta.select();
   };
+  if (native) { native.call('copy', { text }).then(() => setNote(okMsg), fallback); return; }
   try {
     if (!navigator.clipboard || !navigator.clipboard.writeText) { fallback(); return; }
     navigator.clipboard.writeText(text).then(() => setNote(okMsg)).catch(fallback);
@@ -1108,6 +1109,40 @@ state = curTeam();
 /* ================= 클라우드 (로그인, 저장, 링크로 답 받기) ================= */
 const FIREBASE_CONFIG = { apiKey: 'AIzaSyB35CvsePk3-lMS9IXX_bRMWxJjHOnkh54', authDomain: 'service-rota-f45ef.firebaseapp.com', projectId: 'service-rota-f45ef', storageBucket: 'service-rota-f45ef.firebasestorage.app', messagingSenderId: '544560953810', appId: '1:544560953810:web:858a02f22e0b4adb1af00b' };
 
+/* ---- 안드로이드 앱 연결: 앱 안에서만 window.MateunjariNative 가 있어요. 브라우저에서는 아무것도 하지 않아요 ---- */
+const WEB_CLIENT_ID = '544560953810-psqgq3ok43kbu1rdo8mjtkj38l52b69d.apps.googleusercontent.com'; // 구글 로그인 웹 클라이언트 ID (Firebase 콘솔 > 로그인 방법 > Google > 웹 SDK 구성)
+const native = (() => {
+  const N = window.MateunjariNative;
+  if (!N || typeof N.postMessage !== 'function') return null;
+  const pending = new Map(); let seq = 0;
+  N.addEventListener('message', ev => {
+    let d = null;
+    try { d = JSON.parse(ev.data); } catch (e) { return; }
+    const w = d && pending.get(d.id);
+    if (!w) return;
+    pending.delete(d.id); clearTimeout(w.t);
+    if (d.ok) w.res(d); else w.rej(Object.assign(new Error(String(d.code || 'error')), { code: String(d.code || 'error') }));
+  });
+  return {
+    call(op, args, ms) {
+      return new Promise((res, rej) => {
+        const id = 'n' + (++seq);
+        const t = setTimeout(() => { pending.delete(id); rej(Object.assign(new Error('timeout'), { code: 'network' })); }, ms || 15000);
+        pending.set(id, { res, rej, t });
+        try { N.postMessage(JSON.stringify(Object.assign({ id, op }, args))); }
+        catch (e) { pending.delete(id); clearTimeout(t); rej(Object.assign(new Error('error'), { code: 'error' })); }
+      });
+    }
+  };
+})();
+window.__appBack = () => {
+  if (dlg.open) { closeDlg(); return true; }
+  if (ui.nt) { leaveNew(() => { render(); window.scrollTo(0, 0); }); return true; }
+  if (ui.tab === 'people' && ui.peopleTeam) { ui.peopleTeam = null; ui.search = ''; ui.rfilter = ''; render(); return true; }
+  if (ui.tab !== 'plan') { go('plan'); return true; }
+  return false;
+};
+
 /* ---- backend: Firebase를 건드리는 곳은 여기뿐이에요 ---- */
 const backend = (() => {
   let F = null, auth = null, db = null, tried = false, failed = false;
@@ -1118,14 +1153,18 @@ const backend = (() => {
       F = window.__FB_OVERRIDE || window.FB;
       if (!F) throw new Error('sdk');
       const app = F.initializeApp(FIREBASE_CONFIG);
-      auth = F.getAuth(app); db = F.getFirestore(app);
+      // 앱(WebView)에서는 팝업 없이 로그인하므로 저장 방식만 직접 정해요. 그 밖에는 기존 그대로예요.
+      auth = native && F.initializeAuth && F.indexedDBLocalPersistence
+        ? F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence] })
+        : F.getAuth(app);
+      db = F.getFirestore(app);
     } catch (e) { failed = true; }
     return !failed;
   };
   const norm = e => {
     const c = String((e && e.code) || ''), m = String((e && e.message) || '');
     let code = 'error';
-    if (c === 'conflict' || c === 'not-found' || c === 'too-big') code = c;
+    if (/^(conflict|not-found|too-big|cancelled|no-account|no-client|app-failed)$/.test(c)) code = c;
     else if (/permission-denied|unauthenticated/.test(c)) code = 'permission-denied';
     else if (/resource-exhausted|quota/.test(c)) code = 'quota';
     else if (/popup-blocked/.test(c)) code = 'popup-blocked';
@@ -1149,8 +1188,23 @@ const backend = (() => {
       if (!init()) return () => {};
       return F.onAuthStateChanged(auth, u => cb(u ? { uid: u.uid, email: u.email || '', google: (u.providerData || []).some(p => p && p.providerId === 'google.com') } : null));
     },
-    signIn() { return run((async () => { init(); await F.signInWithPopup(auth, new F.GoogleAuthProvider()); })(), 120000); },
-    signOut() { return run((async () => { init(); await F.signOut(auth); })()); },
+    signIn() {
+      return run((async () => {
+        init();
+        if (!native) { await F.signInWithPopup(auth, new F.GoogleAuthProvider()); return; }
+        if (!WEB_CLIENT_ID) throw Object.assign(new Error('no-client'), { code: 'no-client' });
+        const r = await native.call('signIn', { webClientId: WEB_CLIENT_ID }, 120000);
+        if (!r.idToken) throw Object.assign(new Error('app-failed'), { code: 'app-failed' });
+        await F.signInWithCredential(auth, F.GoogleAuthProvider.credential(r.idToken));
+      })(), 125000);
+    },
+    signOut() {
+      return run((async () => {
+        init();
+        if (native) { try { await native.call('signOut', {}, 5000); } catch (e) { /* 앱 쪽 정리는 못 해도 계속해요 */ } }
+        await F.signOut(auth);
+      })());
+    },
     async leaderGet(uid) {
       init();
       const s = await run(F.getDoc(F.doc(db, 'leaders', uid)));
@@ -1212,7 +1266,7 @@ function randomAlnum(n) {
 }
 const pollLink = id => location.href.split(/[?#]/)[0].replace(/[^/]*$/, '') + 'r/#' + id;
 function clockText(ms) { if (!ms) return '알 수 없어요'; const d = new Date(ms); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-function inAppBrowser() { return /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|DaumApps|; wv\)|\bLine\//i.test(navigator.userAgent || ''); }
+function inAppBrowser() { if (native || /MateunjariApp\//.test(navigator.userAgent || '')) return false; return /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|DaumApps|; wv\)|\bLine\//i.test(navigator.userAgent || ''); }
 const errText = e => {
   const c = e && e.code;
   return c === 'network' ? '인터넷이 불안정해요. 연결을 확인하고 다시 해 주세요.' : c === 'permission-denied' ? '권한이 없어서 하지 못했어요. 로그아웃했다가 다시 로그인해 보세요.' : c === 'quota' ? '서버 사용량 한도에 걸렸어요. 잠시 뒤에 다시 해 주세요.' : c === 'not-found' ? '대상을 찾을 수 없어요.' : '잘 안 됐어요. 잠시 뒤에 다시 해 주세요.';
@@ -1368,8 +1422,8 @@ async function startSignIn(after) {
   try { await backend.signIn(); }
   catch (e) {
     sync.after = null;
-    if (e.code === 'unsupported') showInAppHelp();
-    else sync.note = e.code === 'popup-blocked' ? '로그인 창이 막혔어요. 팝업을 허용하고 다시 눌러 주세요.' : e.code === 'cancelled' ? '로그인을 취소했어요.' : e.code === 'network' ? '인터넷에 연결되어 있지 않아요.' : '로그인하지 못했어요. 잠시 뒤에 다시 해 주세요.';
+    if (e.code === 'unsupported' && !native) showInAppHelp();
+    else sync.note = e.code === 'no-account' ? '이 폰에 구글 계정이 없어요. 폰 설정에서 구글 계정을 추가한 뒤 다시 해 주세요.' : e.code === 'no-client' ? '앱의 로그인 설정이 아직 끝나지 않았어요. 앱을 만든 사람에게 알려 주세요.' : e.code === 'popup-blocked' ? '로그인 창이 막혔어요. 팝업을 허용하고 다시 눌러 주세요.' : e.code === 'cancelled' ? '로그인을 취소했어요.' : e.code === 'network' ? '인터넷에 연결되어 있지 않아요.' : '로그인하지 못했어요. 잠시 뒤에 다시 해 주세요.';
   }
   sync.signingIn = false; render();
 }
@@ -1511,9 +1565,11 @@ async function createPoll() {
   if (made) shareDialog('링크를 만들었어요', '팀원이 달력에서 안 되는 날을 눌러 답해요. 아래 글을 단톡방에 보내 주세요.', pollShareText(month), 'off');
 }
 function shareDialog(title, intro, text, scope) {
-  openDlg(title, h('div', { style: 'display:grid;gap:8px' }, h('p', { text: intro }), h('pre', { class: 'pre', text })), [
-    h('button', { class: 'btn ghost', text: '닫기', onclick: closeDlg }),
-    h('button', { class: 'btn fill', fk: 'sharecopy', text: '문구 복사', onclick: () => { closeDlg(); copyOut(text, '복사했어요. 단톡방에 붙여 넣어 주세요.', scope || 'plan'); } })]);
+  const again = () => copyOut(text, '복사했어요. 단톡방에 붙여 넣어 주세요.', scope || 'plan');
+  const acts = [h('button', { class: 'btn ghost', text: '닫기', onclick: closeDlg })];
+  if (native) acts.push(h('button', { class: 'btn ghost', fk: 'shareapp', text: '공유하기', onclick: () => { closeDlg(); native.call('share', { text }).catch(again); } }));
+  openDlg(title, h('div', { style: 'display:grid;gap:8px' }, h('p', { text: intro }), h('pre', { class: 'pre', text })), acts.concat([
+    h('button', { class: 'btn fill', fk: 'sharecopy', text: '문구 복사', onclick: () => { closeDlg(); copyOut(text, '복사했어요. 단톡방에 붙여 넣어 주세요.', scope || 'plan'); } })]));
 }
 function pollShareText(month) {
   const p = state.polls[month], dl = state.deadline[month], lines = ['[' + teamName() + '] ' + parseM(month).m + '월에 안 되는 날을 알려 주세요'];

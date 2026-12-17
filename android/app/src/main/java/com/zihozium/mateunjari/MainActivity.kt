@@ -1,0 +1,270 @@
+package com.zihozium.mateunjari
+
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebMessageCompat
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.launch
+
+class MainActivity : AppCompatActivity() {
+    private var webView: WebView? = null
+    private lateinit var offline: View
+    private var pageLoaded = false
+    private var mainFrameFailed = false
+    private var rendererGone = false
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+        )
+        setContentView(R.layout.activity_main)
+
+        val root = findViewById<View>(R.id.root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+
+        offline = findViewById(R.id.offline)
+        findViewById<Button>(R.id.retry).setOnClickListener {
+            offline.visibility = View.GONE
+            mainFrameFailed = false
+            webView?.loadUrl(UrlPolicy.START_URL)
+        }
+
+        val web = findViewById<WebView>(R.id.web)
+        webView = web
+        setUpWebView(web)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val w = webView
+                if (w == null || !pageLoaded || offline.visibility == View.VISIBLE) {
+                    leaveApp(this)
+                    return
+                }
+                w.evaluateJavascript(
+                    "(function(){try{return window.__appBack?window.__appBack()===true:false}catch(e){return false}})()"
+                ) { result ->
+                    if (result != "true") leaveApp(this)
+                }
+            }
+        })
+
+        val restored = savedInstanceState?.let { s ->
+            s.getBundle(STATE_WEB)?.let { web.restoreState(it) }
+        }
+        if (restored == null) web.loadUrl(UrlPolicy.START_URL)
+    }
+
+    /** 뒤로 가기를 웹이 쓰지 않으면, 이 기기의 기본 동작(홈으로 보내기/닫기)을 따라요. */
+    private fun leaveApp(cb: OnBackPressedCallback) {
+        cb.isEnabled = false
+        onBackPressedDispatcher.onBackPressed()
+        cb.isEnabled = true
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setUpWebView(web: WebView) {
+        val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        WebView.setWebContentsDebuggingEnabled(debuggable)
+        web.setBackgroundColor(Color.TRANSPARENT)
+
+        val s = web.settings
+        s.javaScriptEnabled = true
+        s.domStorageEnabled = true
+        s.allowFileAccess = false
+        s.allowContentAccess = false
+        s.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        s.setSupportMultipleWindows(false)
+        s.javaScriptCanOpenWindowsAutomatically = false
+        s.userAgentString = s.userAgentString + " MateunjariApp/" + versionName()
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) {
+            WebSettingsCompat.setSafeBrowsingEnabled(s, true)
+        }
+        // 페이지가 스스로 다크 모드를 지원해요. 웹뷰가 색을 멋대로 뒤집지 않게 꺼요.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+            WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, false)
+        }
+
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                handleNavigation(request.url)
+
+            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                mainFrameFailed = false
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                if (!mainFrameFailed) {
+                    pageLoaded = true
+                    offline.visibility = View.GONE
+                }
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) showOfflineIfFirstLoad()
+            }
+
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+                if (request.isForMainFrame && errorResponse.statusCode >= 400) showOfflineIfFirstLoad()
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                rendererGone = true
+                (view.parent as? ViewGroup)?.removeView(view)
+                view.destroy()
+                webView = null
+                recreate()
+                return true
+            }
+        }
+
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(
+                web, "MateunjariNative", setOf(UrlPolicy.ORIGIN),
+                WebViewCompat.WebMessageListener { view, message, sourceOrigin, isMainFrame, replyProxy ->
+                    onBridgeMessage(view, message, sourceOrigin, isMainFrame, replyProxy)
+                }
+            )
+        }
+    }
+
+    /** 처음 불러오기에 실패했을 때만 안내 화면을 보여요. 이미 열린 화면은 그대로 둬요. */
+    private fun showOfflineIfFirstLoad() {
+        mainFrameFailed = true
+        if (!pageLoaded) offline.visibility = View.VISIBLE
+    }
+
+    private fun handleNavigation(uri: Uri): Boolean {
+        return when (UrlPolicy.decide(uri.toString())) {
+            UrlPolicy.Decision.STAY -> false
+            UrlPolicy.Decision.EXTERNAL -> {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+                } catch (e: ActivityNotFoundException) {
+                    // 열 앱이 없으면 아무 일도 하지 않아요.
+                }
+                true
+            }
+            UrlPolicy.Decision.IGNORE -> true
+        }
+    }
+
+    private fun onBridgeMessage(
+        view: WebView,
+        message: WebMessageCompat,
+        sourceOrigin: Uri,
+        isMainFrame: Boolean,
+        reply: JavaScriptReplyProxy
+    ) {
+        // 같은 주소(github.io)를 쓰는 다른 저장소 페이지가 보낸 요청은 받지 않아요.
+        if (!isMainFrame || !UrlPolicy.isAppOrigin(sourceOrigin.toString().trimEnd('/')) ||
+            !UrlPolicy.isAppPage(view.url)
+        ) return
+        when (val parsed = BridgeMessage.parse(message.data)) {
+            is ParseResult.Invalid -> parsed.id?.let { reply.postMessage(BridgeMessage.failReply(it, "bad-request")) }
+            is ParseResult.Ok -> when (val r = parsed.request) {
+                is BridgeRequest.SignIn -> lifecycleScope.launch {
+                    val out = when (val res = GoogleSignIn.signIn(this@MainActivity, r.webClientId)) {
+                        is GoogleSignIn.Result.Token -> BridgeMessage.okReply(r.id, res.idToken)
+                        is GoogleSignIn.Result.Failure -> BridgeMessage.failReply(r.id, res.code)
+                    }
+                    reply.postMessage(out)
+                }
+                is BridgeRequest.SignOut -> lifecycleScope.launch {
+                    GoogleSignIn.signOut(this@MainActivity)
+                    reply.postMessage(BridgeMessage.okReply(r.id))
+                }
+                is BridgeRequest.Copy -> reply.postMessage(
+                    if (copyText(r.text)) BridgeMessage.okReply(r.id) else BridgeMessage.failReply(r.id, "error")
+                )
+                is BridgeRequest.Share -> reply.postMessage(
+                    if (shareText(r.text)) BridgeMessage.okReply(r.id) else BridgeMessage.failReply(r.id, "error")
+                )
+            }
+        }
+    }
+
+    private fun copyText(text: String): Boolean = try {
+        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), text))
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun shareText(text: String): Boolean = try {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(send, getString(R.string.share_title)))
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun versionName(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+    } catch (e: Exception) {
+        "0"
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val w = webView
+        if (w != null && !rendererGone) {
+            val b = Bundle()
+            w.saveState(b)
+            outState.putBundle(STATE_WEB, b)
+        }
+    }
+
+    override fun onDestroy() {
+        webView?.let {
+            (it.parent as? ViewGroup)?.removeView(it)
+            it.destroy()
+        }
+        webView = null
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val STATE_WEB = "web"
+    }
+}

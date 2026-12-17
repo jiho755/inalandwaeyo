@@ -1,0 +1,59 @@
+package com.zihozium.mateunjari
+
+import java.net.URI
+
+/** 앱 안에서 열 주소인지, 밖(브라우저 등)으로 보낼지, 무시할지 정해요. 안드로이드 클래스 없이 돌아가요. */
+object UrlPolicy {
+    const val ORIGIN = "https://jiho755.github.io"
+    const val HOST = "jiho755.github.io"
+    const val START_URL = "$ORIGIN/mateunjari/"
+    private const val APP_PREFIX = "/mateunjari/"
+    private const val MEMBER_PREFIX = "/mateunjari/r/"
+
+    enum class Decision { STAY, EXTERNAL, IGNORE }
+
+    private val externalSchemes = setOf("http", "https", "mailto", "tel")
+
+    fun decide(url: String?): Decision {
+        if (url.isNullOrBlank() || url.length > 4096) return Decision.IGNORE
+        val uri = try {
+            URI(url.trim())
+        } catch (e: Exception) {
+            return Decision.IGNORE
+        }
+        val scheme = uri.scheme?.lowercase() ?: return Decision.IGNORE
+        if (scheme !in externalSchemes) return Decision.IGNORE
+        if (scheme != "https") return Decision.EXTERNAL
+        val host = uri.host?.lowercase()
+        val port = uri.port
+        if (host != HOST || (port != -1 && port != 443) || uri.rawUserInfo != null) return Decision.EXTERNAL
+        val path = resolvePath(uri.path) ?: return Decision.EXTERNAL
+        if (path == "/mateunjari/r" || path.startsWith(MEMBER_PREFIX)) return Decision.EXTERNAL
+        return if (path.startsWith(APP_PREFIX)) Decision.STAY else Decision.EXTERNAL
+    }
+
+    /** 브리지 요청을 받아도 되는 주소인지 (앱 안에 머무는 주소일 때만). */
+    fun isAppPage(url: String?): Boolean = decide(url) == Decision.STAY
+
+    fun isAppOrigin(origin: String?): Boolean = origin == ORIGIN
+
+    /** "." 과 ".." 를 풀어서 /mateunjari/ 밖으로 빠져나가는 주소를 걸러내요. */
+    internal fun resolvePath(path: String?): String? {
+        if (path.isNullOrEmpty() || !path.startsWith("/") || path.contains('\\')) return null
+        val out = ArrayList<String>()
+        val parts = path.split('/')
+        for ((i, seg) in parts.withIndex()) {
+            if (i == 0) continue
+            when (seg) {
+                "." -> {}
+                ".." -> if (out.isNotEmpty()) out.removeAt(out.size - 1)
+                else -> out.add(seg)
+            }
+        }
+        val last = parts.last()
+        val trailing = last.isEmpty() || last == "." || last == ".."
+        var joined = "/" + out.filter { it.isNotEmpty() }.joinToString("/")
+        if (trailing && !joined.endsWith("/")) joined += "/"
+        return joined
+    }
+}

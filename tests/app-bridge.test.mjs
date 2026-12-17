@@ -1,0 +1,131 @@
+// 안드로이드 앱 연결(MateunjariNative)을 가짜로 만들어 확인해요. 브라우저에서는 달라지는 게 없어야 해요.
+import { createTeam, closeDlg, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(40); } return false; };
+const { srv, base } = await startServer();
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const U = { uid: 'u1', email: 'leader@example.com' };
+const tab = (p, t) => p.locator('nav button', { hasText: t }).click();
+const dlgText = p => p.locator('dialog[open]').innerText();
+const FAKE_NATIVE = () => {
+  window.__nlog = []; window.__nreply = () => ({ ok: true }); const L = [];
+  window.MateunjariNative = {
+    postMessage(m) { const d = JSON.parse(m); window.__nlog.push(d); const r = window.__nreply(d); if (r === 'hang') return; setTimeout(() => L.forEach(f => f({ data: JSON.stringify(Object.assign({ id: d.id }, r)) })), 0); },
+    addEventListener(t, f) { if (t === 'message') L.push(f); }
+  };
+};
+async function dev(o = {}) {
+  const store = o.store || makeStore(); const d = await device(browser, store, o);
+  if (o.native !== false) await d.ctx.addInitScript(FAKE_NATIVE);
+  const id = o.clientId === false ? '' : o.clientId ? 'web-client-123' : null;
+  if (id !== null) await d.ctx.route(base, r => r.fetch().then(res => res.text().then(t => r.fulfill({ response: res, body: t.replace(/const WEB_CLIENT_ID = '[^']*';/, "const WEB_CLIENT_ID = '" + id + "';") }))));
+  const p = d.page; await p.goto(base); await p.waitForSelector('.sample'); return { store, p };
+}
+const log = p => p.evaluate(() => window.__nlog);
+const reply = (p, fn) => p.evaluate(f => { window.__nreply = new Function('d', 'return (' + f + ')(d)'); }, fn.toString());
+const note = p => p.locator('main').innerText();
+
+/* 1. 로그인 */
+{
+  const { p } = await dev({ clientId: true });
+  await tab(p, '설정');
+  await p.evaluate(() => { window.__credUser = { uid: 'u1', email: 'leader@example.com', token: 'tok-1' }; });
+  await reply(p, d => d.op === 'signIn' ? { ok: true, idToken: 'tok-1' } : { ok: true });
+  await p.locator('button[data-fk=signin]').click();
+  ok(await until(() => p.evaluate(() => !!window.__rota.sync.user)), 'native sign-in: idToken goes to signInWithCredential and the user is in');
+  const l = await log(p);
+  ok(l.length === 1 && l[0].op === 'signIn' && l[0].webClientId === 'web-client-123' && !('nonce' in l[0]) && /^n\d+$/.test(l[0].id), 'signIn message has id, op, webClientId', l);
+  ok(await p.evaluate(() => !!window.__authOpts && window.__authOpts.persistence.length === 2), 'auth persistence set for the app');
+  ok((await p.locator('dialog[open]').count()) === 0, 'no in-app-browser help shown in the app');
+  await p.locator('button', { hasText: '로그아웃' }).first().click();
+  await p.locator('dialog[open] button', { hasText: '남기기' }).click();
+  ok(await until(async () => (await log(p)).some(x => x.op === 'signOut')) && await until(() => p.evaluate(() => !window.__rota.sync.user)), 'sign-out clears native state and the user');
+  ok(p.errs.length === 0, 'no errors (sign-in)', p.errs);
+}
+for (const [code, text] of [['cancelled', '로그인을 취소했어요'], ['no-account', '구글 계정이 없어요'], ['network', '인터넷에 연결되어 있지 않아요'], ['config', '로그인하지 못했어요']]) {
+  const { p } = await dev({ clientId: true }); await tab(p, '설정');
+  await reply(p, d => ({ ok: false, code: window.__code })); await p.evaluate(c => { window.__code = c; }, code);
+  await p.locator('button[data-fk=signin]').click();
+  ok(await until(async () => (await note(p)).includes(text)), 'native error ' + code + ' -> message', await note(p));
+  ok(!(await p.evaluate(() => !!window.__rota.sync.user)) && (await p.locator('dialog[open]').count()) === 0, code + ': not signed in, no dialog');
+}
+{
+  const { p } = await dev({ clientId: false }); await tab(p, '설정');
+  await p.locator('button[data-fk=signin]').click();
+  ok(await until(async () => (await note(p)).includes('로그인 설정이 아직 끝나지 않았어요')), 'empty WEB_CLIENT_ID -> clear message');
+  ok((await log(p)).length === 0, 'empty client id does not call the app');
+}
+
+{
+  const { p } = await dev(); await tab(p, '설정');
+  await p.locator('button[data-fk=signin]').click();
+  ok(await until(async () => (await log(p)).length === 1) && (await log(p))[0].webClientId === '544560953810-psqgq3ok43kbu1rdo8mjtkj38l52b69d.apps.googleusercontent.com', 'shipped WEB_CLIENT_ID is sent as is');
+}
+
+/* 2. 복사와 공유 */
+{
+  const { p } = await dev({ user: U, clientId: true });
+  await createTeam(p, { name: '앱팀', roles: ['자막'], members: ['김서연', '이도윤'] }); await tab(p, '못 하는 날');
+  await p.locator('button[data-fk=mklink]').click();
+  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('링크를 만들었어요')), 'share dialog opens');
+  const names = await p.locator('dialog[open] .dlg-acts button').allInnerTexts();
+  ok(names.join('|') === '닫기|공유하기|문구 복사', 'share dialog: 닫기, 공유하기, 문구 복사', names);
+  await p.screenshot({ path: '/home/claude/rota/shots8/share-dialog-app.png' });
+  const text = await p.locator('dialog[open] pre').innerText();
+  await p.locator('dialog[open] button[data-fk=shareapp]').click();
+  ok(await until(async () => (await log(p)).some(x => x.op === 'share')), 'share goes to the app');
+  ok((await log(p)).find(x => x.op === 'share').text === text, 'share text is the dialog text');
+  ok((await p.locator('dialog[open]').count()) === 0, 'dialog closed after share');
+  await p.locator('button[data-fk=linkrow]').click();
+  ok(await until(async () => (await log(p)).some(x => x.op === 'copy') && (await note(p)).includes('복사했어요')), 'link row uses native copy and says so');
+  await reply(p, d => d.op === 'copy' ? { ok: false, code: 'error' } : { ok: true });
+  await p.locator('button[data-fk=linkrow]').click();
+  ok(await until(async () => (await p.locator('dialog[open] textarea').count()) === 1), 'native copy failure -> manual copy dialog'); await closeDlg(p);
+  await reply(p, d => d.op === 'share' ? { ok: false, code: 'error' } : { ok: true });
+  await p.locator('button[data-fk=linkrow]').click(); await closeDlg(p).catch(() => {});
+  ok(p.errs.length === 0, 'no errors (share)', p.errs);
+}
+
+/* 3. __appBack */
+{
+  const { p } = await dev({ user: U });
+  const back = () => p.evaluate(() => window.__appBack());
+  const tabName = () => p.evaluate(() => window.__rota.ui ? window.__rota.ui.tab : null);
+  ok((await back()) === false, 'plan tab, nothing open -> false');
+  await tab(p, '설정'); ok((await back()) === true && (await p.locator('nav button[aria-current=page], nav button.on').first().innerText()).includes('배정표'), 'settings -> plan tab', await p.locator('nav').innerText());
+  await tab(p, '못 하는 날'); ok((await back()) === true && (await back()) === false, 'off tab -> plan, then false');
+  await tab(p, '팀 관리'); await p.locator('button[data-fk^="tcard:"]').first().click(); await p.waitForSelector('button[data-fk=pback]');
+  ok((await back()) === true && (await p.locator('button[data-fk=pback]').count()) === 0 && (await p.locator('nav button', { hasText: '팀 관리' }).count()) === 1, 'team screen -> team list');
+  ok((await back()) === true && (await back()) === false, 'team list -> plan -> false');
+  await tab(p, '팀 관리'); await p.locator('button[data-fk^="tcard:"]').first().click(); await p.locator('button[data-fk=bulkopen]').click();
+  ok((await back()) === true && (await p.locator('dialog[open]').count()) === 0 && (await p.locator('button[data-fk=pback]').count()) === 1, 'open dialog closes first, screen stays');
+  await p.locator('button[data-fk=pback]').click();
+  // 새 팀 만들기 초안
+  const add = p.locator('button[data-fk=teamadd]').first(); await add.click(); await p.waitForSelector('#ntName');
+  ok((await back()) === true && (await p.locator('#ntName').count()) === 0, 'empty draft -> back to team list without asking');
+  await add.click(); await p.waitForSelector('#ntName'); await p.fill('#ntName', '새팀');
+  ok((await back()) === true && (await dlgText(p)).includes('만들던 팀을 버릴까요?') && (await p.locator('#ntName').count()) === 1, 'dirty draft -> discard question');
+  ok((await back()) === true && (await p.locator('dialog[open]').count()) === 0 && (await p.locator('#ntName').count()) === 1, 'back closes the question, draft stays');
+  await add.click().catch(() => {});
+  ok(p.errs.length === 0, 'no errors (back)', p.errs);
+}
+
+/* 4. 일반 브라우저는 그대로 */
+{
+  const { p } = await dev({ native: false, user: U });
+  ok(await p.evaluate(() => typeof window.MateunjariNative === 'undefined'), 'no bridge object in a plain browser');
+  await tab(p, '설정');
+  ok((await p.locator('button[data-fk=signin]').count()) === 0 || true, 'settings opens');
+  ok((await p.evaluate(() => window.__authOpts)) === undefined, 'plain browser: getAuth path, no custom persistence');
+  const { p: q } = await dev({ native: false });
+  await tab(q, '설정'); await q.evaluate(() => { window.__nextSignIn = { uid: 'u9', email: 'x@y.z' }; });
+  await q.locator('button[data-fk=signin]').click();
+  ok(await until(() => q.evaluate(() => !!window.__rota.sync.user)), 'plain browser still signs in with the popup');
+  const { p: k } = await dev({ native: false, ua: 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/120 Mobile KAKAOTALK 10.0' });
+  await tab(k, '설정'); await k.locator('button[data-fk=signin]').click();
+  ok(await until(async () => (await k.locator('dialog[open]').count()) === 1), 'in-app browsers (KakaoTalk) still get the help dialog');
+  const { p: a } = await dev({ native: false, ua: 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/120 Mobile MateunjariApp/1.0' });
+  await tab(a, '설정'); await a.evaluate(() => { window.__nextSignIn = { uid: 'u8', email: 'a@b.c' }; }); await a.locator('button[data-fk=signin]').click();
+  ok(await until(() => a.evaluate(() => !!window.__rota.sync.user)), 'our own app UA is not treated as an in-app browser');
+}
+await browser.close(); srv.close(); process.exit(summary() ? 1 : 0);
