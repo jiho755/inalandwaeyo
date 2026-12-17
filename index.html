@@ -206,6 +206,9 @@ dialog::backdrop{ background:rgba(30,15,26,.5); }
 .mrow svg{ flex:none; color:var(--muted); }
 .rfilter{ display:flex; gap:6px; overflow-x:auto; white-space:nowrap; margin-top:8px; padding-bottom:2px; scrollbar-width:none; }
 .rfilter .chip{ flex:none; }
+.disc{ display:flex; align-items:center; justify-content:space-between; width:100%; min-height:44px; padding:0; border:0; background:none; font:inherit; font-size:18px; font-weight:600; color:var(--text); cursor:pointer; text-align:left; }
+.disc svg{ transition:transform .15s; } .disc[aria-expanded=true] svg{ transform:rotate(180deg); }
+@media (prefers-reduced-motion:reduce){ .disc svg{ transition:none; } }
 </style>
 </head>
 <body>
@@ -458,7 +461,7 @@ function loadState() {
 function setRoot(r) { R = r; state = curTeam(); }
 function curTeam() { return R.teams.find(t => t.id === R.cur) || R.teams[0]; }
 function teamById(id) { return R.teams.find(t => t.id === id); }
-function setCur(id) { if (!teamById(id)) return; R.cur = id; state = teamById(id); writeDev(); ui.preview = null; ui.note = ''; ui.onote = ''; ui.tnote = ''; ui.sel = null; }
+function setCur(id) { if (!teamById(id)) return; R.cur = id; state = teamById(id); writeDev(); ui.note = ''; ui.onote = ''; ui.tnote = ''; ui.sel = null; }
 function allMembers() { return R.teams.flatMap(t => t.members.map(m => ({ t, m }))); }
 function nameOfId(st, id) { const m = st.members.find(x => x.id === id) || st.gone.find(x => x.id === id) || st.temps.find(x => x.id === id); return m ? m.name : null; }
 const isTemp = (st, id) => !!id && (st.temps || []).some(t => t.id === id);
@@ -467,7 +470,7 @@ const displayName = (st, id) => { const n = nameOfId(st, id); return n == null ?
 
 let state = null;
 const hist = [];
-const ui = { tab: 'plan', sel: null, note: '', attn: false, tnote: '', onote: '', oattn: false, replies: '', preview: null, peopleTeam: null, search: '', rfilter: '', tmpMonth: null };
+const ui = { tab: 'plan', sel: null, note: '', attn: false, tnote: '', onote: '', oattn: false, handOpen: false, peopleTeam: null, search: '', rfilter: '', tmpMonth: null };
 
 /* ---------- plan helpers ---------- */
 function needFor(st, date, role) {
@@ -662,72 +665,6 @@ function autoAssign(st, month) {
   return out;
 }
 
-/* ---------- reply parser (rules only) ---------- */
-function parseReplies(st, month, text) {
-  const dates = monthDates(st, month), dset = new Set(dates), p = parseM(month), out = [];
-  const named = s => {
-    const found = st.members.filter(m => m.name && s.includes(m.name));
-    return found.filter(a => !found.some(b => b.name.length > a.name.length && b.name.includes(a.name)));
-  };
-  String(text || '').split(/\r?\n/).forEach(raw => {
-    const line = raw.trim();
-    if (!line) return;
-    if (/^[-=─—_~]{3,}.*[-=─—_~]{3,}$/.test(line)) return;
-    let sender = null, body = line, m;
-    if ((m = /^\[([^\]]+)\]\s*\[[^\]]*\d{1,2}:\d{2}[^\]]*\]\s*(.*)$/.exec(line))) { sender = m[1].trim(); body = m[2]; }
-    else if ((m = /^(?:\d{4}\s*[년.].*?|(?:오전|오후)\s*)\d{1,2}:\d{2}\s*,\s*([^:：]+?)\s*[:：]\s*(.*)$/.exec(line))) { sender = m[1].trim(); body = m[2]; }
-    else if ((m = /^\[(?:오전|오후)?\s*\d{1,2}:\d{2}\]\s*(.*)$/.exec(line))) { body = m[1]; }
-    const row = { line: raw.trim(), member: null, memberName: null, kind: null, off: [], flag: null, options: null, text: '' };
-    // member
-    let cands = named(body);
-    if (!cands.length && sender) cands = named(sender);
-    const ids = [...new Set(cands.map(x => x.id))];
-    if (ids.length === 0) { row.flag = '팀원 이름을 찾지 못했어요'; }
-    else if (cands.length > 1) { row.flag = ids.length > 1 ? '이름이 두 명 이상 들어 있어요' : '같은 이름이 두 명이에요'; row.memberName = cands[0].name; }
-    else { row.member = cands[0].id; row.memberName = cands[0].name; }
-    let t = body;
-    cands.forEach(c => { t = t.split(c.name).join(' '); });
-    t = t.replace(/(오전|오후)?\s*\d{1,2}:\d{2}(:\d{2})?/g, ' ');
-    const allOk = /(다|모두|전부|전체|다들)\s*(돼|되|됩|가능|괜찮|할\s*수)|(모두|전부|전체)\s*(돼|되|가능)/.test(t);
-    const toks = [], bad = [];
-    const re = /(?<![\d:])(?:(\d{1,2})\s*[\/.]\s*(\d{1,2})(?![\d:])|(\d{1,2})\s*월\s*(\d{1,2})\s*일?|(\d{1,2})\s*일|(\d{1,2})(?![\d:]|\s*[명시분번개주월년회차~-]))/g;
-    let x;
-    while ((x = re.exec(t))) {
-      let mo = p.m, d;
-      if (x[1] != null) { mo = +x[1]; d = +x[2]; } else if (x[3] != null) { mo = +x[3]; d = +x[4]; } else d = +(x[5] != null ? x[5] : x[6]);
-      const ok = mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && new Date(p.y, mo - 1, d).getMonth() === mo - 1;
-      const ds = ok ? ymd(p.y, mo, d) : null;
-      if (ds && dset.has(ds)) { if (!toks.includes(ds)) toks.push(ds); }
-      else bad.push(mo + '/' + d);
-    }
-    const hasDigits = toks.length || bad.length;
-    const negRe = /안\s*(돼|되|됩|될|가능|나|갈|괜찮)\S*|못\s*(해|하|나|가|돼|되)\S*|불가\S*|어려\S*|힘들\S*|빠질\S*|빠져\S*|불참\S*|결석\S*|없어요|없습니다|쉴게\S*|쉬어\S*/g;
-    const neg = new RegExp(negRe.source).test(t);
-    const pos = /(돼요|되요|됩니다|돼|됨|가능|괜찮|할\s*수\s*있|나갈|참석|참여)/.test(t.replace(negRe, ' '));
-    const man = /(\d|일|\))\s*만\s*(돼|되|됩|가능|괜찮|할|나|참)/.test(t);
-    const others = d0 => dates.filter(d => !d0.includes(d));
-    const listD = a => a.map(shortD).join(', ');
-    if (!row.flag) {
-      if (bad.length) row.flag = '서비스 날이 아닌 날짜가 있어요: ' + bad.join(', ');
-      else if (!toks.length) {
-        if (allOk && !neg) { row.kind = 'allok'; row.text = row.memberName + ' · 다 돼요'; }
-        else row.flag = allOk ? '뜻이 헷갈려요' : '날짜를 찾지 못했어요';
-      } else if (allOk) row.flag = '다 된다는 말과 날짜가 함께 있어요';
-      else if (neg && pos && !man) row.flag = '되는 날과 안 되는 날이 섞여 있어요';
-      else if (man && !neg) { row.kind = 'only'; row.off = others(toks); row.text = row.memberName + ' · ' + listD(toks) + '만 돼요 (나머지 ' + row.off.length + '일은 못 해요)'; }
-      else if (neg) { row.kind = 'off'; row.off = toks; row.text = row.memberName + ' · ' + listD(toks) + ' 못 해요'; }
-      else if (pos) {
-        row.flag = '되는 날인지 안 되는 날인지 헷갈려요: ' + listD(toks);
-        row.options = [{ label: '이 날은 못 해요', kind: 'off', off: toks }, { label: '이 날만 돼요', kind: 'only', off: others(toks) }];
-      } else { row.kind = 'off'; row.off = toks; row.text = row.memberName + ' · ' + listD(toks) + ' 못 해요'; }
-    }
-    if (row.flag && !row.text) row.text = row.flag;
-    if (!hasDigits && !allOk && !row.member) row.flag = row.flag || '읽을 수 없어요';
-    out.push(row);
-  });
-  return out;
-}
-
 /* ---------- warnings & reasons ---------- */
 function slotWarns(st, date, role, idx) {
   const s = getSlots(st, date, role)[idx], w = [];
@@ -783,7 +720,7 @@ function undo(scope) {
   r.cur = r.teams.some(t => t.id === oldCur) ? oldCur : r.teams[0].id;
   r.teams.forEach(t => { if (!/^\d{4}-\d{2}$/.test(t.month || '')) t.month = nextMonthNow(); });
   setRoot(r);
-  ui.preview = null;
+ 
   if (scope === 'off') { ui.onote = '직전 변경을 되돌렸어요.'; ui.oattn = false; } else { ui.note = '직전 변경을 되돌렸어요.'; ui.attn = false; }
   save(); writeDev(); render();
 }
@@ -857,7 +794,7 @@ function confirmDlg(title, msg, yesLabel, onYes) {
 /* ---------- shared pieces ---------- */
 function teamName(st) { st = st || state; return st.team.trim() || '우리 팀'; }
 function monthNav() {
-  const go = k => { state.month = addMonth(state.month, k); ui.note = ''; ui.onote = ''; ui.preview = null; save(); writeDev(); render(); };
+  const go = k => { state.month = addMonth(state.month, k); ui.note = ''; ui.onote = ''; save(); writeDev(); render(); };
   return h('div', { class: 'mnav' },
     h('button', { class: 'icon-btn', 'aria-label': '이전 달', fk: 'mprev', onclick: () => go(-1) }, icon('left')),
     h('h2', { 'aria-live': 'polite', text: labelM(state.month) }),
@@ -908,18 +845,14 @@ function buildText() {
   });
   return lines.join('\n');
 }
-function askText() {
-  const st = state, p = parseM(st.month), ds = monthDates(st, st.month), dl = deadlineInfo(st, st.month);
-  return ['[' + teamName() + '] ' + p.m + '월 봉사 날짜를 정하려고 해요.', ds.map(shortD).join(', '), '안 되는 날을 "이름: 날짜"로 답해 주세요.', '예) 김○○: 1/10, 1/24 · 다 되면 "김○○: 다 돼요"'].concat(dl ? [shortD(dl.date) + '까지 답해 주세요. 답이 없으면 되는 걸로 보고 짤게요.'] : []).join('\n');
-}
-function nudgeText() {
-  const st = state, p = parseM(st.month), ds = monthDates(st, st.month), dl = deadlineInfo(st, st.month);
+function nudgeText(st, month) {
+  st = st || state; month = month || st.month;
+  const p = st.polls[month], dl = deadlineInfo(st, month), pm = parseM(month);
   const dlLine = dl ? [dl.left > 0 ? shortD(dl.date) + '까지예요' : dl.left === 0 ? '오늘까지예요' : '마감이 지났어요'] : [];
-  const un = st.members.filter(m => !isAnswered(st, m.id, st.month)).map(m => m.name);
-  return ['[' + teamName() + '] ' + p.m + '월 봉사 날짜 답을 아직 못 받았어요.'].concat(dlLine, [un.join(', ') + ' 님은 안 되는 날을 알려 주세요.', ds.map(shortD).join(', '), '"이름: 날짜"로 답해 주세요. 다 되면 "이름: 다 돼요"']).join('\n');
+  const un = st.members.filter(m => !isAnswered(st, m.id, month)).map(m => m.name);
+  return ['[' + teamName(st) + '] ' + pm.m + '월 봉사 날짜를 아직 못 받았어요.'].concat(dlLine, [un.join(', ') + ' 님은 링크에서 안 되는 날을 골라 주세요.', pollLink(p.id)]).join('\n');
 }
-
-function go(tab) { if (tab === 'people' && ui.tab === 'people') ui.peopleTeam = null; ui.search = ''; ui.rfilter = ''; ui.tab = tab; ui.note = ''; ui.onote = ''; ui.tnote = ''; ui.preview = null; render(); window.scrollTo(0, 0); }
+function go(tab) { if (tab === 'people' && ui.tab === 'people') ui.peopleTeam = null; ui.search = ''; ui.rfilter = ''; if (tab !== ui.tab) ui.handOpen = false; ui.tab = tab; ui.note = ''; ui.onote = ''; ui.tnote = ''; render(); window.scrollTo(0, 0); }
 
 /* ---------- 순번표 ---------- */
 function runAuto() {
@@ -940,7 +873,7 @@ function runAuto() {
 function askReset() {
   confirmDlg('새로 시작할까요?', '예시 팀들을 모두 지우고 빈 팀 하나로 시작해요. 마음이 바뀌면 되돌리기로 돌아올 수 있어요.', '새로 시작', () => {
     Object.values(live.unsub).length && Object.keys(live.unsub).forEach(stopWatch);
-    commitRoot(r => { const t = newTeam(''); r.teams = [t]; r.people = []; r.cur = t.id; t.month = state.month; ui.sel = null; ui.note = ''; ui.preview = null; ui.peopleTeam = t.id; ui.tab = 'people'; }, { quiet: true });
+    commitRoot(r => { const t = newTeam(''); r.teams = [t]; r.people = []; r.cur = t.id; t.month = state.month; ui.sel = null; ui.note = ''; ui.peopleTeam = t.id; ui.tab = 'people'; }, { quiet: true });
     render();
   });
 }
@@ -1091,31 +1024,6 @@ function allOk(mem) {
   }, { quiet: true });
   ui.onote = mem.name + ' 님은 다 된다고 적었어요.'; ui.oattn = false; render();
 }
-function applyReplies() {
-  const rows = (ui.preview || []).filter(r => !r.flag && r.member && r.kind);
-  const per = new Map();
-  rows.forEach(r => {
-    let s = per.get(r.member) || new Set();
-    if (r.kind === 'allok') s = new Set(); else if (r.kind === 'only') s = new Set(r.off); else r.off.forEach(d => s.add(d));
-    per.set(r.member, s);
-  });
-  if (!per.size) return;
-  commit(s => {
-    per.forEach((set, id) => {
-      const keep = (s.off[id] || []).filter(d => monthOf(d) !== s.month);
-      const nw = keep.concat([...set]).sort();
-      if (nw.length) s.off[id] = nw; else delete s.off[id];
-      markAnswered(s, id);
-    });
-  }, { quiet: true });
-  let conflict = false;
-  monthDates(state, state.month).forEach(d => { const on = membersOnDate(state, d); state.members.forEach(m => { if (on.has(m.id) && isOff(state, m.id, d)) conflict = true; }); });
-  ui.preview = null; ui.replies = '';
-  ui.onote = per.size + '명의 답을 적용했어요.' + (conflict ? ' 순번표에 겹치는 자리가 있어요. 자동으로 짜기를 다시 눌러 주세요.' : '');
-  ui.oattn = conflict;
-  render();
-}
-
 function viewOff() {
   const st = state, dates = monthDates(st, st.month), root = h('div');
   root.append(header('못 하는 날', teamName(), 'sub'), monthNav());
@@ -1126,52 +1034,10 @@ function viewOff() {
 
   // 0. link
   root.append(linkSection());
-  // 1. collect
-  const c1 = h('section', {}, h('h2', { text: '카톡으로 받기' }),
-    h('p', {}, st.members.length + '명 중 ' + done.length + '명 답했어요'),
-    un.length ? h('p', { class: 'hint attn', text: '아직 안 한 사람: ' + un.map(m => m.name).join(', ') }) : h('p', { class: 'hint', text: '모두 답했어요.' }),
-    h('div', { class: 'stack' },
-      h('button', { class: 'btn ghost wide', fk: 'ask', disabled: dates.length ? null : true, onclick: () => copyOut(askText(), '물어보는 글을 복사했어요. 단톡방에 붙여 넣어 주세요.', 'off') }, icon('copy'), '물어보기 문구 복사'),
-      h('button', { class: 'btn ghost wide', fk: 'nudge', disabled: un.length && dates.length ? null : true, onclick: () => copyOut(nudgeText(), '안 한 사람에게 보낼 글을 복사했어요.', 'off') }, icon('copy'), '안 한 사람에게 보낼 문구 복사')));
-  c1.className = 'sec';
-  root.append(c1);
   root.append(h('div', { class: 'row', style: 'margin-top:8px' },
     h('p', { class: 'note grow' + (ui.oattn && ui.onote ? ' attn' : ''), style: 'margin:0;min-height:44px;display:flex;align-items:center', role: 'status', 'aria-live': 'polite', text: ui.onote }),
     h('button', { class: 'btn ghost', fk: 'undo-off', disabled: hist.length ? null : true, onclick: () => undo('off') }, icon('undo'), '되돌리기')));
   if (ui.oattn && ui.onote && /순번표/.test(ui.onote)) root.append(h('button', { class: 'btn ghost', style: 'margin-top:8px', text: '순번표로 가기', fk: 'goplan', onclick: () => go('plan') }));
-
-  // 2. paste
-  const ta = h('textarea', { id: 'replies', placeholder: '받은 답을 그대로 붙여 넣어요. 여러 줄도 괜찮아요.', 'aria-label': '받은 답장', fk: 'replies' });
-  ta.value = ui.replies;
-  ta.addEventListener('input', () => { ui.replies = ta.value; });
-  const c2 = h('section', { class: 'sec' }, h('h2', { text: '답장 붙여넣기' }), h('p', { class: 'hint', text: '읽은 내용을 먼저 보여 드려요. 적용하기를 누르기 전에는 바뀌지 않아요.' }), h('div', { style: 'margin-top:8px' }, ta),
-    h('button', { class: 'btn ghost wide', style: 'margin-top:8px', text: '읽어 보기', fk: 'parse', onclick: () => { ui.preview = parseReplies(state, state.month, ui.replies); render(); } }));
-  if (ui.preview) {
-    const box = h('div', { class: 'card' });
-    if (!ui.preview.length) box.append(h('p', { class: 'hint', text: '읽을 내용이 없어요.' }));
-    ui.preview.forEach((r, i) => {
-      const row = h('div', { class: 'prow' + (r.flag ? ' flag' : '') }, h('div', { class: 'src', text: r.line }));
-      const int = h('div', { class: 'int' });
-      if (r.flag) {
-        int.append(icon('warn', 'sm'), h('span', { text: r.flag + (r.member ? '' : '. 직접 처리해 주세요') }));
-      } else int.append(h('span', { text: r.text }));
-      row.append(int);
-      if (r.flag && r.options && r.member) {
-        row.append(h('div', { class: 'opts' }, r.options.map((o, k) => h('button', { class: 'btn ghost', text: o.label, fk: 'opt:' + i + ':' + k, onclick: () => {
-          const names = o.kind === 'only' ? o.off.length : 0;
-          ui.preview[i] = Object.assign({}, r, { flag: null, options: null, kind: o.kind, off: o.off, text: r.memberName + ' · ' + (o.kind === 'only' ? '고른 날만 돼요 (나머지 ' + names + '일은 못 해요)' : '고른 날은 못 해요') });
-          render();
-        } }))));
-      }
-      box.append(row);
-    });
-    const ok = new Set(ui.preview.filter(r => !r.flag && r.member && r.kind).map(r => r.member)).size;
-    const bad = ui.preview.filter(r => r.flag).length;
-    box.append(h('p', { class: 'hint' + (bad ? ' attn' : ''), style: 'margin-top:8px', text: bad ? '확인이 필요한 줄이 ' + bad + '줄 있어요. 이 줄은 적용되지 않아요.' : '모든 줄을 읽었어요.' }));
-    box.append(h('button', { class: 'btn fill wide', style: 'margin-top:8px', text: '적용하기 (' + ok + '명)', fk: 'apply', disabled: ok ? null : true, onclick: applyReplies }));
-    c2.append(box);
-  }
-  root.append(c2);
 
   // 3. by hand
   const chips = h('div', { class: 'mgrid', role: 'group', 'aria-label': '팀원 고르기' });
@@ -1188,11 +1054,13 @@ function viewOff() {
     grid.append(h('button', { class: 'dbtn', 'aria-pressed': on ? 'true' : 'false', fk: 'off:' + d, 'aria-label': labelD(d) + ' ' + DOW[dowOf(d)] + '요일', onclick: () => toggleOff(sel, d) },
       h('span', { class: 'a', text: q.d + '일 ' + DOW[dowOf(d)] }), h('span', { class: 'b', text: on ? '못 해요' : '가능' })));
   });
-  root.append(h('section', { class: 'sec' }, h('h2', { text: '직접 고르기' }), chips,
+  const inner = h('div', {}, chips,
     h('p', { class: 'hint', style: 'margin-top:8px', text: sel.name + ' 님이 못 하는 날을 눌러 주세요. 지금 ' + nOff + '일이에요.' }),
     dates.length ? grid : h('p', { class: 'hint attn', text: '이 달에는 봉사 날짜가 없어요.' }),
     un.length ? h('button', { class: 'btn ghost wide', style: 'margin-top:8px', text: '답 안 한 다음 사람으로', fk: 'nextun', onclick: () => { const nx = un.find(m => m.id !== ui.sel) || un[0]; ui.sel = nx.id; ui.onote = ''; render(); } }) : null,
-    h('button', { class: 'btn ghost wide', style: 'margin-top:8px', text: sel.name + ' 님은 다 돼요', fk: 'allok', onclick: () => allOk(sel) })));
+    h('button', { class: 'btn ghost wide', style: 'margin-top:8px', text: sel.name + ' 님은 다 돼요', fk: 'allok', onclick: () => allOk(sel) }));
+  root.append(h('section', { class: 'sec' }, h('button', { class: 'disc', fk: 'hand', 'aria-expanded': ui.handOpen ? 'true' : 'false', onclick: () => { ui.handOpen = !ui.handOpen; render(); } }, h('span', { class: 'dt', text: '팀장이 직접 고치기' }), icon('chev', 'sm')),
+    h('p', { class: 'hint', text: '링크를 못 여는 분이 있거나 답을 고쳐야 할 때 써요.' }), ui.handOpen ? inner : null));
 
   // 4. per date
   if (dates.length) {
@@ -1436,7 +1304,7 @@ function adopt(cloud) {
   const keepLive = R;
   applyDev(s); s.teams.forEach(t => { const o = keepLive.teams.find(x => x.id === t.id); if (o && o.month) t.month = o.month; });
   if (keepLive.teams.some(t => t.id === keepLive.cur) && s.teams.some(t => t.id === keepLive.cur)) s.cur = keepLive.cur;
-  setRoot(s); hist.length = 0; ui.preview = null;
+  setRoot(s); hist.length = 0;
   meta.uid = sync.user.uid; meta.rev = cloud.rev; meta.syncedHash = hash(serRoot()); meta.changedAt = cloud.updatedAtMs || Date.now(); writeMeta();
   lastHash = meta.syncedHash;
   try { localStorage.setItem(KEY, serRoot()); } catch (e) { /* ignore */ }
@@ -1647,7 +1515,8 @@ async function createPoll() {
 }
 function pollShareText(month) {
   const p = state.polls[month], dl = state.deadline[month], lines = ['[' + teamName() + '] ' + parseM(month).m + '월 봉사 날짜를 알려 주세요'];
-  if (dl) lines.push(shortD(dl) + '까지 답해 주세요');
+  if (p.status === 'confirmed') lines[0] = '[' + teamName() + '] ' + parseM(month).m + '월 순번이 나왔어요. 링크에서 내 날짜를 확인하고 달력에 넣어 주세요.';
+  else if (dl) lines.push(shortD(dl) + '까지 답해 주세요');
   lines.push(pollLink(p.id));
   return lines.join('\n');
 }
@@ -1843,7 +1712,10 @@ function linkSection() {
   sec.append(h('div', { class: 'row', style: 'margin-top:6px' }, h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'deadline', text: '답장 마감 (선택)' }), dlIn),
     dli ? h('button', { class: 'btn ghost', style: 'align-self:flex-end', text: '마감 없애기', fk: 'dlclear', onclick: () => commit(s => { delete s.deadline[s.month]; }) }) : null));
   if (dli) sec.append(h('p', { class: 'hint' + (dli.left <= 0 ? ' attn' : ''), text: shortD(st.deadline[month]) + ' · ' + dli.label }));
+  const done = st.members.filter(m => isAnswered(st, m.id, month)), un = st.members.filter(m => !isAnswered(st, m.id, month));
+  const countLines = () => [h('p', { style: 'margin-top:8px' + '', text: st.members.length + '명 중 ' + done.length + '명 답했어요' }), un.length ? h('p', { class: 'hint attn', text: '아직 안 한 사람: ' + un.map(m => m.name).join(', ') }) : h('p', { class: 'hint', text: '모두 답했어요.' })];
   if (!p) {
+    if (done.length) sec.append(...countLines());
     sec.append(h('p', { class: 'hint', style: 'margin-top:8px', text: '링크를 단톡방에 보내면 팀원이 달력에서 안 되는 날을 눌러 답해요. 로그인이 필요 없어요.' }));
     if (st.sample) sec.append(h('p', { class: 'hint attn', style: 'margin-top:6px', text: '예시 팀에서는 링크를 만들 수 없어요. 새로 시작해서 우리 팀을 만든 뒤에 눌러 주세요.' }));
     else if (!dates.length) sec.append(h('p', { class: 'hint attn', style: 'margin-top:6px', text: '이 달에는 봉사 날짜가 없어요.' }));
@@ -1853,12 +1725,14 @@ function linkSection() {
   const open = pollOpenNow(month), n = live.counts[p.id];
   const state1 = p.status === 'confirmed' ? '순번을 올렸어요. 더 이상 답을 받지 않아요.' : open ? '답 받는 중이에요.' : '마감돼서 더 이상 답을 받지 않아요.';
   sec.append(h('p', { style: 'margin-top:8px', role: 'status', text: state1 }),
-    h('p', { class: 'hint', text: n == null ? (live.err[p.id] ? '답을 불러오지 못했어요. 인터넷을 확인해 주세요.' : '답을 불러오는 중이에요.') : '링크로 ' + n + '명이 답했어요.' }));
+    ...countLines());
+  if (n == null) sec.append(h('p', { class: 'hint', text: live.err[p.id] ? '답을 불러오지 못했어요. 인터넷을 확인해 주세요.' : '답을 불러오는 중이에요.' }));
   if (live.err[p.id]) sec.append(h('p', { class: 'hint attn', text: live.err[p.id] === 'permission-denied' ? '답을 읽을 권한이 없어요. 로그아웃했다가 다시 로그인해 보세요.' : '실시간 답을 받지 못하고 있어요. 인터넷이 돌아오면 이어서 받아요.' }));
   if (live.msg[lk(st.id, month)]) sec.append(h('p', { class: 'hint attn', text: live.msg[lk(st.id, month)] }));
   sec.append(h('input', { type: 'text', readonly: true, id: 'linkbox', value: pollLink(p.id), 'aria-label': '답 받는 링크', style: 'margin-top:8px', fk: 'linkbox' }),
     h('div', { class: 'stack' },
       h('button', { class: 'btn fill wide', fk: 'copylink', onclick: () => copyOut(pollShareText(month), '링크와 문구를 복사했어요. 단톡방에 붙여 넣어 주세요.', 'off') }, icon('copy'), '링크와 문구 복사'),
+      open && un.length ? h('button', { class: 'btn ghost wide', fk: 'nudge', onclick: () => copyOut(nudgeText(st, month), '안 한 사람에게 보낼 글을 복사했어요.', 'off') }, icon('copy'), '안 한 사람에게 보낼 문구 복사') : null,
       h('button', { class: 'btn ghost wide', fk: 'dellink', disabled: live.busy ? true : null, text: '링크 지우기', onclick: askDeletePoll })));
   const rl = responseList(month); if (rl) sec.append(rl);
   const pd = pendingSection(p.id); if (pd) sec.append(pd);
@@ -2214,12 +2088,12 @@ function render() {
 }
 
 window.__rota = {
-  autoAssign, monthDates, normalize, getSlots, buildText, parseReplies,
+  autoAssign, monthDates, normalize, getSlots, buildText, nudgeText,
   getState: () => state,
-  getRoot: () => R, setRoot: r => { setRoot(applyDev(sanitizeRoot(r) || blankRoot())); hist.length = 0; ui.preview = null; render(); }, serRoot, snapRoot, setCur, teamById, nameOfId, xDuty,
-  setState: s => { setRoot(applyDev(sanitizeRoot(s) || blankRoot())); hist.length = 0; ui.preview = null; render(); },
+  getRoot: () => R, setRoot: r => { setRoot(applyDev(sanitizeRoot(r) || blankRoot())); hist.length = 0; render(); }, serRoot, snapRoot, setCur, teamById, nameOfId, xDuty,
+  setState: s => { setRoot(applyDev(sanitizeRoot(s) || blankRoot())); hist.length = 0; render(); },
   hist: () => hist.length,
-  sync, getMeta: () => meta, live, applyResponse, buildPollDoc, pollLink, randomAlnum, kstEnd, flush, reconcile, buildAssignments, changedPeople
+  sync, getMeta: () => meta, live, applyResponse, pollShareText, buildPollDoc, pollLink, randomAlnum, kstEnd, flush, reconcile, buildAssignments, changedPeople
 };
 render();
 startCloud();

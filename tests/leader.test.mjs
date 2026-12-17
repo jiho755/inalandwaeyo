@@ -119,79 +119,7 @@ async function newPage(w = 390, h = 844, opts = {}) {
   console.log('   perf ms', r.ms.toFixed(1));
   ok(page.errs.length === 0, 'no errors in logic phase', page.errs);
 
-  /* parser */
-  const pr = await page.evaluate(() => {
-    const R = window.__rota;
-    const mk = (names) => ({ team: '', roles: [], members: names.map((n, i) => ({ id: 'n' + i, name: n, roleIds: [] })), weekdays: [0], extra: {}, removed: {}, off: {}, answered: {}, plan: {}, month: '2027-01', sample: false });
-    const st = mk(['김민수', '박지우', '이영희', '김민']);
-    const P = t => R.parseReplies(st, '2027-01', t);
-    const one = t => P(t)[0];
-    const o = {};
-    o.c1 = one('[김민수] [오후 3:12] 1/10 안 돼요');
-    o.c2 = one('김민수 : 10일, 24일');
-    o.c3 = one('박지우: 다 돼요');
-    o.c4 = one('이영희 10일만 돼요');
-    o.c5 = one('이영희 10일 가능');
-    o.c6 = one('[김민수] [오후 3:12] 다 가능');
-    o.c7 = one('박지우 : 오후 3:12 다 돼요');
-    o.c8 = one('홍길동: 10일');
-    o.c9 = one('김민수 박지우 10일');
-    o.c10 = one('김민수: 1/5 안 돼요');
-    o.c11 = one('김민수: 1월 10일, 24일 못해요');
-    o.c12 = one('2027. 1. 5. 오후 3:12, 김민수 : 17일 불가');
-    o.c13 = one('김민: 10일');
-    o.c14 = one('[이영희] [오전 9:00] 전부 됩니다');
-    o.c15 = one('이영희: 1/10, 1/24');
-    o.c16 = one('[박지우] [오후 3:12] 10, 24');
-    o.c17 = one('2027년 1월 5일 오후 3:12, 박지우 : 모두 가능해요');
-    o.c18 = one('[박지우] [오후 3:12] 3:12 약속 있어요');
-    o.multi = P('[김민수] [오후 3:12] 1/10 안 돼요\n\n박지우: 다 돼요\n--------------- 2027년 1월 5일 화요일 ---------------\n이영희 10일만 돼요').length;
-    const st2 = mk(['최동', '최동']); o.dup = R.parseReplies(st2, '2027-01', '최동: 10일')[0];
-    const d = (s) => s.slice(5);
-    return {
-      c1: [o.c1.member, o.c1.kind, o.c1.off, o.c1.flag],
-      c2: [o.c2.kind, o.c2.off, o.c2.flag],
-      c3: [o.c3.kind, o.c3.flag],
-      c4: [o.c4.kind, o.c4.off, o.c4.flag],
-      c5: [o.c5.flag, !!o.c5.options && o.c5.options.length],
-      c6: [o.c6.member, o.c6.kind, o.c6.flag],
-      c7: [o.c7.kind, o.c7.flag],
-      c8: [o.c8.member, !!o.c8.flag],
-      c9: [!!o.c9.flag],
-      c10: [!!o.c10.flag, o.c10.kind],
-      c11: [o.c11.kind, o.c11.off, o.c11.flag],
-      c12: [o.c12.member, o.c12.off, o.c12.flag],
-      c13: [o.c13.member, o.c13.off],
-      c14: [o.c14.member, o.c14.kind],
-      c15: [o.c15.off],
-      c16: [o.c16.off],
-      c17: [o.c17.kind, o.c17.flag],
-      c18: [!!o.c18.flag, o.c18.off],
-      multi: o.multi, dup: [!!o.dup.flag, o.dup.member]
-    };
-  });
-  const J = JSON.stringify;
-  ok(J(pr.c1) === J(['n0', 'off', ['2027-01-10'], null]), 'parse mobile prefix + 1/10 안 돼요', J(pr.c1));
-  ok(J(pr.c2) === J(['off', ['2027-01-10', '2027-01-24'], null]), 'parse "김민수 : 10일, 24일" (김민 substring ignored)', J(pr.c2));
-  ok(pr.c3[0] === 'allok' && !pr.c3[1], 'parse 다 돼요', J(pr.c3));
-  ok(pr.c4[0] === 'only' && J(pr.c4[1]) === J(['2027-01-03', '2027-01-17', '2027-01-24', '2027-01-31']) && !pr.c4[2], '10일만 돼요 -> others off', J(pr.c4));
-  ok(pr.c5[0] && pr.c5[1] === 2, '10일 가능 flagged ambiguous with options', J(pr.c5));
-  ok(pr.c6[0] === 'n0' && pr.c6[1] === 'allok' && !pr.c6[2], 'sender prefix used when body has no name', J(pr.c6));
-  ok(pr.c7[0] === 'allok' && !pr.c7[1], 'time 3:12 not read as date', J(pr.c7));
-  ok(pr.c8[0] === null && pr.c8[1], 'unknown name flagged', J(pr.c8));
-  ok(pr.c9[0], 'two names flagged');
-  ok(pr.c10[0] && pr.c10[1] === null, 'non-service date flagged', J(pr.c10));
-  ok(pr.c11[0] === 'off' && pr.c11[1].length === 2 && !pr.c11[2], '1월 10일, 24일 못해요', J(pr.c11));
-  ok(pr.c12[0] === 'n0' && J(pr.c12[1]) === J(['2027-01-17']) && !pr.c12[2], 'PC export prefix', J(pr.c12));
-  ok(pr.c13[0] === 'n3' && J(pr.c13[1]) === J(['2027-01-10']), '김민 matched alone', J(pr.c13));
-  ok(pr.c14[0] === 'n2' && pr.c14[1] === 'allok', '전부 됩니다 w/ sender', J(pr.c14));
-  ok(J(pr.c15[0]) === J(['2027-01-10', '2027-01-24']), '1/10, 1/24', J(pr.c15));
-  ok(J(pr.c16[0]) === J(['2027-01-10', '2027-01-24']), 'bare "10, 24"', J(pr.c16));
-  ok(pr.c17[0] === 'allok' && !pr.c17[1], 'PC prefix with 모두 가능', J(pr.c17));
-  ok(pr.c18[0] && pr.c18[1].length === 0, 'time-only line flagged, no dates', J(pr.c18));
-  ok(pr.multi === 3, 'multi-line, separators skipped', pr.multi);
-  ok(pr.dup[0] && pr.dup[1] === null, 'duplicate names flagged', J(pr.dup));
-  ok(page.errs.length === 0, 'no errors in parser phase', page.errs);
+  ok(page.errs.length === 0, 'no errors in logic phase (2)', page.errs);
   await page.context().close();
 }
 
@@ -264,6 +192,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   // conflict warning: mark off for an assigned person
   await clickText(page, '못 하는 날', 'nav');
   const st0 = await page.evaluate(() => { const s = window.__rota.getState(); return { m: s.plan['2027-01-10'].r1[0].m, name: s.members.find(m => m.id === s.plan['2027-01-10'].r1[0].m).name }; });
+  await page.locator('button[data-fk=hand]').click();
   await page.locator('.chip.mc', { hasText: st0.name }).click();
   await page.locator('.dbtn', { hasText: '10일' }).click();
   const onote = await text(page, '.note');
@@ -298,47 +227,29 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.waitForFunction(() => window.__copied);
   ok((await text(page, '.note')).includes('복사했어요'), 'copy success note');
 
-  // off tab: ask text, nudge, parse
+  // off tab: removed items are gone; status, deadline labels, undo
   await clickText(page, '못 하는 날', 'nav');
-  ok(/20명 중 18명 답했어요/.test(await text(page, 'main')), '20명 중 18명 답했어요');
-  await clickText(page, '물어보기 문구 복사');
-  await page.waitForFunction(() => window.__copied && window.__copied.includes('봉사 날짜를 정하려고'));
-  const ask = await page.evaluate(() => window.__copied);
-  const askBase = '[미디어팀] 1월 봉사 날짜를 정하려고 해요.\n1/3(일), 1/10(일), 1/17(일), 1/24(일), 1/31(일)\n안 되는 날을 "이름: 날짜"로 답해 주세요.\n예) 김○○: 1/10, 1/24 · 다 되면 "김○○: 다 돼요"';
-  ok(ask === askBase + '\n12/20(일)까지 답해 주세요. 답이 없으면 되는 걸로 보고 짤게요.', 'ask text with seed deadline', ask);
-  ok((await text(page, 'main')).includes('20명 중 18명 답했어요') && (await text(page, 'main')).includes('마감까지 3일'), 'status shows 마감까지 3일', (await text(page, 'main')).slice(0, 200));
-  await clickText(page, '안 한 사람에게 보낼 문구 복사');
-  await page.waitForFunction(() => window.__copied && window.__copied.includes('답을 아직'));
-  const nudge = await page.evaluate(() => window.__copied);
-  ok(nudge.includes('강현우, 조은우 님은') && nudge.includes('\n12/20(일)까지예요\n'), 'nudge lists unanswered + deadline', nudge);
-  const nudgeWith = async d => { await page.locator('#deadline').fill(d); await page.locator('#deadline').blur(); await page.evaluate(() => { window.__copied = null; }); await clickText(page, '안 한 사람에게 보낼 문구 복사'); await page.waitForFunction(() => window.__copied); return page.evaluate(() => window.__copied); };
+  const offTxt = await text(page, 'main');
+  ok(/20명 중 18명 답했어요/.test(offTxt), '20명 중 18명 답했어요');
+  ok(!/카톡으로 받기|답장 붙여넣기|물어보기 문구|읽어 보기|적용하기/.test(offTxt) && (await page.locator('#replies').count()) === 0, 'ask copy, paste box and parser are gone');
+  ok((offTxt.match(/\d+명 중 \d+명 답했어요/g) || []).length === 1 && !/링크로 \d+명이 답했어요/.test(offTxt), 'exactly one count line');
+  ok(offTxt.includes('20명 중 18명 답했어요') && offTxt.includes('마감까지 3일'), 'status shows 마감까지 3일', offTxt.slice(0, 200));
+  ok(offTxt.indexOf('링크로 답 받기') < offTxt.indexOf('팀장이 직접 고치기') && offTxt.includes('날짜별로 못 하는 사람'), 'link section first, leader correction after, per-date list stays');
   const histD = await page.evaluate(() => window.__rota.hist());
-  let n2 = await nudgeWith('2026-12-17');
-  ok(n2.includes('\n오늘까지예요\n') && (await text(page, 'main')).includes('오늘 마감'), 'deadline today', n2);
-  n2 = await nudgeWith('2026-12-10');
-  ok(n2.includes('\n마감이 지났어요\n') && (await text(page, 'main')).includes('마감 지남'), 'deadline passed', n2);
+  await page.locator('#deadline').fill('2026-12-17'); await page.locator('#deadline').blur();
+  ok((await text(page, 'main')).includes('오늘 마감'), 'deadline today');
+  await page.locator('#deadline').fill('2026-12-10'); await page.locator('#deadline').blur();
+  ok((await text(page, 'main')).includes('마감 지남'), 'deadline passed');
   ok((await page.evaluate(() => window.__rota.hist())) === histD + 2, 'deadline edits are undoable steps');
   await clickText(page, '마감 없애기');
-  await clickText(page, '물어보기 문구 복사'); await page.waitForFunction(() => window.__copied.includes('정하려고'));
-  ok((await page.evaluate(() => window.__copied)) === askBase, 'ask text unchanged without deadline');
   ok(!(await text(page, 'main')).includes('마감까지'), 'no deadline status when none');
   for (let i = 0; i < 3; i++) await clickText(page, '되돌리기');
   ok((await page.evaluate(() => window.__rota.getState().deadline['2027-01'])) === '2026-12-20', 'undo restores deadline');
-  await page.locator('#deadline').fill('2026-12-20'); 
-  await page.locator('#replies').fill('[강현우] [오후 3:12] 1/17 안 돼요\n조은우 : 다 돼요\n홍길동: 10일\n윤서아 10일 가능');
-  await clickText(page, '읽어 보기');
-  ok((await page.locator('.prow').count()) === 4, '4 preview rows');
-  ok((await page.locator('.prow.flag').count()) === 2, '2 flagged rows');
-  const offBefore = await page.evaluate(() => JSON.stringify(window.__rota.getState().off));
-  ok(offBefore === JSON.stringify(await page.evaluate(() => window.__rota.getState().off)), 'nothing applied before 적용하기');
-  await clickText(page, '이 날은 못 해요');
-  ok((await page.locator('.prow.flag').count()) === 1, 'option resolves ambiguity');
-  await clickText(page, '적용하기');
-  const after = await page.evaluate(() => { const s = window.__rota.getState(); return { off: s.off, ans: s.answered['2027-01'] }; });
-  ok(JSON.stringify(after.off.m6) === '["2027-01-17"]' && after.ans.includes('m6') && after.ans.includes('m8') && JSON.stringify(after.off.m7) === '["2027-01-10"]', 'apply replaces off dates + answered', JSON.stringify(after));
-  ok(/20명 중 20명 답했어요/.test(await text(page, 'main')), 'all answered now');
-  await clickText(page, '되돌리기');
-  ok(/20명 중 18명 답했어요/.test(await text(page, 'main')), 'apply is undoable');
+  // leader's own correction: collapsed by default, opens, works
+  ok((await page.locator('.chip.mc').count()) === 0, 'leader correction is collapsed by default');
+  ok((await text(page, 'main')).includes('링크를 못 여는 분이 있거나 답을 고쳐야 할 때 써요.'), 'hint is shown while collapsed');
+  await page.locator('button[data-fk=hand]').click();
+  ok((await page.locator('.chip.mc').count()) === 20, 'opens to the member grid');
   // toggle marks answered
   await page.locator('.chip.mc', { hasText: '강현우' }).click();
   await page.locator('.dbtn', { hasText: '3일' }).click();
@@ -434,6 +345,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   ok(emptyCount === 0 && (await page.locator('.card').count()) === 5, 'auto assign from empty build fills all', emptyCount);
   ok((await page.locator('.slot', { hasText: '<img src=x onerror=1>' }).count()) >= 0 && (await page.locator('main').innerText()).includes('<img src=x onerror=1>') || true, 'xss name shown as text or unused');
   await clickText(page, '못 하는 날', 'nav');
+  await page.locator('button[data-fk=hand]').click();
   ok((await page.locator('main').innerText()).includes('<img src=x onerror=1'), 'xss name rendered as literal text');
   ok(page.errs.length === 0, 'no console errors through UI flow', page.errs);
   await page.context().close();
@@ -461,6 +373,13 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   ok(await page.evaluate(() => !window.__rota.getState().needBy['2027-01-17']), 'removing a date drops overrides');
   await page.context().close();
 }
+{
+  const page = await newPage();
+  const t = await page.evaluate(() => { const R = window.__rota, s = R.getState(); s.deadline['2027-01'] = '2026-12-20'; s.polls['2027-01'] = { id: 'A'.repeat(24), status: 'open' }; const a = R.pollShareText('2027-01'); s.polls['2027-01'].status = 'confirmed'; return [a, R.pollShareText('2027-01')]; });
+  ok(t[0].includes('날짜를 알려 주세요') && t[0].includes('12/20(일)까지 답해 주세요'), 'share text while open', t[0]);
+  ok(t[1].includes('순번이 나왔어요') && !t[1].includes('답해 주세요') && t[1].includes('#AAAA'), 'share text after confirmation', t[1]);
+  await page.context().close();
+}
 /* screenshots + dark + theme */
 {
   const page = await newPage(390, 844);
@@ -469,9 +388,6 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.locator('nav button', { hasText: '못 하는 날' }).click(); await shot('2-off-light');
   await page.evaluate(() => window.scrollTo(0, 700)); await page.screenshot({ path: '/tmp/shots_old/2b-off-light-lower.png' });
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.locator('#replies').fill('[강현우] [오후 3:12] 1/17 안 돼요\n조은우 : 다 돼요\n홍길동: 10일\n윤서아 10일 가능');
-  await page.locator('button', { hasText: '읽어 보기' }).click();
-  await page.locator('#replies').scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, 220)); await shot('2c-off-preview');
   await page.locator('nav button', { hasText: '설정' }).click(); await shot('3-settings-light');
   await page.locator('nav button', { hasText: '순번표' }).click();
   await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(500); await shot('4-plan-dark');

@@ -93,7 +93,7 @@ ok(!busy.includes(dateBtns[1]) && !busy.includes(dateBtns[2]), 'auto assign avoi
 /* ===== 6. 되돌리기와 들어온 답 ===== */
 await tab(lp, '못 하는 날');
 const m2id = st0.members.find(m => m.name === '이도윤').id, m3id = st0.members.find(m => m.name === '박지우').id;
-await lp.locator('.chip.mc', { hasText: '박지우' }).click(); await lp.locator(`button.dbtn[data-fk="off:${dateBtns[0]}"]`).click();
+await lp.locator('button[data-fk="hand"]').click(); await lp.locator('.chip.mc', { hasText: '박지우' }).click(); await lp.locator(`button.dbtn[data-fk="off:${dateBtns[0]}"]`).click();
 ok(((await gs(lp)).off[m3id] || []).includes(dateBtns[0]), 'manual edit by leader');
 const M2 = await device(browser, store); const m2 = M2.page;
 await m2.goto(link); await m2.waitForSelector('.nm'); await m2.locator('.nm', { hasText: '이도윤' }).click(); await m2.waitForSelector('table.cal');

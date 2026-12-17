@@ -54,7 +54,7 @@ npm run build
 cd tools && npm install            # 한 번만
 cd ..
 node tests/e2e.mjs                  # 팀장 + 팀원 두 페이지를 가짜 서버로 이어서 끝까지
-node tests/leader.test.mjs          # 팀장 앱 기본 기능 (배정, 답 붙여넣기 등)
+node tests/leader.test.mjs          # 팀장 앱 기본 기능 (배정, 마감, 못 하는 날 등)
 node tests/leader-extra.test.mjs    # 로그인 오류, 저장 실패, 끊김
 node tests/member.test.mjs          # 팀원 페이지 (달력, 답하기, 내 봉사, 달력 파일)
 node tests/real.test.mjs            # 진짜 Firebase 묶음으로 열기 (네트워크 막고)
