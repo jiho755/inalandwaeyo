@@ -15,7 +15,7 @@ const L = await pg(base);
 await L.waitForSelector('.card, .sample');
 ok(await L.evaluate(() => !!window.FB && typeof window.FB.getFirestore === 'function' && typeof window.FB.signInWithPopup === 'function'), 'leader bundle exposes FB (app+auth+firestore)');
 ok(await L.evaluate(() => !window.FB.getAnalytics), 'no analytics in bundle');
-await L.locator('nav button', { hasText: '팀' }).click();
+await L.locator('nav button', { hasText: '설정' }).click();
 ok((await L.locator('main').innerText()).includes('구글로 로그인'), 'leader works without login');
 await L.locator('button[data-fk=signin]').click();
 await new Promise(r => setTimeout(r, 2500));

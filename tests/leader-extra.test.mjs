@@ -8,16 +8,16 @@ const tab = (p, t) => p.locator('nav button', { hasText: t }).click();
 const body = p => p.locator('body').innerText();
 const seedTeam = async p => { // 새로 시작 + 팀원
   await p.locator('main button', { hasText: '새로 시작' }).first().click(); await p.locator('dialog[open] button', { hasText: '새로 시작' }).click();
-  await tab(p, '팀'); await p.locator('#teamName').fill('미디어팀'); await p.locator('#teamName').blur();
+  await tab(p, '설정'); await p.locator('#teamName').fill('미디어팀'); await p.locator('#teamName').blur();
   await p.locator('#newRole').fill('자막'); await p.locator('#newRole').press('Enter');
-  await p.locator('#bulk').fill('가나\n다라\n마바'); await p.locator('main button', { hasText: '한꺼번에 더하기' }).click();
+  await tab(p, '팀원'); await p.locator('#bulk').fill('가나\n다라\n마바'); await p.locator('main button', { hasText: '한꺼번에 더하기' }).click(); await tab(p, '설정');
 };
 
 /* 1. 카카오톡 인앱 브라우저: 로그인 대신 안내 */
 {
   const store = makeStore();
   const d = await device(browser, store, { ua: 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36 KAKAOTALK 10.0.0' }); const p = d.page;
-  await p.goto(base); await p.waitForSelector('.sample'); await tab(p, '팀');
+  await p.goto(base); await p.waitForSelector('.sample'); await tab(p, '설정');
   await p.locator('button[data-fk=signin]').click();
   await p.waitForSelector('dialog[open]');
   const t = await p.locator('dialog[open]').innerText();
@@ -28,7 +28,7 @@ const seedTeam = async p => { // 새로 시작 + 팀원
 /* 2. 팝업 에러: 취소 / 막힘 / 인터넷 */
 {
   const store = makeStore(); const d = await device(browser, store); const p = d.page;
-  await p.goto(base); await p.waitForSelector('.sample'); await tab(p, '팀');
+  await p.goto(base); await p.waitForSelector('.sample'); await tab(p, '설정');
   for (const [flag, txt] of [[{ error: 'auth/popup-closed-by-user' }, '로그인을 취소했어요'], [{ error: 'auth/popup-blocked' }, '팝업을 허용'], [null, '로그인을 취소했어요']]) {
     await p.evaluate(f => { window.__nextSignIn = f; }, flag); await p.locator('button[data-fk=signin]').click();
     ok(await until(async () => (await body(p)).includes(txt)), 'sign-in error -> ' + txt);
@@ -47,7 +47,7 @@ const seedTeam = async p => { // 새로 시작 + 팀원
   ok(await until(async () => (await body(p)).includes('저장 공간이 부족해서')), 'quota -> plain message');
   ok((await p.locator('.err button').count()) >= 1, 'with a retry button');
   await p.screenshot({ path: SHOT + 'l-quota.png' });
-  await p.evaluate(() => { Storage.prototype.setItem = function (k, v) { throw new DOMException('no', 'SecurityError'); }; }); await tab(p, '팀'); await p.locator('#teamName').fill('가'); await p.locator('#teamName').blur();
+  await p.evaluate(() => { Storage.prototype.setItem = function (k, v) { throw new DOMException('no', 'SecurityError'); }; }); await tab(p, '설정'); await p.locator('#teamName').fill('가'); await p.locator('#teamName').blur();
   await p.locator('.err button').first().click();
   ok(await until(async () => (await body(p)).includes('저장이 막혀 있어요')), 'blocked -> plain message', (await body(p)).slice(0, 300), p.errs);
 }

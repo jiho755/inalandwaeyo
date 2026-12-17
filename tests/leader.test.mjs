@@ -226,7 +226,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await checkOverflow('plan'); await checkTargets('plan');
   await page.screenshot({ path: '/tmp/x.png' });
   await clickText(page, '못 하는 날', 'nav'); await checkOverflow('off'); await checkTargets('off');
-  await clickText(page, '팀', 'nav'); await checkOverflow('team'); await checkTargets('team');
+  await clickText(page, '설정', 'nav'); await checkOverflow('team'); await checkTargets('team');
   await clickText(page, '순번표', 'nav');
 
   // seed
@@ -388,18 +388,20 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await clickText(page, '이후', 'nav').catch(() => {});
 
   // team edits: need stepper keeps locks; delete cleans refs
-  await clickText(page, '팀', 'nav');
+  await clickText(page, '설정', 'nav');
   await page.locator('button[aria-label="카메라 필요 인원 줄이기"]').click();
   ok((await page.evaluate(() => window.__rota.getState().roles[1].need)) === 1, 'need decreased');
   ok((await page.evaluate(() => Object.entries(window.__rota.getState().plan).every(([d, e]) => e.r2.length === (d === '2027-01-17' ? 4 : 1)))), 'plan resized, overridden date untouched', JSON.stringify(await page.evaluate(() => Object.entries(window.__rota.getState().plan).map(([d, e]) => [d, e.r2 && e.r2.length]))));
   await page.locator('button[aria-label="카메라 필요 인원 늘리기"]').click();
   await page.locator('button[aria-label="카메라 필요 인원 늘리기"]').click();
   ok((await page.evaluate(() => Object.entries(window.__rota.getState().plan).every(([d, e]) => e.r2.length === (d === '2027-01-17' ? 4 : 3)))), 'plan grows');
+  await clickText(page, '팀원', 'nav'); await page.locator('button[data-fk="tcard:t_media"]').click();
   await page.locator('button[aria-label="강현우 지우기"]').click();
   ok(await page.locator('dialog[open]').count() === 1, 'delete asks confirmation');
   await clickText(page, '지우기', 'dialog');
-  const cl = await page.evaluate(() => { const s = window.__rota.getState(); return JSON.stringify(s).includes('"m6"'); });
-  ok(!cl, 'deleted member references cleaned');
+  const cl = await page.evaluate(() => { const s = window.__rota.getState(); return !s.members.some(m => m.id === 'm6') && !s.off.m6 && !JSON.stringify(s.plan).includes('"m6"') && s.gone.some(g => g.id === 'm6'); });
+  ok(cl, 'deleted member: references cleaned, tombstone kept');
+  await clickText(page, '설정', 'nav');
   await page.locator('button[aria-label="음향 역할 지우기"]').click();
   await clickText(page, '지우기', 'dialog');
   ok(await page.evaluate(() => !JSON.stringify(window.__rota.getState()).includes('"r3"')), 'role delete cleans references');
@@ -412,11 +414,13 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   const emp = await page.evaluate(() => window.__rota.getState());
   ok(emp.members.length === 0 && emp.roles.length === 0 && !emp.sample, '새로 시작 clears');
   ok((await page.locator('.sample').count()) === 0, 'sample line gone');
-  // build from empty (on team tab after reset)
+  // build from empty (reset lands on the team's member screen)
   await page.locator('#teamName').fill('찬양팀'); await page.locator('#teamName').blur();
+  await clickText(page, '설정', 'nav');
   await page.locator('#newRole').fill('인도'); await page.locator('#newRole').press('Enter');
   await page.locator('#newRole').fill('건반'); await page.locator('#newRole').press('Enter');
   await page.locator('button[aria-label="건반 필요 인원 늘리기"]').click();
+  await clickText(page, '팀원', 'nav');
   await page.locator('#bulk').fill('가나다, 라마바\n<img src=x onerror=1>\n사아자');
   await clickText(page, '한꺼번에 더하기');
   ok((await page.evaluate(() => window.__rota.getState().members.length)) === 4, 'bulk add 4 members');
@@ -468,7 +472,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.locator('#replies').fill('[강현우] [오후 3:12] 1/17 안 돼요\n조은우 : 다 돼요\n홍길동: 10일\n윤서아 10일 가능');
   await page.locator('button', { hasText: '읽어 보기' }).click();
   await page.locator('#replies').scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, 220)); await shot('2c-off-preview');
-  await page.locator('nav button', { hasText: '팀' }).click(); await shot('3-team-light');
+  await page.locator('nav button', { hasText: '설정' }).click(); await shot('3-settings-light');
   await page.locator('nav button', { hasText: '순번표' }).click();
   await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(500); await shot('4-plan-dark');
   await page.locator('nav button', { hasText: '못 하는 날' }).click(); await page.waitForTimeout(500); await shot('5-off-dark');

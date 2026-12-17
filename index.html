@@ -153,7 +153,7 @@ textarea{ min-height:96px; resize:vertical; }
 .prow.flag .int{ background:var(--acc-bg); color:var(--acc-ink); border-radius:10px; padding:6px 10px; display:flex; gap:6px; align-items:flex-start; }
 .prow .opts{ display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
 nav.tabs{
-  position:sticky; bottom:0; z-index:5; display:grid; grid-template-columns:repeat(3,1fr);
+  position:sticky; bottom:0; z-index:5; display:grid; grid-template-columns:repeat(4,1fr);
   background:var(--surface); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom);
 }
 .tab{ min-height:60px; border:0; background:none; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:13px; font-weight:500; color:var(--muted); }
@@ -183,6 +183,17 @@ dialog::backdrop{ background:rgba(30,15,26,.5); }
 .top .sub.attn{ color:var(--acc-ink); }
 .top .err{ margin-top:8px; }
 .err{ background:var(--acc-bg); color:var(--acc-ink); border-radius:10px; padding:8px 12px; font-size:14px; margin-top:10px; }
+.tsw{ background:none; border:0; padding:0; min-height:44px; display:inline-flex; align-items:center; gap:4px; color:inherit; font:inherit; cursor:pointer; text-align:left; }
+.tsw.h1{ font-size:24px; font-weight:600; color:var(--plum); }
+.tsw.sub{ font-size:14px; color:var(--muted); }
+.tsw svg{ width:18px; height:18px; flex:none; }
+.tcard{ display:grid; gap:4px; width:100%; text-align:left; cursor:pointer; font:inherit; color:var(--text); }
+.tcard .tc-h{ font-size:17px; } .tcard .tc-n{ font-size:15px; line-height:1.5; word-break:keep-all; overflow-wrap:break-word; }
+.tag{ display:inline-block; padding:0 6px; border-radius:6px; background:var(--soft); color:var(--plum); font-size:13px; font-weight:600; }
+.back{ min-height:44px; padding:0; }
+.mnav.small{ background:none; padding:0; min-height:44px; }
+.mnav.small h2{ font-size:17px; }
+.btn.danger{ color:var(--err, #b3261e); }
 </style>
 </head>
 <body>
@@ -232,16 +243,18 @@ function monthDates(st, month) {
 }
 
 /* ---------- state ---------- */
+let R = null;   // 전체 자료: { v:2, cur, teams, people }
 let uidn = 0;
 const uid = p => p + Date.now().toString(36) + (uidn++).toString(36) + Math.floor(Math.random() * 1296).toString(36);
 
 function emptyState() {
-  return { team: '', roles: [], members: [], weekdays: [0], extra: {}, removed: {}, off: {}, answered: {}, deadline: {}, needBy: {}, time: null, place: '', polls: {}, seen: {}, answerInfo: {}, pending: {}, published: {}, plan: {}, month: nextMonthNow(), sample: false };
+  return { id: '', team: '', roles: [], members: [], gone: [], temps: [], weekdays: [0], extra: {}, removed: {}, off: {}, answered: {}, deadline: {}, needBy: {}, time: null, place: '', polls: {}, seen: {}, answerInfo: {}, pending: {}, published: {}, plan: {}, month: nextMonthNow(), sample: false };
 }
+function newTeam(name) { const t = emptyState(); t.id = uid('t'); t.team = name || ''; return t; }
 
-function seedState() {
+function seedMedia() {
   const st = Object.assign(emptyState(), {
-    team: '미디어팀',
+    id: 't_media', team: '미디어팀',
     roles: [{ id: 'r1', name: '자막', need: 1 }, { id: 'r2', name: '카메라', need: 2 }, { id: 'r3', name: '음향', need: 1 }],
     members: [
       { id: 'm1', name: '김서연', roleIds: ['r1', 'r3'] },
@@ -273,9 +286,28 @@ function seedState() {
     plan: { '2027-01-03': { r1: [{ m: 'm7', lock: true }] } },
     month: '2027-01', sample: true
   });
-  normalize(st);
-  Object.assign(st.plan, autoAssign(st, '2027-01'));
-  return st;
+  st.members.forEach(m => { m.personId = 'p_' + m.id; });
+  return normalize(st);
+}
+function seedChoir() {
+  const names = [['c1', '김서연', 'p_m1', ['c1', 'c2']], ['c2', '윤서아', 'p_m7', ['c2', 'c3']], ['c3', '장하늘', null, ['c1', 'c2']], ['c4', '백지훈', null, ['c4']], ['c5', '서은채', null, ['c2', 'c3']], ['c6', '남도영', null, ['c3', 'c4']], ['c7', '류시현', null, ['c2']], ['c8', '탁하린', null, ['c1', 'c2']]];
+  const st = Object.assign(emptyState(), {
+    id: 't_choir', team: '찬양팀',
+    roles: [{ id: 'c1', name: '인도', need: 1 }, { id: 'c2', name: '싱어', need: 2 }, { id: 'c3', name: '건반', need: 1 }, { id: 'c4', name: '드럼', need: 1 }],
+    members: names.map(n => ({ id: n[0], name: n[1], roleIds: n[3], personId: n[2] || 'p_' + n[0] })),
+    weekdays: [0], off: { c3: ['2027-01-10'] }, answered: { '2027-01': ['c1', 'c2', 'c3', 'c4', 'c5'] }, month: '2027-01', sample: true
+  });
+  return normalize(st);
+}
+function seedRoot() {
+  const m = seedMedia(), c = seedChoir();
+  const r = { v: 2, cur: m.id, teams: [m, c], people: [] };
+  r.teams.forEach(t => t.members.forEach(x => { if (!r.people.some(p => p.id === x.personId)) r.people.push({ id: x.personId, name: x.name }); }));
+  const keep = R; R = r;
+  Object.assign(m.plan, autoAssign(m, '2027-01'));
+  Object.assign(c.plan, autoAssign(c, '2027-01'));
+  R = keep;
+  return r;
 }
 
 function resizeSlots(arr, need) {
@@ -290,7 +322,9 @@ function resizeSlots(arr, need) {
 }
 
 function normalize(st) {
-  const mids = new Set(st.members.map(m => m.id)), rmap = new Map(st.roles.map(r => [r.id, r]));
+  if (!Array.isArray(st.gone)) st.gone = [];
+  if (!Array.isArray(st.temps)) st.temps = [];
+  const mids = new Set(st.members.map(m => m.id).concat(st.gone.map(m => m.id), st.temps.map(m => m.id))), rmap = new Map(st.roles.map(r => [r.id, r]));
   st.roles.forEach(r => { r.need = Math.max(1, Math.min(10, Math.round(+r.need || 1))); });
   if (!st.needBy || typeof st.needBy !== 'object') st.needBy = {};
   Object.keys(st.needBy).forEach(d => {
@@ -299,7 +333,9 @@ function normalize(st) {
     if (!Object.keys(e).length) delete st.needBy[d];
   });
   st.members.forEach(m => { m.roleIds = (m.roleIds || []).filter(id => rmap.has(id)); });
+  st.temps.forEach(t => { t.roleIds = (t.roleIds || []).filter(id => rmap.has(id)); });
   Object.keys(st.off).forEach(id => { if (!mids.has(id)) delete st.off[id]; });
+  Object.keys(st.off).forEach(id => { if (!st.members.some(m => m.id === id)) delete st.off[id]; });
   Object.keys(st.answered).forEach(k => { st.answered[k] = st.answered[k].filter(id => mids.has(id)); if (!st.answered[k].length) delete st.answered[k]; });
   Object.keys(st.plan).forEach(d => {
     const e = st.plan[d];
@@ -318,14 +354,18 @@ function normalize(st) {
   return st;
 }
 
-function sanitize(raw) {
+function sanitizeTeam(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
   if (!Array.isArray(raw.roles) || !Array.isArray(raw.members)) return null;
   const st = emptyState();
-  st.team = String(raw.team || '');
+  st.id = typeof raw.id === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(raw.id) ? raw.id : '';
+  st.team = String(raw.team || '').slice(0, 20);
   st.roles = raw.roles.filter(r => r && r.id).map(r => ({ id: String(r.id), name: String(r.name || ''), need: +r.need || 1 }));
-  st.members = raw.members.filter(m => m && m.id).map(m => ({ id: String(m.id), name: String(m.name || ''), roleIds: Array.isArray(m.roleIds) ? m.roleIds.map(String) : [] }));
+  st.members = raw.members.filter(m => m && m.id).map(m => ({ id: String(m.id), name: String(m.name || ''), roleIds: Array.isArray(m.roleIds) ? m.roleIds.map(String) : [], personId: typeof m.personId === 'string' ? m.personId : '' }));
+  const seenIds = new Set(); st.members = st.members.filter(m => !seenIds.has(m.id) && seenIds.add(m.id));
+  st.gone = (Array.isArray(raw.gone) ? raw.gone : []).filter(m => m && m.id && !seenIds.has(String(m.id))).map(m => ({ id: String(m.id), name: String(m.name || ''), gone: true, personId: typeof m.personId === 'string' ? m.personId : '' }));
+  st.temps = (Array.isArray(raw.temps) ? raw.temps : []).filter(t => t && /^tmp_[A-Za-z0-9]{1,40}$/.test(t.id || '') && /^\d{4}-\d{2}$/.test(t.month || '')).map(t => ({ id: String(t.id), name: String(t.name || '').slice(0, 20), month: t.month, dates: Array.isArray(t.dates) ? [...new Set(t.dates.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d.slice(0, 7) === t.month))].sort() : [], roleIds: Array.isArray(t.roleIds) ? t.roleIds.map(String) : [] }));
   st.weekdays = Array.isArray(raw.weekdays) ? raw.weekdays.filter(x => Number.isInteger(x) && x >= 0 && x < 7) : [0];
   const dl = o => { const r = {}; if (isObj(o)) Object.keys(o).forEach(k => { if (Array.isArray(o[k])) r[k] = o[k].map(String); }); return r; };
   st.extra = dl(raw.extra); st.removed = dl(raw.removed); st.off = dl(raw.off); st.answered = dl(raw.answered);
@@ -350,22 +390,72 @@ function sanitize(raw) {
   if (isObj(raw.plan)) Object.keys(raw.plan).forEach(d => { if (isObj(raw.plan[d])) st.plan[d] = raw.plan[d]; });
   st.month = /^\d{4}-\d{2}$/.test(raw.month || '') ? raw.month : nextMonthNow();
   st.sample = !!raw.sample;
-  return normalize(st);
+  return st;
 }
 
+const DEV_KEY = 'rota.dev.v1', PRE_KEY = 'rota.backup.premigration';
+function sanitizeRoot(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const ids = new Set();
+  const fixId = t => { if (!t.id || ids.has(t.id)) t.id = uid('t'); ids.add(t.id); };
+  let teams, people = [];
+  if (raw.v === 2 && Array.isArray(raw.teams)) {
+    teams = raw.teams.map(sanitizeTeam).filter(Boolean);
+    if (Array.isArray(raw.people)) people = raw.people.filter(x => x && x.id).map(x => ({ id: String(x.id), name: String(x.name || '').slice(0, 20) }));
+  } else {
+    const t = sanitizeTeam(raw); if (!t) return null;
+    t.id = 't_main'; teams = [t];     // 예전 자료는 팀 하나로 (같은 자료는 언제나 같은 결과)
+  }
+  teams.forEach(fixId);
+  const pids = new Set(people.map(x => x.id));
+  teams.forEach(t => t.members.concat(t.gone).forEach(m => {
+    if (!m.personId) m.personId = 'p_' + m.id;
+    if (!pids.has(m.personId)) { pids.add(m.personId); people.push({ id: m.personId, name: m.name }); }
+  }));
+  teams.forEach(normalize);
+  return { v: 2, cur: teams[0] ? teams[0].id : '', teams, people };
+}
+function blankRoot() { const t = newTeam(''); return { v: 2, cur: t.id, teams: [t], people: [] }; }
+const stripMonth = t => { const o = Object.assign({}, t); delete o.month; return o; };
+function serRoot(r) { r = r || R; return JSON.stringify({ v: 2, teams: r.teams.map(stripMonth), people: r.people }); }   // 클라우드와 이 폰에 저장하는 모양 (보고 있는 달·팀은 빠져요)
+function snapRoot() { return JSON.stringify({ v: 2, cur: R.cur, teams: R.teams, people: R.people }); }          // 되돌리기용 (달 포함)
+function readDev() { try { const o = JSON.parse(localStorage.getItem(DEV_KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+function writeDev() { try { localStorage.setItem(DEV_KEY, JSON.stringify({ cur: R.cur, months: Object.fromEntries(R.teams.map(t => [t.id, t.month])) })); } catch (e) { /* ignore */ } }
+function applyDev(r) {
+  const d = readDev();
+  r.teams.forEach(t => { const m = d.months && d.months[t.id]; if (/^\d{4}-\d{2}$/.test(m || '')) t.month = m; else if (!/^\d{4}-\d{2}$/.test(t.month || '')) t.month = nextMonthNow(); });
+  if (d.cur && r.teams.some(t => t.id === d.cur)) r.cur = d.cur;
+  return r;
+}
 let freshState = false;
 function loadState() {
   try {
     const t = localStorage.getItem(KEY);
-    if (t) { const s = sanitize(JSON.parse(t)); if (s) return s; }
+    if (t) {
+      const raw = JSON.parse(t), r = sanitizeRoot(raw);
+      if (r) {
+        if (raw.v !== 2) { try { if (!localStorage.getItem(PRE_KEY)) localStorage.setItem(PRE_KEY, t); localStorage.setItem(KEY, serRoot(r)); } catch (e) { /* ignore */ } }
+        r.teams.forEach(x => { if (raw.v !== 2 && raw.month && /^\d{4}-\d{2}$/.test(raw.month)) x.month = raw.month; });
+        return applyDev(r);
+      }
+    }
   } catch (e) { /* no storage */ }
   freshState = true;
-  return seedState();
+  return applyDev(seedRoot());
 }
+function setRoot(r) { R = r; state = curTeam(); }
+function curTeam() { return R.teams.find(t => t.id === R.cur) || R.teams[0]; }
+function teamById(id) { return R.teams.find(t => t.id === id); }
+function setCur(id) { if (!teamById(id)) return; R.cur = id; state = teamById(id); writeDev(); ui.preview = null; ui.note = ''; ui.onote = ''; ui.tnote = ''; ui.sel = null; }
+function allMembers() { return R.teams.flatMap(t => t.members.map(m => ({ t, m }))); }
+function nameOfId(st, id) { const m = st.members.find(x => x.id === id) || st.gone.find(x => x.id === id) || st.temps.find(x => x.id === id); return m ? m.name : null; }
+const isTemp = (st, id) => !!id && (st.temps || []).some(t => t.id === id);
+const tempsOf = (st, month) => (st.temps || []).filter(t => t.month === month);
+const displayName = (st, id) => { const n = nameOfId(st, id); return n == null ? null : isTemp(st, id) ? n + '(임시)' : n; };
 
-let state = loadState();
+let state = null;
 const hist = [];
-const ui = { tab: 'plan', sel: null, note: '', attn: false, tnote: '', onote: '', oattn: false, replies: '', preview: null };
+const ui = { tab: 'plan', sel: null, note: '', attn: false, tnote: '', onote: '', oattn: false, replies: '', preview: null, peopleTeam: null, search: '', tmpMonth: null };
 
 /* ---------- plan helpers ---------- */
 function needFor(st, date, role) {
@@ -444,21 +534,31 @@ function matchMin(nS, nM, edges) {
   return res;
 }
 
+/* ---------- 다른 팀과 겹침 (같은 사람) ---------- */
+function peerSlots(st, m) { return R && m.personId ? R.teams.filter(t => t.id !== st.id).flatMap(t => t.members.filter(x => x.personId === m.personId).map(x => ({ t, x }))) : []; }
+function xDuty(st, m, date) {
+  const out = [];
+  peerSlots(st, m).forEach(({ t, x }) => t.roles.forEach(r => { const e = t.plan[date] && t.plan[date][r.id]; if (e && e.some(sl => sl.m === x.id)) out.push({ team: t.team.trim() || '다른 팀', role: r.name }); }));
+  return out;
+}
+function xOff(st, m, date) { return peerSlots(st, m).filter(({ t, x }) => isOff(t, x.id, date)).map(({ t }) => t.team.trim() || '다른 팀'); }
 function autoAssign(st, month) {
   const dates = monthDates(st, month), roles = st.roles, members = st.members;
   const mIdx = new Map(members.map((m, i) => [m.id, i]));
   const rset = members.map(m => new Set(m.roleIds));
-  const offSets = members.map(m => new Set(st.off[m.id] || []));
+  const offSets = members.map(m => new Set((st.off[m.id] || []).concat(dates.filter(d => xDuty(st, m, d).length))));   // 다른 팀에서 그날 봉사하는 사람은 자동으로 뽑지 않아요
+  const softOff = members.map(m => new Set(dates.filter(d => xOff(st, m, d).length)));
+  const tmps = tempsOf(st, month), tmpIds = new Set(tmps.map(t => t.id));
   const out = {};
   const counts = new Array(members.length).fill(0), lastRole = new Array(members.length).fill(null);
   dates.forEach(d => {
     out[d] = {};
     roles.forEach(r => {
       out[d][r.id] = getSlots(st, d, r).map(s => {
-        const ok = s.m != null && mIdx.has(s.m);
+        const ok = s.m != null && (mIdx.has(s.m) || tmpIds.has(s.m));
         return { m: ok ? s.m : null, lock: ok && s.lock };
       });
-      out[d][r.id].forEach(s => { if (s.lock) counts[mIdx.get(s.m)]++; });
+      out[d][r.id].forEach(s => { if (s.lock && mIdx.has(s.m)) counts[mIdx.get(s.m)]++; });
     });
   });
   const p2 = new Array(members.length).fill(0);
@@ -470,15 +570,32 @@ function autoAssign(st, month) {
     roles.forEach(r => out[d][r.id].forEach(s => {
       if (s.lock) lockedSet.add(mIdx.get(s.m)); else { s.m = null; free.push({ r, s }); }
     }));
-    const edges = [];
-    free.forEach(({ r }, i) => {
-      for (let j = 0; j < members.length; j++) {
-        if (lockedSet.has(j) || offSets[j].has(d) || !rset[j].has(r.id)) continue;
-        const c = counts[j] * counts[j] * 10 + (prevSet.has(j) ? 5 : 0) + Math.min(p2[j], 2) + (lastRole[j] === r.id ? 2 : 0);
-        edges.push([i, j, c * 1000 + j]);
-      }
+    const solve = list => {
+      const edges = [];
+      list.forEach(({ r }, i) => {
+        for (let j = 0; j < members.length; j++) {
+          if (lockedSet.has(j) || offSets[j].has(d) || !rset[j].has(r.id)) continue;
+          const c = counts[j] * counts[j] * 10 + (softOff[j].has(d) ? 4 : 0) + (prevSet.has(j) ? 5 : 0) + Math.min(p2[j], 2) + (lastRole[j] === r.id ? 2 : 0);
+          edges.push([i, j, c * 1000 + j]);
+        }
+      });
+      return list.length ? matchMin(list.length, members.length, edges) : [];
+    };
+    // 임시 봉사자: 그날 오는 사람은 먼저 자리를 받아요. 다만 정식 팀원이 채울 수 있던 자리 수가 줄어들면 넣지 않아요.
+    const tmpUsed = new Set();
+    roles.forEach(r => out[d][r.id].forEach(s => { if (s.lock && tmpIds.has(s.m)) tmpUsed.add(s.m); }));
+    tmps.forEach(t => {
+      if (!t.dates.includes(d) || tmpUsed.has(t.id)) return;
+      const base = solve(free).filter(j => j >= 0).length;
+      let best = -1, bestTotal = -1;
+      free.forEach((f, i) => {
+        if (!t.roleIds.includes(f.r.id)) return;
+        const total = 1 + solve(free.filter((_, k) => k !== i)).filter(j => j >= 0).length;
+        if (total > bestTotal) { bestTotal = total; best = i; }
+      });
+      if (best >= 0 && bestTotal >= base) { free[best].s.m = t.id; free[best].s.lock = true; free.splice(best, 1); tmpUsed.add(t.id); }
     });
-    const res = free.length ? matchMin(free.length, members.length, edges) : [];
+    const res = solve(free);
     res.forEach((j, i) => {
       if (j >= 0) { free[i].s.m = members[j].id; counts[j]++; lastRole[j] = free[i].r.id; }
     });
@@ -610,11 +727,14 @@ function slotWarns(st, date, role, idx) {
   let times = 0;
   st.roles.forEach(r => getSlots(st, date, r).forEach(x => { if (x.m === s.m) times++; }));
   if (times > 1) w.push('같은 날 두 번 들어 있어요');
+  xDuty(st, mem, date).forEach(x => w.push('같은 날 ' + x.team + ' 봉사예요'));
   return w;
 }
 function reasonsFor(st, date, role, idx, mem, prev) {
   const w = [];
   if (isOff(st, mem.id, date)) w.push('못 하는 날');
+  xDuty(st, mem, date).forEach(x => w.push('같은 날 ' + x.team + ' 봉사예요'));
+  xOff(st, mem, date).forEach(n => w.push(n + '에는 안 된다고 했어요'));
   st.roles.forEach(r => getSlots(st, date, r).forEach((s, i) => { if (s.m === mem.id && !(r.id === role.id && i === idx)) w.push('같은 날 ' + r.name); }));
   if (prev.set.has(mem.id)) w.push(dayDiff(prev.date, date) <= 7 ? '지난주에도 했어요' : '지난 순번에도 했어요');
   return [...new Set(w)];
@@ -622,22 +742,38 @@ function reasonsFor(st, date, role, idx, mem, prev) {
 
 /* ---------- mutate with history ---------- */
 function commit(fn, opts) {
-  hist.push(JSON.stringify(state));
+  hist.push(snapRoot());
   if (hist.length > MAXHIST) hist.shift();
   fn(state);
-  normalize(state);
+  R.teams.forEach(normalize);
   save();
+  if (!(opts && opts.quiet)) render();
+}
+// 전체(팀·사람)를 바꾸는 변경. fn은 R 전체를 받아요.
+function commitRoot(fn, opts) {
+  hist.push(snapRoot());
+  if (hist.length > MAXHIST) hist.shift();
+  fn(R);
+  state = curTeam(); R.cur = state.id;
+  R.teams.forEach(normalize);
+  save(); writeDev();
   if (!(opts && opts.quiet)) render();
 }
 function undo(scope) {
   if (!hist.length) return;
-  const keep = {};
-  ['month', 'seen', 'polls', 'answerInfo', 'published'].forEach(k => { keep[k] = state[k]; });   // 링크·받은 답 기록은 되돌리기 대상이 아니에요
-  state = JSON.parse(hist.pop());
-  Object.assign(state, keep);
+  const old = R, snap = hist.pop();
+  const r = sanitizeRoot(JSON.parse(snap)); if (!r) return;
+  // 링크·받은 답 기록은 되돌리기 대상이 아니에요 (팀마다 지금 것을 그대로 둬요)
+  r.teams.forEach(t => { const o = old.teams.find(x => x.id === t.id); if (o) ['month', 'seen', 'polls', 'answerInfo', 'published'].forEach(k => { t[k] = o[k]; }); });
+  old.teams.forEach(o => { if (!r.teams.some(t => t.id === o.id) && Object.keys(o.polls).length) { r.teams.push(o); } });   // 링크가 있는 팀은 되돌리기로 사라지지 않아요
+  const oldCur = old.cur;
+  old.people.forEach(p => { if (!r.people.some(x => x.id === p.id) && r.teams.some(t => t.members.concat(t.gone).some(m => m.personId === p.id))) r.people.push(p); });
+  r.cur = r.teams.some(t => t.id === oldCur) ? oldCur : r.teams[0].id;
+  r.teams.forEach(t => { if (!/^\d{4}-\d{2}$/.test(t.month || '')) t.month = nextMonthNow(); });
+  setRoot(r);
   ui.preview = null;
   if (scope === 'off') { ui.onote = '직전 변경을 되돌렸어요.'; ui.oattn = false; } else { ui.note = '직전 변경을 되돌렸어요.'; ui.attn = false; }
-  save(); render();
+  save(); writeDev(); render();
 }
 
 /* ---------- DOM helpers ---------- */
@@ -658,9 +794,12 @@ function h(tag, attrs, ...kids) {
   return e;
 }
 const ICONS = {
+  pencil: '<path d="M4 20l4-1 11-11-3-3L5 16z"/>',
+  chev: '<path d="M7 10l5 5 5-5"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
   plan: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
   off: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M10 14l4 4M14 14l-4 4"/>',
-  team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17.5 14.6c2.4.2 3.7 1.8 4 4.4"/>',
+  people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17.5 14.6c2.4.2 3.7 1.8 4 4.4"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
@@ -704,19 +843,30 @@ function confirmDlg(title, msg, yesLabel, onYes) {
 }
 
 /* ---------- shared pieces ---------- */
-function teamName() { return state.team.trim() || '우리 팀'; }
+function teamName(st) { st = st || state; return st.team.trim() || '우리 팀'; }
 function monthNav() {
-  const go = k => { state.month = addMonth(state.month, k); ui.note = ''; ui.onote = ''; ui.preview = null; save(); render(); };
+  const go = k => { state.month = addMonth(state.month, k); ui.note = ''; ui.onote = ''; ui.preview = null; save(); writeDev(); render(); };
   return h('div', { class: 'mnav' },
     h('button', { class: 'icon-btn', 'aria-label': '이전 달', fk: 'mprev', onclick: () => go(-1) }, icon('left')),
     h('h2', { 'aria-live': 'polite', text: labelM(state.month) }),
     h('button', { class: 'icon-btn', 'aria-label': '다음 달', fk: 'mnext', onclick: () => go(1) }, icon('right')));
 }
-function header(title, sub) {
-  const hd = h('header', { class: 'top' }, h('h1', { text: title }), h('p', { class: 'sub', text: sub }));
+function teamSwitch(text, cls) {
+  if (R.teams.length < 2) return h(cls === 'h1' ? 'h1' : 'p', cls === 'h1' ? { text } : { class: 'sub', text });
+  const b = h('button', { class: 'tsw ' + cls, fk: 'tsw', 'aria-haspopup': 'dialog', 'aria-label': text + ' 팀 바꾸기', onclick: openTeamMenu }, h('span', { text }), icon('chev', 'sm'));
+  return cls === 'h1' ? h('h1', {}, b) : h('p', { class: 'sub' }, b);
+}
+function openTeamMenu() {
+  const body = h('div', { class: 'dlg-list' });
+  R.teams.forEach(t => body.append(h('button', { class: 'cand', 'aria-pressed': t.id === R.cur ? 'true' : 'false', fk: 'team:' + t.id, onclick: () => { closeDlg(); setCur(t.id); render(); } },
+    h('span', { class: 'nm', text: teamName(t) }), h('span', { class: 'c', text: t.members.length + '명' }))));
+  openDlg('팀 고르기', body, [h('button', { class: 'btn ghost', text: '닫기', onclick: closeDlg })]);
+}
+function header(title, sub, sw) {
+  const hd = h('header', { class: 'top' }, sw === 'sub' || sw === 'none' ? h('h1', { text: title }) : teamSwitch(title, 'h1'), sw === 'sub' ? teamSwitch(sub, 'sub') : h('p', { class: 'sub', text: sub }));
   const t = syncText();
   if (t) hd.append(h('p', { class: 'sub' + (['offline', 'error', 'conflict'].includes(sync.status) ? ' attn' : ''), id: 'syncline', role: 'status', text: t }));
-  if (storageErr && ui.tab !== 'team') hd.append(storageBanner());
+  if (storageErr && ui.tab !== 'settings') hd.append(storageBanner());
   return hd;
 }
 function copyOut(text, okMsg, scope) {
@@ -740,7 +890,7 @@ function buildText() {
     const q = parseD(d);
     lines.push('', q.m + '/' + q.d + '(' + DOW[dowOf(d)] + ')');
     st.roles.filter(r => needFor(st, d, r) > 0).forEach(r => {
-      const names = getSlots(st, d, r).map(s => { const m = s.m == null ? null : st.members.find(x => x.id === s.m); return m ? m.name : '빈자리'; });
+      const names = getSlots(st, d, r).map(s => { const nm = s.m == null ? null : displayName(st, s.m); return nm || '빈자리'; });
       lines.push(r.name + ' ' + names.join(', '));
     });
   });
@@ -757,12 +907,12 @@ function nudgeText() {
   return ['[' + teamName() + '] ' + p.m + '월 봉사 날짜 답을 아직 못 받았어요.'].concat(dlLine, [un.join(', ') + ' 님은 안 되는 날을 알려 주세요.', ds.map(shortD).join(', '), '"이름: 날짜"로 답해 주세요. 다 되면 "이름: 다 돼요"']).join('\n');
 }
 
-function go(tab) { ui.tab = tab; ui.note = ''; ui.onote = ''; ui.tnote = ''; ui.preview = null; render(); window.scrollTo(0, 0); }
+function go(tab) { if (tab === 'people' && ui.tab === 'people') ui.peopleTeam = null; ui.tab = tab; ui.note = ''; ui.onote = ''; ui.tnote = ''; ui.preview = null; render(); window.scrollTo(0, 0); }
 
 /* ---------- 순번표 ---------- */
 function runAuto() {
   const st = state;
-  if (!st.roles.length || !st.members.length) { ui.note = '팀 탭에서 역할과 팀원을 먼저 더해 주세요.'; ui.attn = true; render(); return; }
+  if (!st.roles.length || !st.members.length) { ui.note = '팀원 탭에서 팀원을, 설정에서 역할을 먼저 더해 주세요.'; ui.attn = true; render(); return; }
   if (!monthDates(st, st.month).length) { ui.note = '이 달에 봉사 날짜가 없어요.'; ui.attn = true; render(); return; }
   let locked = 0, empty = 0;
   commit(s => {
@@ -776,9 +926,10 @@ function runAuto() {
   render();
 }
 function askReset() {
-  confirmDlg('새로 시작할까요?', '예시 팀을 지우고 빈 팀으로 시작해요. 마음이 바뀌면 되돌리기로 돌아올 수 있어요.', '새로 시작', () => {
-    ui.sel = null; ui.note = ''; ui.tab = 'team'; ui.preview = null;
-    commit(s => { const e = emptyState(); Object.keys(e).forEach(k => { s[k] = e[k]; }); });
+  confirmDlg('새로 시작할까요?', '예시 팀들을 모두 지우고 빈 팀 하나로 시작해요. 마음이 바뀌면 되돌리기로 돌아올 수 있어요.', '새로 시작', () => {
+    Object.values(live.unsub).length && Object.keys(live.unsub).forEach(stopWatch);
+    commitRoot(r => { const t = newTeam(''); r.teams = [t]; r.people = []; r.cur = t.id; t.month = state.month; ui.sel = null; ui.note = ''; ui.preview = null; ui.peopleTeam = t.id; ui.tab = 'people'; }, { quiet: true });
+    render();
   });
 }
 function openSlot(date, role, idx) {
@@ -788,7 +939,7 @@ function openSlot(date, role, idx) {
   list.sort((a, b) => (a.why.length > 0) - (b.why.length > 0) || a.n - b.n || a.m.name.localeCompare(b.m.name, 'ko'));
   const pick = id => { closeDlg(); commit(s => { const a = ensureSlots(s, date, role); a[idx] = { m: id, lock: true }; }); };
   const body = h('div', { class: 'dlg-list' });
-  if (!list.length) body.append(h('p', { class: 'hint', text: '이 역할을 할 수 있는 사람이 없어요. 팀 탭에서 역할을 켜 주세요.' }));
+  if (!list.length) body.append(h('p', { class: 'hint', text: '이 역할을 할 수 있는 사람이 없어요. 팀원 탭에서 역할을 켜 주세요.' }));
   list.forEach(({ m, why, n }) => {
     body.append(h('button', { class: 'cand', 'aria-pressed': m.id === slot.m ? 'true' : 'false', onclick: () => pick(m.id) },
       h('span', { class: 'nm', text: m.name }), h('span', { class: 'c', text: '이번 달 ' + n + '번' }),
@@ -797,6 +948,7 @@ function openSlot(date, role, idx) {
   const acts = [];
   if (slot.lock) acts.push(h('button', { class: 'btn ghost', text: '잠금 풀기', onclick: () => { closeDlg(); commit(s => { ensureSlots(s, date, role)[idx].lock = false; }); } }));
   if (slot.m != null) acts.push(h('button', { class: 'btn ghost', text: '비우기', onclick: () => { closeDlg(); commit(s => { ensureSlots(s, date, role)[idx] = { m: null, lock: false }; }); } }));
+  acts.push(h('button', { class: 'btn ghost', fk: 'tmpslot', text: '임시 봉사자 넣기', onclick: () => { closeDlg(); askTempForSlot(date, role, idx); } }));
   acts.push(h('button', { class: 'btn ghost', text: '닫기', onclick: closeDlg }));
   openDlg(labelD(date) + ' ' + role.name + (needFor(st, date, role) > 1 ? ' ' + (idx + 1) + '번째' : ''), body, acts);
 }
@@ -843,13 +995,15 @@ function addDate(val) {
   ui.note = labelD(ds) + '을 더했어요. 자동으로 짜기를 눌러 채워 주세요.'; ui.attn = false; render();
 }
 function removeDate(d) {
+  const lostTemps = [];
   commit(s => {
+    s.temps.forEach(t => { if (t.dates.includes(d)) { t.dates = t.dates.filter(x => x !== d); if (!t.dates.length) lostTemps.push(t.name); } });
     const key = monthOf(d);
     s.extra[key] = (s.extra[key] || []).filter(x => x !== d);
     if (s.weekdays.includes(dowOf(d))) s.removed[key] = (s.removed[key] || []).concat(d);
     delete s.plan[d]; delete s.needBy[d];
   }, { quiet: true });
-  ui.note = labelD(d) + '을 뺐어요. 잘못 눌렀다면 되돌리기를 눌러 주세요.'; ui.attn = false; render();
+  ui.note = labelD(d) + '을 뺐어요. 잘못 눌렀다면 되돌리기를 눌러 주세요.' + (lostTemps.length ? ' 임시 봉사자 ' + lostTemps.join(', ') + ' 님은 오는 날이 없어졌어요. 팀원 탭에서 날짜를 다시 골라 주세요.' : ''); ui.attn = lostTemps.length > 0; render();
 }
 
 function viewPlan() {
@@ -863,9 +1017,9 @@ function viewPlan() {
   root.append(h('p', { class: 'note' + (ui.attn && ui.note ? ' attn' : ''), role: 'status', 'aria-live': 'polite', text: ui.note }));
   root.append(planPollBar());
   if (!st.roles.length || !st.members.length) {
-    root.append(h('div', { class: 'empty-state' }, h('p', { text: '역할과 팀원을 먼저 더하면 순번표를 짤 수 있어요.' }), h('button', { class: 'btn ghost', text: '팀 탭으로 가기', onclick: () => go('team') })));
+    root.append(h('div', { class: 'empty-state' }, h('p', { text: '역할과 팀원을 먼저 더하면 순번표를 짤 수 있어요.' }), h('button', { class: 'btn ghost', text: '팀원 탭으로 가기', onclick: () => go('people') })));
   }
-  if (!dates.length) root.append(h('div', { class: 'empty-state' }, h('p', { text: '이 달에는 봉사 날짜가 없어요. 아래에서 날짜를 더하거나 팀 탭에서 요일을 골라 주세요.' })));
+  if (!dates.length) root.append(h('div', { class: 'empty-state' }, h('p', { text: '이 달에는 봉사 날짜가 없어요. 아래에서 날짜를 더하거나 설정에서 요일을 골라 주세요.' })));
   dates.forEach(d => {
     const card = h('section', { class: 'card', 'aria-label': labelD(d) });
     const total = st.roles.reduce((a, r) => a + needFor(st, d, r), 0), shown = st.roles.filter(r => needFor(st, d, r) > 0);
@@ -876,10 +1030,10 @@ function viewPlan() {
     shown.forEach(r => {
       const slots = h('div', { class: 'slots' });
       getSlots(st, d, r).forEach((s, i) => {
-        const mem = s.m == null ? null : st.members.find(x => x.id === s.m);
+        const mem = s.m == null ? null : (nameOfId(st, s.m) != null ? { id: s.m, name: nameOfId(st, s.m), tmp: isTemp(st, s.m) } : null);
         const warns = slotWarns(st, d, r, i);
         const btn = h('button', { class: 'slot' + (mem ? '' : ' empty') + (warns.length ? ' bad' : ''), fk: 'slot:' + d + ':' + r.id + ':' + i, 'aria-label': labelD(d) + ' ' + r.name + ' ' + (mem ? mem.name : '빈자리') + (s.lock ? ', 잠금' : '') + ' 바꾸기', onclick: () => openSlot(d, r, i) },
-          h('span', { class: 'nm' }, h('span', { text: mem ? mem.name : '빈자리' }), s.lock ? icon('lock', 'sm') : null));
+          h('span', { class: 'nm' }, h('span', { text: mem ? mem.name : '빈자리' }), mem && mem.tmp ? h('span', { class: 'tag', text: '임시' }) : null, s.lock ? icon('lock', 'sm') : null));
         warns.forEach(w => btn.append(h('span', { class: 'warn' }, icon('warn', 'sm'), h('span', { text: w }))));
         slots.append(btn);
       });
@@ -898,7 +1052,8 @@ function viewPlan() {
       h('span', { class: 'tr', 'aria-hidden': 'true' }, h('span', { class: 'fl', style: 'width:' + (n / max * 100) + '%' })),
       h('span', { class: 'ct', text: n + '번' })));
   });
-  if (st.members.length) root.append(h('section', { class: 'sec' }, h('h2', { text: '이번 달 봉사 횟수' }), bars));
+  const tl = tempsOf(st, st.month).map(t => { let k = 0; dates.forEach(d => st.roles.forEach(r => getSlots(st, d, r).forEach(x => { if (x.m === t.id) k++; }))); return t.name + ' ' + k + '번'; });
+  if (st.members.length) root.append(h('section', { class: 'sec' }, h('h2', { text: '이번 달 봉사 횟수' }), bars, tl.length ? h('p', { class: 'hint', text: '임시 봉사자: ' + tl.join(', ') }) : null));
   return root;
 }
 
@@ -951,8 +1106,8 @@ function applyReplies() {
 
 function viewOff() {
   const st = state, dates = monthDates(st, st.month), root = h('div');
-  root.append(header('못 하는 날', teamName()), monthNav());
-  if (!st.members.length) { root.append(h('div', { class: 'empty-state' }, h('p', { text: '팀원이 아직 없어요.' }), h('button', { class: 'btn ghost', text: '팀 탭으로 가기', onclick: () => go('team') }))); return root; }
+  root.append(header('못 하는 날', teamName(), 'sub'), monthNav());
+  if (!st.members.length) { root.append(h('div', { class: 'empty-state' }, h('p', { text: '팀원이 아직 없어요.' }), h('button', { class: 'btn ghost', text: '팀원 탭으로 가기', onclick: () => go('people') }))); return root; }
   if (!st.members.some(m => m.id === ui.sel)) ui.sel = (st.members.find(m => !isAnswered(st, m.id, st.month)) || st.members[0]).id;
   const sel = st.members.find(m => m.id === ui.sel);
   const done = st.members.filter(m => isAnswered(st, m.id, st.month)), un = st.members.filter(m => !isAnswered(st, m.id, st.month));
@@ -1046,9 +1201,9 @@ function viewOff() {
 }
 
 /* ---------- 팀 ---------- */
-function viewTeam() {
+function viewSettings() {
   const st = state, root = h('div');
-  root.append(header('팀', teamName()));
+  root.append(header('설정', teamName(), 'sub'));
   root.append(accountSection());
   const tn = h('input', { type: 'text', id: 'teamName', value: st.team, maxlength: '20', placeholder: '예: 미디어팀', fk: 'teamName' });
   tn.addEventListener('change', () => { const v = tn.value.trim(); if (v !== state.team) commit(s => { s.team = v; }, { quiet: true }); });
@@ -1076,43 +1231,16 @@ function viewTeam() {
   const rin = h('input', { type: 'text', id: 'newRole', maxlength: '12', placeholder: '새 역할 이름', 'aria-label': '새 역할 이름', fk: 'newRole' });
   const addRole = () => {
     const v = rin.value.trim(); if (!v) { rin.focus(); return; }
-    commit(s => { s.roles.push({ id: uid('r'), name: v, need: 1 }); });
+    commit(s => { const nr = { id: uid('r'), name: v, need: 1 }; if (!s.roles.length) s.members.forEach(m => { m.roleIds = [nr.id]; }); s.roles.push(nr); });
   };
   rin.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addRole(); } });
   root.append(h('section', { class: 'sec' }, h('h2', { text: '역할' }), rl,
     h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, rin), h('button', { class: 'btn ghost', text: '더하기', fk: 'addrole', onclick: addRole }))));
-  const ml = h('div');
-  st.members.forEach(m => {
-    const inp = h('input', { type: 'text', value: m.name, maxlength: '20', 'aria-label': '팀원 이름', fk: 'mname:' + m.id });
-    inp.addEventListener('change', () => { const v = inp.value.trim(); if (!v) { inp.value = m.name; return; } if (v !== m.name) commit(s => { s.members.find(x => x.id === m.id).name = v; }, { quiet: true }); });
-    const chips = h('div', { class: 'rolechips', role: 'group', 'aria-label': m.name + ' 역할' });
-    st.roles.forEach(r => chips.append(h('button', { class: 'chip sm', 'aria-pressed': m.roleIds.includes(r.id) ? 'true' : 'false', fk: 'mr:' + m.id + ':' + r.id, text: r.name, onclick: () => commit(s => { const mm = s.members.find(x => x.id === m.id); mm.roleIds = mm.roleIds.includes(r.id) ? mm.roleIds.filter(x => x !== r.id) : mm.roleIds.concat(r.id); }) })));
-    ml.append(h('div', { class: 'item' },
-      h('div', { class: 'row' }, h('div', { class: 'grow' }, inp),
-        h('button', { class: 'icon-btn', 'aria-label': m.name + ' 지우기', fk: 'mdel:' + m.id, onclick: () => confirmDlg(m.name + ' 님을 지울까요?', '순번표와 못 하는 날에서도 함께 빠져요. 순번표에 있던 자리는 빈자리가 돼요.', '지우기', () => commit(s => {
-          s.members = s.members.filter(x => x.id !== m.id); delete s.off[m.id];
-          Object.keys(s.plan).forEach(d => Object.keys(s.plan[d]).forEach(rid => s.plan[d][rid].forEach(sl => { if (sl.m === m.id) { sl.m = null; sl.lock = false; } })));
-        })) }, icon('trash'))),
-      st.roles.length ? chips : null));
-  });
-  const min = h('input', { type: 'text', id: 'newMember', maxlength: '20', placeholder: '새 팀원 이름', 'aria-label': '새 팀원 이름', fk: 'newMember' });
-  const addNames = names => {
-    const have = new Set(state.members.map(m => m.name));
-    const fresh = []; let skipped = 0;
-    names.forEach(n => { n = n.trim().slice(0, 20); if (!n) return; if (have.has(n)) { skipped++; return; } have.add(n); fresh.push(n); });
-    if (!fresh.length) { ui.tnote = skipped ? '이미 있는 이름이에요.' : '이름을 먼저 적어 주세요.'; render(); return; }
-    commit(s => { fresh.forEach(n => s.members.push({ id: uid('m'), name: n, roleIds: s.roles.map(r => r.id) })); }, { quiet: true });
-    ui.tnote = fresh.length + '명을 더했어요.' + (skipped ? ' 이미 있는 이름 ' + skipped + '명은 건너뛰었어요.' : ''); render();
-  };
-  min.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addNames([min.value]); } });
-  const bulk = h('textarea', { id: 'bulk', placeholder: '이름을 줄바꿈이나 쉼표로 나눠 붙여 넣어요', 'aria-label': '여러 명 이름', fk: 'bulk' });
-  root.append(h('section', { class: 'sec' }, h('h2', { text: '팀원' }), h('p', { class: 'hint', text: '새로 더한 사람은 모든 역할을 할 수 있게 시작해요.' }), ml,
-    h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, min), h('button', { class: 'btn ghost', text: '더하기', fk: 'addmember', onclick: () => addNames([min.value]) })),
-    h('div', { style: 'margin-top:12px' }, h('label', { class: 'fld', for: 'bulk', text: '여러 명 한꺼번에' }), bulk,
-      h('button', { class: 'btn ghost', style: 'margin-top:8px', text: '한꺼번에 더하기', fk: 'addbulk', onclick: () => addNames(bulk.value.split(/[\n,，、]+/)) })),
-    h('p', { class: 'note', role: 'status', 'aria-live': 'polite', text: ui.tnote })));
   return root;
 }
+
+R = loadState();
+state = curTeam();
 
 /* ================= 클라우드 (로그인, 저장, 링크로 답 받기) ================= */
 const FIREBASE_CONFIG = { apiKey: 'AIzaSyB35CvsePk3-lMS9IXX_bRMWxJjHOnkh54', authDomain: 'service-rota-f45ef.firebaseapp.com', projectId: 'service-rota-f45ef', storageBucket: 'service-rota-f45ef.firebasestorage.app', messagingSenderId: '544560953810', appId: '1:544560953810:web:858a02f22e0b4adb1af00b' };
@@ -1240,26 +1368,26 @@ const META_KEY = 'rota.sync.v1';
 function readMeta() { try { const o = JSON.parse(localStorage.getItem(META_KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
 function writeMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (e) { /* ignore */ } }
 let meta = readMeta();
-let lastHash = hash(JSON.stringify(state));
+let lastHash = hash(serRoot());
 if (freshState) { meta.base = lastHash; writeMeta(); }
 const sync = { user: null, status: 'off', ready: false, saving: false, again: false, timer: null, retry: null, signingIn: false, after: null, note: '', checkedAt: 0 };
 let storageErr = null;
 const localDirty = () => {
-  const h = hash(JSON.stringify(state));
+  const h = hash(serRoot());
   if (meta.syncedHash !== undefined) return h !== meta.syncedHash;
-  return !(state.sample || (meta.base && h === meta.base));
+  return !(R.teams.every(t => t.sample) || (meta.base && h === meta.base));
 };
 
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); storageErr = null; }
+  try { localStorage.setItem(KEY, serRoot()); storageErr = null; }
   catch (e) { storageErr = e && (e.name === 'QuotaExceededError' || e.code === 22) ? 'quota' : 'blocked'; }
   afterSave();
   return !storageErr;
 }
 function afterSave() {
-  const hh = hash(JSON.stringify(state));
+  const hh = hash(serRoot());
   if (hh !== lastHash) { lastHash = hh; meta.changedAt = Date.now(); writeMeta(); }
-  if (sync.user && sync.ready) { scheduleSave(); Object.keys(state.polls).forEach(schedulePoll); }
+  if (sync.user && sync.ready) { scheduleSave(); R.teams.forEach(t => Object.keys(t.polls).forEach(m => schedulePoll(t.id, m))); }
 }
 function syncText() {
   if (!sync.user) return '';
@@ -1270,7 +1398,7 @@ function setStatus(s) { sync.status = s; if (ui.tab) render(); }
 async function flush() {
   if (!sync.user || !sync.ready || sync.status === 'conflict') return;
   if (sync.saving) { sync.again = true; return; }
-  const json = JSON.stringify(state);
+  const json = serRoot();
   if (hash(json) === meta.syncedHash && meta.uid === sync.user.uid) { if (sync.status !== 'saved') setStatus('saved'); return; }
   if (json.length > 850000) { sync.note = '자료가 너무 커서 저장하지 못했어요.'; setStatus('error'); return; }
   sync.saving = true; setStatus('saving');
@@ -1278,7 +1406,7 @@ async function flush() {
     const rev = await backend.leaderSave(sync.user.uid, meta.rev || 0, json);
     meta.uid = sync.user.uid; meta.rev = rev; meta.syncedHash = hash(json); writeMeta();
     sync.note = ''; sync.saving = false; setStatus('saved');
-    if (hash(JSON.stringify(state)) !== meta.syncedHash) scheduleSave(300);
+    if (hash(serRoot()) !== meta.syncedHash) scheduleSave(300);
   } catch (e) {
     sync.saving = false;
     if (e.code === 'conflict') { await openChoice('other'); return; }
@@ -1290,15 +1418,19 @@ async function flush() {
 
 /* ---- 로그인 이후 맞추기 ---- */
 function adopt(cloud) {
-  const s = sanitize(JSON.parse(cloud.json));
+  const raw = JSON.parse(cloud.json), s = sanitizeRoot(raw);
   if (!s) throw new Error('bad');
-  state = s; hist.length = 0; ui.preview = null;
-  meta.uid = sync.user.uid; meta.rev = cloud.rev; meta.syncedHash = hash(JSON.stringify(state)); meta.changedAt = cloud.updatedAtMs || Date.now(); writeMeta();
+  if (raw.v !== 2) { try { if (!localStorage.getItem(PRE_KEY)) localStorage.setItem(PRE_KEY, cloud.json); } catch (e) { /* ignore */ } }
+  const keepLive = R;
+  applyDev(s); s.teams.forEach(t => { const o = keepLive.teams.find(x => x.id === t.id); if (o && o.month) t.month = o.month; });
+  if (keepLive.teams.some(t => t.id === keepLive.cur) && s.teams.some(t => t.id === keepLive.cur)) s.cur = keepLive.cur;
+  setRoot(s); hist.length = 0; ui.preview = null;
+  meta.uid = sync.user.uid; meta.rev = cloud.rev; meta.syncedHash = hash(serRoot()); meta.changedAt = cloud.updatedAtMs || Date.now(); writeMeta();
   lastHash = meta.syncedHash;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(KEY, serRoot()); } catch (e) { /* ignore */ }
   ensureWatchers();
 }
-function backupLocal(tag) { try { localStorage.setItem('rota.backup.' + tag, JSON.stringify({ at: Date.now(), state })); } catch (e) { /* ignore */ } }
+function backupLocal(tag) { try { localStorage.setItem('rota.backup.' + tag, JSON.stringify({ at: Date.now(), state: JSON.parse(serRoot()) })); } catch (e) { /* ignore */ } }
 async function reconcile() {
   const user = sync.user;
   if (!user) return;
@@ -1313,11 +1445,11 @@ async function reconcile() {
       // 이 폰의 자료는 다른 계정 것이에요. 올리지 않아요.
       backupLocal(meta.uid);
       meta = { uid: user.uid, rev: 0 };
-      if (cloud) adopt(cloud); else { state = emptyState(); hist.length = 0; meta.base = hash(JSON.stringify(state)); meta.syncedHash = undefined; lastHash = meta.base; save(); }
+      if (cloud) adopt(cloud); else { setRoot(applyDev(blankRoot())); hist.length = 0; meta.base = hash(serRoot()); meta.syncedHash = undefined; lastHash = meta.base; save(); }
       sync.note = '다른 계정의 자료라서 이 폰에 있던 자료는 올리지 않았어요.';
     } else if (!cloud) {
       meta.uid = user.uid; meta.rev = 0; meta.syncedHash = undefined; writeMeta();
-      if (state.sample) { sync.ready = true; setStatus('saved'); sync.after && sync.after(); sync.after = null; ensureWatchers(); return; }
+      if (R.teams.every(t => t.sample)) { sync.ready = true; setStatus('saved'); sync.after && sync.after(); sync.after = null; ensureWatchers(); return; }
       sync.ready = true; await flush();
     } else if (meta.uid === user.uid && meta.rev === cloud.rev) {
       sync.ready = true; if (dirty) await flush(); else setStatus('saved');
@@ -1333,12 +1465,13 @@ async function openChoice(kind, cloudIn) {
   let cloud = cloudIn;
   if (!cloud) { try { cloud = await backend.leaderGet(sync.user.uid); } catch (e) { sync.note = errText(e); setStatus('offline'); return; } }
   sync.status = 'conflict'; sync.ready = false;
-  const sum = (team, n, t) => h('div', { class: 'card', style: 'margin-top:0' }, h('h3', { text: team || '이름 없는 팀' }), h('p', { class: 'hint', text: '팀원 ' + n + '명 · 마지막으로 바꾼 때 ' + clockText(t) }));
+  const teamsOf = o => { if (!o || typeof o !== 'object') return []; const l = Array.isArray(o.teams) ? o.teams : [o]; return l.filter(t => t && typeof t === 'object').map(t => ({ name: String(t.team || '').trim() || '이름 없는 팀', n: Array.isArray(t.members) ? t.members.length : 0 })); };
+  const sum = (list, t) => h('div', { class: 'card', style: 'margin-top:0' }, ...(list.length ? list : [{ name: '비어 있어요', n: 0 }]).map(x => h('h3', { text: x.name + (list.length ? ' · 팀원 ' + x.n + '명' : '') })), h('p', { class: 'hint', text: '마지막으로 바꾼 때 ' + clockText(t) }));
   let cs = null; try { cs = cloud ? JSON.parse(cloud.json) : null; } catch (e) { cs = null; }
   const body = h('div', { style: 'display:grid;gap:10px' },
     h('p', { class: 'hint', text: kind === 'other' ? '다른 기기에서 먼저 저장한 자료가 있어요. 한쪽만 남아요.' : '이 폰의 자료와 계정에 저장된 자료가 달라요. 한쪽만 남아요.' }),
-    h('div', {}, h('p', { class: 'fld', text: '이 폰 자료' }), sum(state.team, state.members.length, meta.changedAt)),
-    h('div', {}, h('p', { class: 'fld', text: '저장된 자료' }), sum(cs && cs.team, cs && Array.isArray(cs.members) ? cs.members.length : 0, cloud && cloud.updatedAtMs)));
+    h('div', {}, h('p', { class: 'fld', text: '이 폰 자료' }), sum(teamsOf(JSON.parse(serRoot())), meta.changedAt)),
+    h('div', {}, h('p', { class: 'fld', text: '저장된 자료' }), sum(teamsOf(cs), cloud && cloud.updatedAtMs)));
   openDlg('어느 자료를 쓸까요?', body, [
     h('button', { class: 'btn ghost', fk: 'choice-cloud', text: '저장된 자료 쓰기', onclick: () => { closeDlg(); backupLocal('local'); try { adopt(cloud); sync.ready = true; setStatus('saved'); render(); const f = sync.after; sync.after = null; if (f) f(); } catch (e) { sync.note = '불러오지 못했어요.'; setStatus('error'); } } }),
     h('button', { class: 'btn fill', fk: 'choice-local', text: '이 폰 자료 쓰기', onclick: async () => { closeDlg(); meta.uid = sync.user.uid; meta.rev = cloud ? cloud.rev : 0; sync.ready = true; sync.status = 'saving'; await flush(); ensureWatchers(); render(); const f = sync.after; sync.after = null; if (f) f(); } })]);
@@ -1380,7 +1513,7 @@ async function doLogout(keep) {
   try { await backend.signOut(); } catch (e) { /* 이미 로그아웃된 것으로 봐요 */ }
   sync.user = null; sync.ready = false; sync.status = 'off'; clearTimeout(sync.timer); clearTimeout(sync.retry);
   if (!keep) {
-    state = emptyState(); hist.length = 0; meta = { base: hash(JSON.stringify(state)) }; lastHash = meta.base; writeMeta();
+    setRoot(applyDev(blankRoot())); hist.length = 0; meta = { base: hash(serRoot()) }; lastHash = meta.base; writeMeta();
     try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
     save();
   }
@@ -1399,54 +1532,59 @@ window.addEventListener('online', () => { if (sync.user) { if (!sync.ready) reco
 
 /* ---- 링크(poll) ---- */
 const live = { unsub: {}, counts: {}, err: {}, hash: {}, timers: {}, msg: {} };
-function pollOpenNow(month) { const p = state.polls[month]; const dl = state.deadline[month]; return !!p && p.status === 'open' && !(dl && Date.now() >= kstEnd(dl)); }
-function buildPollDoc(month) {
-  const st = state, p = st.polls[month], dl = st.deadline[month] || null;
+const lk = (tid, month) => tid + '|' + month;
+function pollOpenNow(month, st) { st = st || state; const p = st.polls[month]; const dl = st.deadline[month]; return !!p && p.status === 'open' && !(dl && Date.now() >= kstEnd(dl)); }
+function buildPollDoc(month, st) {
+  st = st || state;
+  const p = st.polls[month], dl = st.deadline[month] || null;
   const members = {};
   st.members.forEach(m => { const n = m.name.trim().slice(0, 20); if (n) members[m.id] = n; });
+  if (p && p.status === 'confirmed') tempsOf(st, month).forEach(t => { const n = t.name.trim().slice(0, 20); if (n && !Object.values(members).includes(n)) members[t.id] = n; });   // 임시 봉사자는 순번이 확정된 뒤에만 이름이 보여요
   return {
-    owner: sync.user.uid, team: teamName().slice(0, 40), month, dates: monthDates(st, month), deadline: dl, closesAtMs: dl ? kstEnd(dl) : null,
+    owner: sync.user.uid, team: teamName(st).slice(0, 40), month, dates: monthDates(st, month), deadline: dl, closesAtMs: dl ? kstEnd(dl) : null,
     members, status: p ? p.status : 'open', assignments: p && p.status === 'confirmed' && st.published[month] ? st.published[month].assignments : {},
     time: st.time ? { start: st.time.start, end: st.time.end } : null, place: st.place || ''
   };
 }
-function schedulePoll(month) {
-  if (!state.polls[month]) return;
-  clearTimeout(live.timers[month]);
-  live.timers[month] = setTimeout(() => syncPoll(month), 2000);
+function schedulePoll(tid, month) {
+  const st = teamById(tid);
+  if (!st || !st.polls[month]) return;
+  clearTimeout(live.timers[lk(tid, month)]);
+  live.timers[lk(tid, month)] = setTimeout(() => syncPoll(tid, month), 2000);
 }
-async function syncPoll(month) {
-  const p = state.polls[month];
+async function syncPoll(tid, month) {
+  const st = teamById(tid), key = lk(tid, month);
+  const p = st && st.polls[month];
   if (!p || !sync.user || !sync.ready) return;
-  const doc = buildPollDoc(month);
-  if (!doc.dates.length) { live.msg[month] = '이 달에 봉사 날짜가 없어서 링크 내용을 갱신하지 못했어요.'; if (ui.tab === 'off') render(); return; }
+  const doc = buildPollDoc(month, st);
+  if (!doc.dates.length) { live.msg[key] = '이 달에 봉사 날짜가 없어서 링크 내용을 갱신하지 못했어요.'; if (ui.tab === 'off') render(); return; }
   const hh = hash(JSON.stringify(doc));
   if (live.hash[p.id] === hh) return;
-  try { await backend.pollUpdate(p.id, doc); live.hash[p.id] = hh; live.msg[month] = ''; }
+  try { await backend.pollUpdate(p.id, doc); live.hash[p.id] = hh; live.msg[key] = ''; }
   catch (e) {
-    if (e.code === 'not-found') { stopWatch(p.id); delete state.polls[month]; save(); live.msg[month] = ''; ui.onote = '다른 곳에서 링크가 지워져서 이 달 링크를 정리했어요.'; ui.oattn = true; }
-    else { live.msg[month] = e.code === 'network' ? '인터넷이 끊겨 링크 내용을 아직 갱신하지 못했어요.' : '링크 내용을 갱신하지 못했어요. ' + errText(e); clearTimeout(live.timers[month]); live.timers[month] = setTimeout(() => syncPoll(month), e.code === 'network' ? 15000 : 60000); }
+    if (e.code === 'not-found') { stopWatch(p.id); delete st.polls[month]; save(); live.msg[key] = ''; ui.onote = '다른 곳에서 링크가 지워져서 이 달 링크를 정리했어요.'; ui.oattn = true; }
+    else { live.msg[key] = e.code === 'network' ? '인터넷이 끊겨 링크 내용을 아직 갱신하지 못했어요.' : '링크 내용을 갱신하지 못했어요. ' + errText(e); clearTimeout(live.timers[key]); live.timers[key] = setTimeout(() => syncPoll(tid, month), e.code === 'network' ? 15000 : 60000); }
   }
   render();
 }
 function ensureWatchers() {
-  Object.keys(state.polls).forEach(month => { const p = state.polls[month]; if (sync.user && !live.unsub[p.id]) startWatch(p.id, month); });
+  R.teams.forEach(t => Object.keys(t.polls).forEach(month => { const p = t.polls[month]; if (sync.user && !live.unsub[p.id]) startWatch(p.id, t.id, month); }));
 }
-function startWatch(pid, month) {
+function startWatch(pid, tid, month) {
   if (live.unsub[pid]) return;
-  live.unsub[pid] = backend.pollWatch(pid, list => onResponses(pid, month, list), e => {
+  live.unsub[pid] = backend.pollWatch(pid, list => onResponses(tid, pid, month, list), e => {
     live.err[pid] = e.code; stopWatch(pid);   // 오류가 나면 Firestore가 듣기를 끝내므로 다시 붙어요
     setTimeout(() => { if (sync.user && sync.ready) ensureWatchers(); }, 15000);
     if (ui.tab === 'off') render();
   });
 }
 function stopWatch(pid) { if (live.unsub[pid]) { try { live.unsub[pid](); } catch (e) { /* ignore */ } delete live.unsub[pid]; } }
-function patchHistory(fn) { for (let i = 0; i < hist.length; i++) { try { const o = JSON.parse(hist[i]); fn(o); hist[i] = JSON.stringify(o); } catch (e) { /* ignore */ } } }
-function applyResponse(pid, month, r) {
-  const seen = state.seen[pid] = state.seen[pid] || {};
+function patchHistory(tid, fn) { for (let i = 0; i < hist.length; i++) { try { const o = JSON.parse(hist[i]); const t = o.teams.find(x => x.id === tid); if (t) { fn(t); hist[i] = JSON.stringify(o); } } catch (e) { /* ignore */ } } }
+function applyResponse(st, pid, month, r) {
+  const seen = st.seen[pid] = st.seen[pid] || {};
   if (seen[r.rid] != null && r.at <= seen[r.rid]) return false;
   const edited = seen[r.rid] != null;
-  const isMember = state.members.some(m => m.id === r.rid);
+  const isMember = st.members.some(m => m.id === r.rid);
   const mutate = s => {
     if (s.members.some(m => m.id === r.rid)) {
       const dates = monthDates(s, month), keep = (s.off[r.rid] || []).filter(d => monthOf(d) !== month);
@@ -1458,17 +1596,18 @@ function applyResponse(pid, month, r) {
       s.pending[pid][r.rid] = { name: r.name, off: r.off.slice(), at: r.at };
     }
   };
-  mutate(state); patchHistory(mutate);
+  mutate(st); patchHistory(st.id, mutate);
   seen[r.rid] = r.at;
-  if (isMember) { state.answerInfo[month] = state.answerInfo[month] || {}; state.answerInfo[month][r.rid] = { at: r.at, edited }; }
+  if (isMember) { st.answerInfo[month] = st.answerInfo[month] || {}; st.answerInfo[month][r.rid] = { at: r.at, edited }; }
   return true;
 }
-function onResponses(pid, month, list) {
+function onResponses(tid, pid, month, list) {
+  const st = teamById(tid); if (!st) return;
   live.counts[pid] = list.length; live.err[pid] = null;
   let changed = false;
-  list.forEach(r => { if (r.at != null && applyResponse(pid, month, r)) changed = true; });
+  list.forEach(r => { if (r.at != null && applyResponse(st, pid, month, r)) changed = true; });
   if (changed) save();
-  if (ui.tab === 'off' || ui.tab === 'plan') { if (!dlg.open) render(); }
+  if (ui.tab === 'off' || ui.tab === 'plan' || ui.tab === 'people') { if (!dlg.open) render(); }
 }
 setInterval(() => { document.querySelectorAll('[data-at]').forEach(e => { e.textContent = relTime(+e.dataset.at, e.dataset.edited === '1'); }); }, 30000);
 
@@ -1476,20 +1615,20 @@ async function createPoll() {
   const st = state, month = st.month;
   if (st.sample) return;
   if (!sync.user) { openDlg('로그인이 필요해요', h('p', { text: '링크를 만들면 팀원이 답한 내용을 받아야 해서, 구글 로그인이 필요해요. 로그인해도 지금 자료는 그대로예요.' }), [
-    h('button', { class: 'btn ghost', text: '닫기', onclick: closeDlg }), h('button', { class: 'btn fill', text: '구글로 로그인', onclick: () => { closeDlg(); go('team'); startSignIn(() => { go('off'); createPoll(); }); } })]); return; }
+    h('button', { class: 'btn ghost', text: '닫기', onclick: closeDlg }), h('button', { class: 'btn fill', text: '구글로 로그인', onclick: () => { closeDlg(); go('settings'); startSignIn(() => { go('off'); createPoll(); }); } })]); return; }
   if (!sync.ready) { ui.onote = '저장된 자료를 확인하는 중이에요. 잠시 뒤에 다시 눌러 주세요.'; ui.oattn = true; render(); return; }
   if (!monthDates(st, month).length || !st.members.length) { ui.onote = '봉사 날짜와 팀원이 있어야 링크를 만들 수 있어요.'; ui.oattn = true; render(); return; }
   const id = randomAlnum(24);
-  state.polls[month] = { id, status: 'open' };
-  const doc = buildPollDoc(month);
+  st.polls[month] = { id, status: 'open' };
+  const doc = buildPollDoc(month, st);
   live.busy = true; render();
   try {
     await backend.pollCreate(id, doc);
     live.hash[id] = hash(JSON.stringify(doc)); live.busy = false;
-    save(); startWatch(id, month);
+    save(); startWatch(id, st.id, month);
     ui.onote = '링크를 만들었어요. 복사해서 단톡방에 보내 주세요.'; ui.oattn = false;
   } catch (e) {
-    live.busy = false; delete state.polls[month];
+    live.busy = false; delete st.polls[month];
     ui.onote = '링크를 만들지 못했어요. ' + errText(e); ui.oattn = true;
   }
   render();
@@ -1501,47 +1640,53 @@ function pollShareText(month) {
   return lines.join('\n');
 }
 function askDeletePoll() {
-  const month = state.month, p = state.polls[month];
+  const st = state;
+  const month = st.month, p = st.polls[month];
   confirmDlg('링크를 지울까요?', '이 링크와 팀원이 보낸 답이 모두 지워져요. 이미 받아서 반영한 내용은 그대로예요. 되돌릴 수 없어요.', '링크 지우기', async () => {
     live.busy = true; render();
     try {
       stopWatch(p.id);
       await backend.pollDelete(p.id);
-      delete state.polls[month]; delete state.published[month]; delete state.seen[p.id]; delete state.pending[p.id]; delete state.answerInfo[month]; delete live.hash[p.id];
+      delete st.polls[month]; delete st.published[month]; delete st.seen[p.id]; delete st.pending[p.id]; delete st.answerInfo[month]; delete live.hash[p.id];
       save(); ui.onote = '링크를 지웠어요.'; ui.oattn = false;
-    } catch (e) { startWatch(p.id, month); ui.onote = '링크를 다 지우지 못했어요. ' + errText(e) + ' 다시 눌러 주세요.'; ui.oattn = true; }
+    } catch (e) { startWatch(p.id, st.id, month); ui.onote = '링크를 다 지우지 못했어요. ' + errText(e) + ' 다시 눌러 주세요.'; ui.oattn = true; }
     live.busy = false; render();
   });
 }
 
 /* ---- 순번 올리기 ---- */
-function buildAssignments(month) {
+function buildAssignments(month, st) {
+  st = st || state;
   const out = {};
-  monthDates(state, month).forEach(d => {
+  monthDates(st, month).forEach(d => {
     const arr = [];
-    state.roles.forEach(r => getSlots(state, d, r).forEach(s => { const m = s.m ? state.members.find(x => x.id === s.m) : null; if (m) arr.push({ role: r.name.slice(0, 20), memberId: m.id, name: m.name.trim().slice(0, 20) }); }));
+    st.roles.forEach(r => getSlots(st, d, r).forEach(s => { const nm = s.m ? nameOfId(st, s.m) : null; if (nm) arr.push({ role: r.name.slice(0, 20), memberId: s.m, name: nm.trim().slice(0, 20) }); }));
     if (arr.length) out[d] = arr;
   });
   return out;
 }
 function duties(assign) { const m = new Map(); Object.keys(assign).forEach(d => assign[d].forEach(a => { if (!m.has(a.memberId)) m.set(a.memberId, []); m.get(a.memberId).push(d + '|' + a.role); })); m.forEach(v => v.sort()); return m; }
-function changedPeople(month) {
-  const pub = state.published[month]; if (!pub) return [];
-  const a = duties(pub.assignments), b = duties(buildAssignments(month)), names = new Map();
-  [pub.assignments, buildAssignments(month)].forEach(x => Object.values(x).forEach(l => l.forEach(e => names.set(e.memberId, e.name))));
+function changedPeople(month, st) {
+  st = st || state;
+  const pub = st.published[month]; if (!pub) return [];
+  const a = duties(pub.assignments), b = duties(buildAssignments(month, st)), names = new Map();
+  [pub.assignments, buildAssignments(month, st)].forEach(x => Object.values(x).forEach(l => l.forEach(e => names.set(e.memberId, e.name))));
   const out = [];
   new Set([...a.keys(), ...b.keys()]).forEach(id => { if (JSON.stringify(a.get(id) || []) !== JSON.stringify(b.get(id) || [])) out.push(names.get(id)); });
   return out;
 }
-const isChanged = month => { const pub = state.published[month]; return !!pub && JSON.stringify(pub.assignments) !== JSON.stringify(buildAssignments(month)); };
-function conflictCount(month) {
+const isChanged = (month, st) => { st = st || state; const pub = st.published[month]; return !!pub && JSON.stringify(pub.assignments) !== JSON.stringify(buildAssignments(month, st)); };
+function conflictCount(month, st) {
+  st = st || state;
   let n = 0;
-  monthDates(state, month).forEach(d => state.roles.forEach(r => getSlots(state, d, r).forEach((s, i) => { if (s.m && slotWarns(state, d, r, i).length) n++; })));
+  monthDates(st, month).forEach(d => st.roles.forEach(r => getSlots(st, d, r).forEach((s, i) => { if (s.m && slotWarns(st, d, r, i).length) n++; })));
   return n;
 }
-function vacancyCount(month) { let n = 0; monthDates(state, month).forEach(d => state.roles.forEach(r => getSlots(state, d, r).forEach(s => { if (!s.m) n++; }))); return n; }
+function vacancyCount(month, st) {
+  st = st || state; let n = 0; monthDates(st, month).forEach(d => st.roles.forEach(r => getSlots(st, d, r).forEach(s => { if (!s.m) n++; }))); return n; }
 function askPublish() {
-  const month = state.month, vac = vacancyCount(month), con = conflictCount(month), re = !!state.published[month];
+  const st = state;
+  const month = st.month, vac = vacancyCount(month), con = conflictCount(month), re = !!st.published[month];
   if (!vac && !con) { doPublish(re); return; }
   const l = [];
   if (vac) l.push('빈자리가 ' + vac + '곳 있어요.');
@@ -1549,13 +1694,14 @@ function askPublish() {
   confirmDlg('그래도 올릴까요?', l.join(' ') + ' 올려도 되지만, 팀원에게는 그대로 보여요.', '올리기', () => doPublish(re));
 }
 async function doPublish(again) {
-  const month = state.month, p = state.polls[month];
+  const st = state;
+  const month = st.month, p = st.polls[month];
   if (!p) return;
   const people = again ? changedPeople(month) : [];
   const assignments = buildAssignments(month);
-  const old = { status: p.status, pub: state.published[month] };
-  p.status = 'confirmed'; state.published[month] = { assignments, at: Date.now() };
-  const doc = buildPollDoc(month);
+  const old = { status: p.status, pub: st.published[month] };
+  p.status = 'confirmed'; st.published[month] = { assignments, at: Date.now() };
+  const doc = buildPollDoc(month, st);
   live.busy = true; render();
   try {
     await backend.pollUpdate(p.id, doc);
@@ -1566,22 +1712,23 @@ async function doPublish(again) {
     openDlg('순번을 올렸어요', h('div', { style: 'display:grid;gap:8px' }, h('p', { text: '팀원이 링크에서 내 날짜를 볼 수 있어요. 아래 글을 단톡방에 보내 주세요.' }), h('pre', { class: 'pre', text })), [
       h('button', { class: 'btn ghost', text: '닫기', onclick: closeDlg }), h('button', { class: 'btn fill', text: '문구 복사', onclick: () => { closeDlg(); copyOut(text, '복사했어요. 단톡방에 붙여 넣어 주세요.', 'plan'); } })]);
   } catch (e) {
-    live.busy = false; p.status = old.status; if (old.pub) state.published[month] = old.pub; else delete state.published[month];
+    live.busy = false; p.status = old.status; if (old.pub) st.published[month] = old.pub; else delete st.published[month];
     ui.note = '순번을 올리지 못했어요. ' + errText(e); ui.attn = true;
   }
   render();
 }
 function askReopen() {
-  const month = state.month, dl = state.deadline[month], passed = dl && Date.now() >= kstEnd(dl);
+  const st = state;
+  const month = st.month, dl = st.deadline[month], passed = dl && Date.now() >= kstEnd(dl);
   const di = h('input', { type: 'date', id: 'reopenDl', 'aria-label': '새 마감일', min: todayStr() });
   const go2 = async newDl => {
     closeDlg();
-    const p = state.polls[month]; const old = { status: p.status, dl: state.deadline[month] };
-    p.status = 'open'; if (newDl !== undefined) { if (newDl) state.deadline[month] = newDl; else delete state.deadline[month]; }
-    const pubOld = state.published[month]; delete state.published[month];
-    const doc = buildPollDoc(month); live.busy = true; render();
+    const p = st.polls[month]; const old = { status: p.status, dl: st.deadline[month] };
+    p.status = 'open'; if (newDl !== undefined) { if (newDl) st.deadline[month] = newDl; else delete st.deadline[month]; }
+    const pubOld = st.published[month]; delete st.published[month];
+    const doc = buildPollDoc(month, st); live.busy = true; render();
     try { await backend.pollUpdate(p.id, doc); live.hash[p.id] = hash(JSON.stringify(doc)); save(); ui.note = '다시 답을 받고 있어요. 링크는 그대로예요.'; ui.attn = false; }
-    catch (e) { p.status = old.status; state.published[month] = pubOld; if (old.dl) state.deadline[month] = old.dl; else delete state.deadline[month]; ui.note = '다시 열지 못했어요. ' + errText(e); ui.attn = true; }
+    catch (e) { p.status = old.status; st.published[month] = pubOld; if (old.dl) st.deadline[month] = old.dl; else delete st.deadline[month]; ui.note = '다시 열지 못했어요. ' + errText(e); ui.attn = true; }
     live.busy = false; render();
   };
   if (!passed) { confirmDlg('답을 다시 받을까요?', '올린 순번은 팀원 화면에서 사라지고 다시 답할 수 있어요. 나중에 다시 올리면 돼요.', '다시 받기', () => go2()); return; }
@@ -1696,7 +1843,7 @@ function linkSection() {
   sec.append(h('p', { style: 'margin-top:8px', role: 'status', text: state1 }),
     h('p', { class: 'hint', text: n == null ? (live.err[p.id] ? '답을 불러오지 못했어요. 인터넷을 확인해 주세요.' : '답을 불러오는 중이에요.') : '링크로 ' + n + '명이 답했어요.' }));
   if (live.err[p.id]) sec.append(h('p', { class: 'hint attn', text: live.err[p.id] === 'permission-denied' ? '답을 읽을 권한이 없어요. 로그아웃했다가 다시 로그인해 보세요.' : '실시간 답을 받지 못하고 있어요. 인터넷이 돌아오면 이어서 받아요.' }));
-  if (live.msg[month]) sec.append(h('p', { class: 'hint attn', text: live.msg[month] }));
+  if (live.msg[lk(st.id, month)]) sec.append(h('p', { class: 'hint attn', text: live.msg[lk(st.id, month)] }));
   sec.append(h('input', { type: 'text', readonly: true, id: 'linkbox', value: pollLink(p.id), 'aria-label': '답 받는 링크', style: 'margin-top:8px', fk: 'linkbox' }),
     h('div', { class: 'stack' },
       h('button', { class: 'btn fill wide', fk: 'copylink', onclick: () => copyOut(pollShareText(month), '링크와 문구를 복사했어요. 단톡방에 붙여 넣어 주세요.', 'off') }, icon('copy'), '링크와 문구 복사'),
@@ -1725,8 +1872,274 @@ function planPollBar() {
   return wrap;
 }
 
+/* ================= 팀원 탭 ================= */
+const prune = () => { R.people = R.people.filter(p => R.teams.some(t => t.members.concat(t.gone).some(m => m.personId === p.id))); };
+const todayMonth = () => todayStr().slice(0, 7);
+function freeLabel(st, base) { const ex = new Set(st.members.map(m => m.name).concat(tempsOf(st, st.month).map(t => t.name))); for (const c of 'BCDEFGHIJ') if (!ex.has(base + c)) return base + c; return base + '2'; }
+const peerNames = (st, name) => R.teams.filter(t => t.id !== st.id).flatMap(t => t.members.filter(m => m.name === name).map(m => ({ t, m })));
+function insertMembers(st, items) {   // items: [{name, personId|null}]
+  commitRoot(r => {
+    const t = r.teams.find(x => x.id === st.id);
+    items.forEach(it => {
+      const id = uid('m'); let pid = it.personId;
+      if (!pid) { pid = uid('p'); r.people.push({ id: pid, name: it.name }); }
+      t.members.push({ id, name: it.name, roleIds: t.roles.map(x => x.id), personId: pid });
+    });
+  }, { quiet: true });
+}
+function addNames(st, names, then) {
+  const have = new Set(st.members.map(m => m.name).concat(tempsOf(st, st.month).map(t => t.name)));
+  const items = [], dups = [], same = []; let skipped = 0; const seenNew = new Set();
+  names.forEach(n => { n = n.trim().slice(0, 20); if (!n) return; if (seenNew.has(n)) { skipped++; return; } seenNew.add(n);
+    if (have.has(n)) { dups.push(n); return; }
+    const pe = peerNames(st, n).filter(x => !st.members.some(m => m.personId === x.m.personId));
+    if (pe.length) same.push({ name: n, pe }); else items.push({ name: n, personId: null }); });
+  if (!items.length && !dups.length && !same.length) { ui.tnote = skipped ? '이미 있는 이름이에요.' : '이름을 먼저 적어 주세요.'; render(); return; }
+  const finish = (extra, labels) => {
+    const all = items.concat(extra).concat(labels);
+    if (all.length) insertMembers(st, all);
+    ui.tnote = (all.length ? all.length + '명을 더했어요.' : '') + (skipped ? ' 이미 있는 이름 ' + skipped + '명은 건너뛰었어요.' : ''); render(); if (then) then();
+  };
+  const askLabels = (extra) => {
+    if (!dups.length) { finish(extra, []); return; }
+    const inputs = dups.map(n => h('input', { type: 'text', maxlength: '20', value: freeLabel(st, n), 'aria-label': n + ' 구분할 이름' }));
+    const body = h('div', { style: 'display:grid;gap:10px' }, h('p', { text: '같은 팀에 같은 이름이 이미 있어요. 팀원 페이지에서 이름으로 고르기 때문에 구분할 이름을 붙여 주세요.' }));
+    dups.forEach((n, i) => body.append(h('div', {}, h('p', { class: 'fld', text: n }), inputs[i])));
+    openDlg('같은 이름이 있어요', body, [h('button', { class: 'btn ghost', text: '건너뛰기', onclick: () => { closeDlg(); finish(extra, []); } }),
+      h('button', { class: 'btn fill', text: '이 이름으로 더하기', onclick: () => {
+        const taken = new Set(st.members.map(m => m.name).concat(items.concat(extra).map(x => x.name))), labels = [];
+        let bad = false; inputs.forEach(inp => { const v = inp.value.trim().slice(0, 20); if (!v || taken.has(v)) { bad = true; inp.setAttribute('aria-invalid', 'true'); } else { taken.add(v); labels.push({ name: v, personId: null }); } });
+        if (bad) return; closeDlg(); finish(extra, labels); } })]);
+  };
+  if (!same.length) { askLabels([]); return; }
+  if (same.length === 1) {
+    const x = same[0], pe = x.pe[0];
+    openDlg('같은 사람인가요?', h('p', { text: pe.t.team.trim() + ' ' + x.name + ' 님과 같은 사람인가요?' }), [
+      h('button', { class: 'btn ghost', fk: 'diffp', text: '다른 사람이에요', onclick: () => { closeDlg(); askLabels([{ name: x.name, personId: null }]); } }),
+      h('button', { class: 'btn fill', fk: 'samep', text: '같은 사람이에요', onclick: () => { closeDlg(); askLabels([{ name: x.name, personId: pe.m.personId }]); } })]); return;
+  }
+  const pick = same.map(() => true);
+  const body = h('div', { style: 'display:grid;gap:8px' }, h('p', { class: 'hint', text: '다른 팀에도 있는 이름이에요. 같은 사람이면 한 사람으로 이어 두어서, 같은 날 두 팀에 들어가지 않게 살펴봐요.' }));
+  same.forEach((x, i) => {
+    const row = h('div', { class: 'item' }, h('p', { class: 'fld', text: x.name + ' · ' + x.pe.map(e => e.t.team.trim()).join(', ') + '에도 있어요' }));
+    const a = h('button', { class: 'chip', 'aria-pressed': 'true', text: '같은 사람', fk: 'same:' + i }), b = h('button', { class: 'chip', 'aria-pressed': 'false', text: '다른 사람', fk: 'diff:' + i });
+    a.onclick = () => { pick[i] = true; a.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-pressed', 'false'); };
+    b.onclick = () => { pick[i] = false; b.setAttribute('aria-pressed', 'true'); a.setAttribute('aria-pressed', 'false'); };
+    row.append(h('div', { class: 'wk' }, a, b)); body.append(row);
+  });
+  openDlg('같은 사람인가요?', body, [h('button', { class: 'btn fill', fk: 'sameok', text: '더하기', onclick: () => { closeDlg(); askLabels(same.map((x, i) => ({ name: x.name, personId: pick[i] ? x.pe[0].m.personId : null }))); } })]);
+}
+function renameMember(st, m, v, inp) {
+  v = v.trim().slice(0, 20);
+  if (!v) { inp.value = m.name; return; }
+  if (v === m.name) return;
+  if (st.members.some(x => x.id !== m.id && x.name === v) || tempsOf(st, st.month).some(t => t.name === v)) { ui.tnote = '같은 팀에 ' + v + ' 님이 이미 있어요. 구분할 이름을 붙여 주세요. 예: ' + freeLabel(st, v); inp.value = m.name; render(); return; }
+  const peers = peerSlots(st, m);
+  const doIt = both => commitRoot(r => {
+    const t = r.teams.find(x => x.id === st.id), mm = t.members.find(x => x.id === m.id); mm.name = v;
+    if (both) r.teams.forEach(o => o.members.forEach(x => { if (o.id !== t.id && x.personId === m.personId && !o.members.some(y => y.id !== x.id && y.name === v)) x.name = v; }));
+    const pp = r.people.find(x => x.id === m.personId); if (pp && both) pp.name = v;
+  });
+  if (!peers.length) { doIt(false); return; }
+  openDlg('다른 팀에서도 바꿀까요?', h('p', { text: m.name + ' 님은 ' + peers.map(x => x.t.team.trim()).join(', ') + '에도 있어요. 이름을 ' + v + '(으)로 함께 바꿀까요?' }), [
+    h('button', { class: 'btn ghost', fk: 'ren1', text: '이 팀만', onclick: () => { closeDlg(); doIt(false); } }),
+    h('button', { class: 'btn fill', fk: 'ren2', text: '모두 바꾸기', onclick: () => { closeDlg(); doIt(true); } })]);
+}
+function askDeleteMember(st, m) {
+  const tm = todayMonth(), lost = [];
+  Object.keys(st.plan).sort().forEach(d => { if (d.slice(0, 7) >= tm) st.roles.forEach(r => getSlots(st, d, r).forEach(s => { if (s.m === m.id) lost.push(shortD(d) + ' ' + r.name); })); });
+  confirmDlg(m.name + ' 님을 지울까요?', lost.length ? '지난 달 기록에는 이름이 남아요. 이번 달 이후 순번의 ' + lost.length + '자리(' + lost.slice(0, 6).join(', ') + (lost.length > 6 ? ' …' : '') + ')가 빈자리가 돼요. 되돌리기로 돌아올 수 있어요.' : '지난 달 기록에는 이름이 남아요. 되돌리기로 돌아올 수 있어요.', '지우기', () => commitRoot(r => {
+    const t = r.teams.find(x => x.id === st.id), mm = t.members.find(x => x.id === m.id); if (!mm) return;
+    t.members = t.members.filter(x => x.id !== m.id); t.gone.push({ id: mm.id, name: mm.name, gone: true, personId: mm.personId });
+    delete t.off[m.id];
+    Object.keys(t.answered).forEach(k => { t.answered[k] = t.answered[k].filter(x => x !== m.id); });
+    Object.keys(t.plan).forEach(d => { if (d.slice(0, 7) >= tm) Object.keys(t.plan[d]).forEach(rid => t.plan[d][rid].forEach(sl => { if (sl.m === m.id) { sl.m = null; sl.lock = false; } })); });
+  }));
+}
+function askAddTeam() {
+  const inp = h('input', { type: 'text', id: 'newTeamName', maxlength: '20', placeholder: '예: 찬양팀', 'aria-label': '새 팀 이름' });
+  const sel = h('select', { id: 'copyRoles', 'aria-label': '역할 가져오기' }, h('option', { value: '', text: '역할은 나중에 만들게요' }), ...R.teams.filter(t => t.roles.length).map(t => h('option', { value: t.id, text: teamName(t) + '의 역할 가져오기' })));
+  const go2 = () => {
+    const v = inp.value.trim().slice(0, 20); if (!v) { inp.focus(); return; }
+    if (R.teams.some(t => t.team.trim() === v)) { inp.setAttribute('aria-invalid', 'true'); inp.focus(); return; }
+    closeDlg(); const from = teamById(sel.value);
+    commitRoot(r => { const t = newTeam(v); t.month = state.month; if (from) t.roles = from.roles.map(x => ({ id: uid('r'), name: x.name, need: x.need })); r.teams.push(t); r.cur = t.id; ui.peopleTeam = t.id; }, { quiet: true });
+    ui.tab = 'people'; ui.tnote = ''; render(); const f = $('main').querySelector('#newMember'); if (f) f.focus();
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go2(); } });
+  openDlg('팀 추가', h('div', { style: 'display:grid;gap:10px' }, h('label', { class: 'fld', for: 'newTeamName', text: '팀 이름' }), inp, h('label', { class: 'fld', for: 'copyRoles', text: '역할' }), sel), [h('button', { class: 'btn ghost', text: '취소', onclick: closeDlg }), h('button', { class: 'btn fill', fk: 'teamadd-ok', text: '팀 만들기', onclick: go2 })]);
+  setTimeout(() => inp.focus(), 30);
+}
+function askDeleteTeam(st) {
+  const polls = Object.keys(st.polls).length;
+  confirmDlg(teamName(st) + ' 팀을 지울까요?', '팀원 ' + st.members.length + '명, 순번표, 못 하는 날 기록이 모두 사라져요.' + (polls ? ' 링크 ' + polls + '개와 팀원이 보낸 답도 지워요.' : '') + ' 이 팀을 지운 뒤에는 되돌리기로 팀 자료만 돌아와요.', '팀 지우기', async () => {
+    if (polls) {
+      live.busy = true; render();
+      try { for (const month of Object.keys(st.polls)) { const p = st.polls[month]; stopWatch(p.id); await backend.pollDelete(p.id); delete st.polls[month]; delete st.published[month]; delete st.seen[p.id]; delete st.pending[p.id]; delete st.answerInfo[month]; delete live.hash[p.id]; } save(); }
+      catch (e) { Object.keys(st.polls).forEach(m => startWatch(st.polls[m].id, st.id, m)); live.busy = false; ui.tnote = '링크를 지우지 못해서 팀은 그대로 두었어요. ' + errText(e) + ' 다시 눌러 주세요.'; render(); return; }
+      live.busy = false;
+    }
+    commitRoot(r => { r.teams = r.teams.filter(t => t.id !== st.id); if (!r.teams.length) r.teams.push(Object.assign(newTeam(''), { month: st.month })); r.cur = r.teams[0].id; prune(); ui.peopleTeam = null; }, { quiet: true });
+    ui.tnote = ''; render();
+  });
+}
+function viewPeople() {
+  if (ui.peopleTeam && teamById(ui.peopleTeam)) return viewTeamMembers(teamById(ui.peopleTeam));
+  ui.peopleTeam = null;
+  const root = h('div');
+  root.append(header('팀원', R.teams.length + '개 팀 · ' + new Set(R.teams.flatMap(t => t.members.map(m => m.personId))).size + '명', 'none'));
+  R.teams.forEach(t => {
+    const names = t.members.map(m => m.name), tn = tempsOf(t, t.month).map(x => x.name);
+    const roleText = t.roles.map(r => r.name).join(', ');
+    const card = h('button', { class: 'card tcard', fk: 'tcard:' + t.id, 'aria-label': teamName(t) + ' 팀원 보기', onclick: () => { setCur(t.id); ui.peopleTeam = t.id; ui.tnote = ''; render(); window.scrollTo(0, 0); } },
+      h('span', { class: 'tc-h' }, h('b', { text: teamName(t) }), h('span', { class: 'hint', text: ' ' + t.members.length + '명' })),
+      h('span', { class: 'tc-n', text: names.length ? names.join(', ') : '팀원이 아직 없어요. 눌러서 더해 주세요.' }),
+      tn.length ? h('span', { class: 'hint', text: labelM(t.month).replace(/^\d+년 /, '') + ' 임시: ' + tn.join(', ') }) : null,
+      roleText && roleText.length <= 30 ? h('span', { class: 'hint', text: '역할 ' + roleText }) : null);
+    root.append(card);
+  });
+  root.append(h('button', { class: 'btn ghost wide', style: 'margin-top:12px', fk: 'teamadd', text: '팀 추가', onclick: askAddTeam }));
+  if (ui.tnote) root.append(h('p', { class: 'note', role: 'status', text: ui.tnote }));
+  return root;
+}
+function viewTeamMembers(st) {
+  const root = h('div');
+  root.append(h('button', { class: 'btn link back', fk: 'pback', text: '← 팀원 목록', onclick: () => { ui.peopleTeam = null; ui.search = ''; render(); } }));
+  root.append(header(teamName(st), st.members.length + '명', 'none'));
+  const tn = h('input', { type: 'text', id: 'teamName', value: st.team, maxlength: '20', placeholder: '예: 미디어팀', 'aria-label': '팀 이름', fk: 'teamName' });
+  tn.addEventListener('change', () => { const v = tn.value.trim(); if (R.teams.some(t => t.id !== st.id && t.team.trim() === v && v)) { ui.tnote = '같은 이름의 팀이 있어요.'; tn.value = st.team; render(); return; } if (v !== state.team) { commit(s => { s.team = v; }, { quiet: true }); render(); } });
+  root.append(h('section', { class: 'sec' }, h('label', { class: 'fld', for: 'teamName', text: '팀 이름' }), tn));
+  const list = h('div');
+  const q = (ui.search || '').trim(), many = st.members.length > 15;
+  const shown = st.members.filter(m => !many || !q || m.name.includes(q));
+  shown.forEach(m => {
+    const inp = h('input', { type: 'text', value: m.name, maxlength: '20', 'aria-label': '팀원 이름', fk: 'mname:' + m.id });
+    inp.addEventListener('change', () => renameMember(st, m, inp.value, inp));
+    const chips = h('div', { class: 'rolechips', role: 'group', 'aria-label': m.name + ' 역할' });
+    st.roles.forEach(r => chips.append(h('button', { class: 'chip sm', 'aria-pressed': m.roleIds.includes(r.id) ? 'true' : 'false', fk: 'mr:' + m.id + ':' + r.id, text: r.name, onclick: () => commit(s => { const mm = s.members.find(x => x.id === m.id); mm.roleIds = mm.roleIds.includes(r.id) ? mm.roleIds.filter(x => x !== r.id) : mm.roleIds.concat(r.id); }) })));
+    const peers = peerSlots(st, m);
+    list.append(h('div', { class: 'item' },
+      h('div', { class: 'row' }, h('div', { class: 'grow' }, inp), h('button', { class: 'icon-btn', 'aria-label': m.name + ' 지우기', fk: 'mdel:' + m.id, onclick: () => askDeleteMember(st, m) }, icon('trash'))),
+      peers.length ? h('p', { class: 'hint', text: [...new Set(peers.map(x => x.t.team.trim()))].join(', ') + '도 해요' }) : null,
+      st.roles.length ? chips : null,
+      !st.roles.length ? h('p', { class: 'hint attn', text: '설정에서 역할을 만들어야 순번에 들어갈 수 있어요.' }) : !m.roleIds.length ? h('p', { class: 'hint attn', text: '맡을 역할을 골라 주세요. 역할이 없으면 순번에 들어가지 않아요.' }) : null));
+  });
+  const sec = h('section', { class: 'sec' }, h('h2', { text: '정식 팀원' }));
+  if (many) sec.append(h('div', { class: 'row', style: 'margin-bottom:8px' },
+    h('button', { class: 'btn fill', style: 'flex:1', fk: 'goadd', text: '팀원 추가', onclick: () => { const f = $('newMember'); f.scrollIntoView({ block: 'center' }); f.focus({ preventScroll: true }); } }),
+    h('button', { class: 'btn ghost', style: 'flex:1', fk: 'gotmp', text: '임시 봉사자 추가', onclick: () => { const b = $('main').querySelector('[data-fk="tmpadd"]'); if (b) b.click(); } })));
+  if (many) { const si = h('input', { type: 'text', id: 'msearch', value: ui.search || '', placeholder: '이름으로 찾기', 'aria-label': '팀원 찾기', fk: 'msearch' }); si.addEventListener('input', () => { ui.search = si.value; render(); }); sec.append(si); }
+  if (!st.members.length) sec.append(h('p', { class: 'hint', text: '아직 팀원이 없어요. 아래에 이름을 적고 더하기를 눌러 주세요.' }));
+  sec.append(list);
+  const min = h('input', { type: 'text', id: 'newMember', maxlength: '20', placeholder: '새 팀원 이름', 'aria-label': '새 팀원 이름', fk: 'newMember' });
+  const addOne = () => { const v = min.value; if (!v.trim()) { min.focus(); return; } addNames(st, [v], () => { const f = $('main').querySelector('#newMember'); if (f) f.focus(); }); };
+  min.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addOne(); } });
+  const bulk = h('textarea', { id: 'bulk', placeholder: '이름을 줄바꿈이나 쉼표로 나눠 붙여 넣어요', 'aria-label': '여러 명 이름', fk: 'bulk' });
+  sec.append(h('p', { class: 'hint', text: st.roles.length === 1 ? '새 팀원은 ' + st.roles[0].name + ' 역할을 자동으로 가져요.' : '새로 더한 사람은 모든 역할을 할 수 있게 시작해요.' }),
+    h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, min), h('button', { class: 'btn ghost', text: '더하기', fk: 'addmember', onclick: addOne })),
+    h('div', { style: 'margin-top:12px' }, h('label', { class: 'fld', for: 'bulk', text: '여러 명 한꺼번에' }), bulk,
+      h('button', { class: 'btn ghost', style: 'margin-top:8px', text: '한꺼번에 더하기', fk: 'addbulk', onclick: () => addNames(st, bulk.value.split(/[\n,，、]+/)) })));
+  root.append(sec);
+  root.append(tempSection(st));
+  if (ui.tnote) root.append(h('p', { class: 'note', role: 'status', 'aria-live': 'polite', text: ui.tnote }));
+  root.append(h('section', { class: 'sec' }, h('button', { class: 'btn ghost wide danger', fk: 'teamdel', text: '이 팀 지우기', onclick: () => askDeleteTeam(st) })));
+  return root;
+}
+
+/* ---- 임시 봉사자 ---- */
+const tmpMonthOf = st => ui.tmpMonth && /^\d{4}-\d{2}$/.test(ui.tmpMonth) ? ui.tmpMonth : st.month;
+function tempNameTaken(st, name, month, exceptId) { return st.members.some(m => m.name === name) || tempsOf(st, month).some(t => t.name === name && t.id !== exceptId); }
+function pastTempNames(st, month) { const cur = new Set(tempsOf(st, month).map(t => t.name)); return [...new Set(st.temps.filter(t => t.month < month).sort((a, b) => b.month.localeCompare(a.month)).map(t => t.name))].filter(n => !cur.has(n) && !st.members.some(m => m.name === n)).slice(0, 8); }
+function askTemp(st, month, edit) {
+  const dates = monthDates(st, month);
+  const name = h('input', { type: 'text', id: 'tmpName', maxlength: '20', value: edit ? edit.name : '', placeholder: '이름', 'aria-label': '임시 봉사자 이름' });
+  const dsel = new Set(edit ? edit.dates : []), rsel = new Set(edit ? edit.roleIds : (st.roles.length === 1 ? [st.roles[0].id] : []));
+  const msg = h('p', { class: 'hint attn', role: 'alert', text: '' });
+  const chip = (set, key, text, fk) => { const b = h('button', { class: 'chip', 'aria-pressed': set.has(key) ? 'true' : 'false', fk, text }); b.onclick = () => { if (set.has(key)) set.delete(key); else set.add(key); b.setAttribute('aria-pressed', set.has(key) ? 'true' : 'false'); }; return b; };
+  const dwrap = h('div', { class: 'wk' }, ...dates.map(d => chip(dsel, d, shortD(d), 'td:' + d)));
+  const rwrap = h('div', { class: 'wk' }, ...st.roles.map(r => chip(rsel, r.id, r.name, 'tr:' + r.id)));
+  const past = edit ? [] : pastTempNames(st, month);
+  const body = h('div', { style: 'display:grid;gap:10px' }, h('p', { class: 'hint', text: labelM(month) + ' 한 달만 쓰는 사람이에요. 다음 달에는 이어지지 않아요.' }), h('label', { class: 'fld', for: 'tmpName', text: '이름' }), name,
+    past.length ? h('div', {}, h('p', { class: 'hint', text: '지난 임시 봉사자' }), h('div', { class: 'wk' }, ...past.map(n => h('button', { class: 'chip', text: n, fk: 'tpast:' + n, onclick: () => { name.value = n; } })))) : null,
+    h('p', { class: 'fld', text: '오는 날' }), dates.length ? dwrap : h('p', { class: 'hint', text: '이 달에는 봉사 날짜가 없어요.' }), h('p', { class: 'fld', text: '맡을 역할' }), st.roles.length ? rwrap : h('p', { class: 'hint', text: '설정에서 역할을 먼저 만들어 주세요.' }), msg);
+  openDlg(edit ? '임시 봉사자 고치기' : '임시 봉사자 추가', body, [h('button', { class: 'btn ghost', text: '취소', onclick: closeDlg }), h('button', { class: 'btn fill', fk: 'tmp-ok', text: edit ? '저장' : '추가', onclick: () => {
+    const v = name.value.trim().slice(0, 20);
+    if (!v) { msg.textContent = '이름을 적어 주세요.'; return; }
+    if (tempNameTaken(st, v, month, edit && edit.id)) { msg.textContent = '같은 이름이 이미 있어요. 구분할 이름을 붙여 주세요.'; return; }
+    if (!dsel.size) { msg.textContent = '오는 날을 하나 이상 골라 주세요.'; return; }
+    if (!rsel.size) { msg.textContent = '맡을 역할을 하나 이상 골라 주세요.'; return; }
+    closeDlg();
+    commit(s => {
+      if (edit) { const t = s.temps.find(x => x.id === edit.id); t.name = v; t.dates = [...dsel].sort(); t.roleIds = [...rsel];
+        Object.keys(s.plan).forEach(d => { if (d.slice(0, 7) === month) Object.keys(s.plan[d]).forEach(rid => s.plan[d][rid].forEach(sl => { if (sl.m === t.id && (!t.dates.includes(d) || !t.roleIds.includes(rid))) { sl.m = null; sl.lock = false; } })); }); }
+      else s.temps.push({ id: 'tmp_' + randomAlnum(12), name: v, month, dates: [...dsel].sort(), roleIds: [...rsel] });
+    });
+  } })]);
+  setTimeout(() => name.focus(), 30);
+}
+function askDeleteTemp(st, t) {
+  let n = 0; Object.keys(st.plan).forEach(d => Object.keys(st.plan[d]).forEach(rid => st.plan[d][rid].forEach(sl => { if (sl.m === t.id) n++; })));
+  confirmDlg(t.name + ' 님을 지울까요?', n ? '순번표의 ' + n + '자리가 빈자리가 돼요. 되돌리기로 돌아올 수 있어요.' : '되돌리기로 돌아올 수 있어요.', '지우기', () => commit(s => {
+    s.temps = s.temps.filter(x => x.id !== t.id);
+    Object.keys(s.plan).forEach(d => Object.keys(s.plan[d]).forEach(rid => s.plan[d][rid].forEach(sl => { if (sl.m === t.id) { sl.m = null; sl.lock = false; } })));
+  }));
+}
+function askPromote(st, t) {
+  const doIt = personId => commitRoot(r => {
+    const tt = r.teams.find(x => x.id === st.id), tmp = tt.temps.find(x => x.id === t.id); if (!tmp) return;
+    const id = uid('m'); let pid = personId; if (!pid) { pid = uid('p'); r.people.push({ id: pid, name: tmp.name }); }
+    tt.members.push({ id, name: tmp.name, roleIds: tmp.roleIds.slice(), personId: pid });
+    Object.keys(tt.plan).forEach(d => Object.keys(tt.plan[d]).forEach(rid => tt.plan[d][rid].forEach(sl => { if (sl.m === tmp.id) sl.m = id; })));
+    tt.temps = tt.temps.filter(x => x.id !== tmp.id);
+  });
+  const go2 = () => {
+    const pe = peerNames(st, t.name).filter(x => true);
+    if (!pe.length) { doIt(null); return; }
+    openDlg('같은 사람인가요?', h('p', { text: pe[0].t.team.trim() + ' ' + t.name + ' 님과 같은 사람인가요?' }), [h('button', { class: 'btn ghost', fk: 'diffp', text: '다른 사람이에요', onclick: () => { closeDlg(); doIt(null); } }), h('button', { class: 'btn fill', fk: 'samep', text: '같은 사람이에요', onclick: () => { closeDlg(); doIt(pe[0].m.personId); } })]);
+  };
+  if (st.members.some(m => m.name === t.name)) { ui.tnote = '같은 이름의 정식 팀원이 있어서 바꿀 수 없어요.'; render(); return; }
+  confirmDlg(t.name + ' 님을 정식 팀원으로 바꿀까요?', '이미 들어간 순번은 그대로 이어지고, 이제 다음 달부터도 순번에 들어가요.', '정식 팀원으로 바꾸기', go2);
+}
+function tempSection(st) {
+  const month = tmpMonthOf(st);
+  const sec = h('section', { class: 'sec' });
+  const pm = h('div', { class: 'mnav small' }, h('button', { class: 'icon-btn', 'aria-label': '이전 달', fk: 'tprev', onclick: () => { ui.tmpMonth = addMonth(month, -1); render(); } }, icon('left')), h('h2', { text: labelM(month).replace(/^\d+년 /, '') + ' 임시 봉사자' }), h('button', { class: 'icon-btn', 'aria-label': '다음 달', fk: 'tnext', onclick: () => { ui.tmpMonth = addMonth(month, 1); render(); } }, icon('right')));
+  sec.append(pm);
+  const list = tempsOf(st, month);
+  if (!list.length) sec.append(h('p', { class: 'hint', text: '이 달에만 도와주는 사람이에요. 정식 팀원과 따로 적어요.' }));
+  list.forEach(t => sec.append(h('div', { class: 'item' },
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, h('b', { text: t.name }), h('p', { class: 'hint', text: t.dates.map(shortD).join(', ') + ' · ' + t.roleIds.map(id => (st.roles.find(r => r.id === id) || {}).name).filter(Boolean).join(', ') })),
+      h('button', { class: 'icon-btn', 'aria-label': t.name + ' 고치기', fk: 'tedit:' + t.id, onclick: () => askTemp(st, month, t) }, icon('pencil')), h('button', { class: 'icon-btn', 'aria-label': t.name + ' 지우기', fk: 'tdel:' + t.id, onclick: () => askDeleteTemp(st, t) }, icon('trash'))),
+    h('button', { class: 'btn ghost', style: 'margin-top:6px', fk: 'tpromote:' + t.id, text: '정식 팀원으로 바꾸기', onclick: () => askPromote(st, t) }))));
+  sec.append(h('button', { class: 'btn ghost wide', style: 'margin-top:8px', fk: 'tmpadd', text: '임시 봉사자 추가', onclick: () => askTemp(st, month) }));
+  return sec;
+}
+// 순번표 자리에서 바로: 이름만 적으면 그 날짜·역할로 넣고 잠가요
+function askTempForSlot(date, role, idx) {
+  const st = state, month = monthOf(date);
+  const name = h('input', { type: 'text', id: 'tmpName', maxlength: '20', placeholder: '이름', 'aria-label': '임시 봉사자 이름' });
+  const msg = h('p', { class: 'hint attn', role: 'alert', text: '' });
+  const past = pastTempNames(st, month);
+  const body = h('div', { style: 'display:grid;gap:10px' }, h('p', { class: 'hint', text: shortD(date) + ' ' + role.name + ' 자리에 한 번만 넣어요.' }), h('label', { class: 'fld', for: 'tmpName', text: '이름' }), name,
+    past.length ? h('div', { class: 'wk' }, ...past.map(n => h('button', { class: 'chip', text: n, fk: 'tpast:' + n, onclick: () => { name.value = n; } }))) : null, msg);
+  const go2 = () => {
+    const v = name.value.trim().slice(0, 20); if (!v) { msg.textContent = '이름을 적어 주세요.'; return; }
+    if (st.members.some(m => m.name === v)) { msg.textContent = '정식 팀원과 이름이 같아요. 팀원 목록에서 골라 주세요.'; return; }
+    closeDlg();
+    commit(s => {
+      let t = s.temps.find(x => x.month === month && x.name === v);
+      if (!t) { t = { id: 'tmp_' + randomAlnum(12), name: v, month, dates: [], roleIds: [] }; s.temps.push(t); }
+      if (!t.dates.includes(date)) t.dates = t.dates.concat(date).sort(); if (!t.roleIds.includes(role.id)) t.roleIds.push(role.id);
+      ensureSlots(s, date, role)[idx] = { m: t.id, lock: true };
+    });
+  };
+  name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go2(); } });
+  openDlg('임시 봉사자 넣기', body, [h('button', { class: 'btn ghost', text: '취소', onclick: closeDlg }), h('button', { class: 'btn fill', fk: 'tmpslot-ok', text: '넣기', onclick: go2 })]);
+  setTimeout(() => name.focus(), 30);
+}
+
 /* ---------- shell ---------- */
-const TABS = [['plan', '순번표'], ['off', '못 하는 날'], ['team', '팀']];
+const TABS = [['plan', '순번표'], ['off', '못 하는 날'], ['people', '팀원'], ['settings', '설정']];
 const tabEls = TABS.map(([k, label]) => {
   const b = h('button', { class: 'tab', 'data-tab': k, onclick: () => go(k) }, icon(k), h('span', { text: label }));
   $('tabs').append(b); return b;
@@ -1735,7 +2148,7 @@ function render() {
   const ae = document.activeElement, fk = ae && ae.dataset ? ae.dataset.fk : null, sy = window.scrollY;
   tabEls.forEach(b => { if (b.dataset.tab === ui.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const main = $('main');
-  main.replaceChildren(ui.tab === 'plan' ? viewPlan() : ui.tab === 'off' ? viewOff() : viewTeam());
+  main.replaceChildren(ui.tab === 'plan' ? viewPlan() : ui.tab === 'off' ? viewOff() : ui.tab === 'people' ? viewPeople() : viewSettings());
   window.scrollTo(0, sy);
   if (fk && !dlg.open) { const el = main.querySelector('[data-fk="' + CSS.escape(fk) + '"]'); if (el && !el.disabled) el.focus({ preventScroll: true }); }
 }
@@ -1743,7 +2156,8 @@ function render() {
 window.__rota = {
   autoAssign, monthDates, normalize, getSlots, buildText, parseReplies,
   getState: () => state,
-  setState: s => { state = sanitize(s) || emptyState(); hist.length = 0; ui.preview = null; render(); },
+  getRoot: () => R, setRoot: r => { setRoot(applyDev(sanitizeRoot(r) || blankRoot())); hist.length = 0; ui.preview = null; render(); }, serRoot, snapRoot, setCur, teamById, nameOfId, xDuty,
+  setState: s => { setRoot(applyDev(sanitizeRoot(s) || blankRoot())); hist.length = 0; ui.preview = null; render(); },
   hist: () => hist.length,
   sync, getMeta: () => meta, live, applyResponse, buildPollDoc, pollLink, randomAlnum, kstEnd, flush, reconcile, buildAssignments, changedPeople
 };

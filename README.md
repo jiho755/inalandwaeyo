@@ -9,7 +9,7 @@ GitHub Pages로 올리고, 저장과 답 받기는 Firebase(Firestore, 구글 �
 ## 폴더 구조
 
 ```
-index.html          팀장 앱 (로그인 없이도 이 폰에서 쓸 수 있어요)
+index.html          팀장 앱 (로그인 없이도 이 폰에서 쓸 수 있어요). 탭 4개: 순번표 / 못 하는 날 / 팀원 / 설정
 r/index.html        팀원 페이지 (로그인 없음, 검색에 안 나오게 noindex)
 vendor/             Firebase를 묶은 파일 (빌드 결과, 같이 올려요)
 tools/              묶는 도구: package.json, build.mjs, leader-entry.js, member-entry.js
@@ -19,6 +19,15 @@ firestore.rules     Firestore 보안 규칙 (Firebase 콘솔에 붙여 넣는 �
 ```
 
 페이지 코드는 Firebase를 직접 부르지 않고 `backend`라는 한 곳만 거쳐요. 분석(analytics)은 쓰지 않아요.
+
+## 자료 모양 (팀이 여러 개)
+
+저장 자료는 `{v:2, teams:[...], people:[...]}` 하나예요 (`leaders/{uid}` 문서의 `json`, 규칙은 그대로).
+- 팀마다 역할, 요일, 못 하는 날, 순번, 링크가 따로 들어 있어요. 팀원 id는 링크가 가리키므로 바뀌지 않아요.
+- `people`은 같은 사람을 이어 주는 표예요(여러 팀에 있는 사람). 같은 날 두 팀에 자동으로 뽑지 않아요.
+- 지운 팀원은 `gone`에 이름이 남아서 지난 달 기록에 그대로 보여요. 임시 봉사자는 `temps`에 한 달 단위로 들어가요.
+- 예전 자료(팀 하나)는 열 때 팀 하나로 옮겨져요. 옮기기 전 자료는 이 폰에 `rota.backup.premigration`으로 한 번 남아요.
+- 보고 있는 팀과 달은 이 폰에만 저장돼요(`rota.dev.v1`), 클라우드에는 안 올라가요.
 
 ## Firebase 설정 (처음 한 번)
 
@@ -50,6 +59,9 @@ node tests/leader-extra.test.mjs    # 로그인 오류, 저장 실패, 끊김
 node tests/member.test.mjs          # 팀원 페이지 (달력, 답하기, 내 봉사, 달력 파일)
 node tests/real.test.mjs            # 진짜 Firebase 묶음으로 열기 (네트워크 막고)
 node tests/shots.test.mjs           # 화면 크기, 글자 크기, 스크린샷
+node tests/teams.test.mjs           # 옮기기(로컬/클라우드+링크), 다른 팀 화면일 때 답 도착, 팀 지우기, 클라우드 쓰기 없음
+node tests/teams2.test.mjs          # 같은 날 다른 팀, 같은 사람 묻기, 이름 겹침/바꾸기, 지우기와 되돌리기
+node tests/teams3.test.mjs          # 임시 봉사자, 두 기기 충돌(v2), 360px, 스크린샷(shots3)
 ```
 
 시험은 Playwright와 Chrome이 필요해요. 가짜 서버(`tests/harness.mjs`)는 `firestore.rules`를 JS로 옮겨서, 페이지가 보내는 모든 쓰기가 규칙의 항목과 형식에 맞는지 검사해요.
