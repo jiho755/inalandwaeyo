@@ -1,4 +1,4 @@
-import { setTeamName, setGather, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { createTeam, addRole, closeDlg, setTeamName, setGather, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -18,10 +18,7 @@ await lp.goto(base); await lp.waitForSelector('.sample'); await stubClip(lp);
 await lp.evaluate(() => { window.__nextSignIn = { uid: 'u1', email: 'leader@example.com' }; });
 await tab(lp, '설정'); await lp.locator('button[data-fk=signin]').click();
 await until(async () => (await main(lp)).includes('leader@example.com'));
-await tab(lp, '배정표'); await lp.locator('main button', { hasText: '새로 시작' }).first().click(); await lp.locator('dialog[open] button', { hasText: '새로 시작' }).click();
-await setTeamName(lp, '운영팀');
-await lp.locator('#newRole').fill('접수'); await lp.locator('#newRole').press('Enter');
-await tab(lp, '팀원'); await bulkAdd(lp, NAMES.join('\n'));
+await createTeam(lp, { name: '운영팀', roles: ['접수'], members: NAMES });
 
 /* 1. 링크 없음: 숫자 줄은 답이 하나라도 있을 때만 */
 await tab(lp, '못 하는 날');
@@ -50,9 +47,9 @@ ok((await lp.locator('.chip.mc').count()) === 0, 'collapsed again after leaving 
 
 /* 2. 링크 열림 + 안 한 사람 */
 await lp.locator('#deadline').fill('2026-12-20');
-await lp.locator('button[data-fk=mklink]').click();
+await lp.locator('button[data-fk=mklink]').click(); await closeDlg(lp);
 ok(await until(async () => !!(await gs(lp)).polls['2027-01']), 'link created');
-const pid = (await gs(lp)).polls['2027-01'].id, link = await lp.locator('#linkbox').inputValue();
+const pid = (await gs(lp)).polls['2027-01'].id, link = await lp.locator('#linkbox').innerText();
 const mids = (await gs(lp)).members.map(m => m.id);
 const answer = async (name, idx) => { const d = await device(browser, store); const m = d.page; await m.goto(link); await m.waitForSelector('.nm'); await m.locator('.nm', { hasText: name }).click(); await m.waitForSelector('table.cal');
   const ds = await m.locator('button.svc').evaluateAll(b => b.map(x => x.dataset.date)); await m.locator(`[data-date="${ds[idx]}"]`).click(); await m.click('#sendbtn'); await m.waitForSelector('h1:has-text("답을 보냈어요")'); await d.ctx?.close?.(); };
@@ -92,7 +89,7 @@ await lp.locator('button[data-fk=hand]').click(); await shot(lp, 'c-all-light');
 
 /* 3. 확정 */
 await tab(lp, '배정표'); await lp.locator('main button', { hasText: '자동으로 짜기' }).first().click();
-await lp.locator('button[data-fk=publish]').click();
+await lp.locator('button[data-fk=share]').click();
 const dlg = await lp.locator('dialog[open] button', { hasText: '올리기' }).count(); if (dlg) await lp.locator('dialog[open] button', { hasText: '올리기' }).click();
 await until(async () => (await gs(lp)).polls['2027-01'].status === 'confirmed');
 if (await lp.locator('dialog[open]').count()) { console.log('DLG', (await lp.locator('dialog[open]').innerText()).slice(0,200).replace(/\n/g,' | ')); await lp.keyboard.press('Escape'); }

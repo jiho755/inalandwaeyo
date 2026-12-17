@@ -1,4 +1,4 @@
-import { setTeamName, setGather, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { closeDlg, createTeam, addRole, setTeamName, setGather, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -30,13 +30,7 @@ ok(await until(async () => (await syncStatus(lp)) === 'saved'), 'status 저장�
 ok(store.get('leaders/u1') === undefined, 'sample is not uploaded');
 
 /* ===== 2. 새로 시작 -> 팀 만들기 -> 클라우드에 올라감 ===== */
-await tab(lp, '배정표');
-await click(lp, '새로 시작'); await lp.waitForSelector('dialog[open]'); await click(lp, '새로 시작', 'dialog[open]');
-await tab(lp, '설정');
-await setTeamName(lp, '운영팀');
-for (const r of ['접수', '안내', '촬영']) { await lp.locator('#newRole').fill(r); await lp.locator('#newRole').press('Enter'); }
-await tab(lp, '팀원');
-await bulkAdd(lp, NAMES.join('\n'));
+await createTeam(lp, { name: '운영팀', roles: ['접수', '안내', '촬영'], members: NAMES });
 ok(await until(() => { const d = store.get('leaders/u1'); return d && cj('u1').members.length === 8 && cj('u1').team === '운영팀'; }, 6000), 'new team is saved to leaders/u1 (debounced)');
 ok((await syncStatus(lp)) === 'saved' || await until(async () => (await syncStatus(lp)) === 'saved'), 'status after save');
 const rev1 = store.get('leaders/u1').rev;
@@ -45,15 +39,15 @@ const rev1 = store.get('leaders/u1').rev;
 await setGather(lp, { start: '09:00', end: '12:00', place: '2층 회의실' });
 await tab(lp, '못 하는 날');
 await lp.locator('#deadline').fill('2026-12-20');
-await click(lp, '링크 만들기');
+await click(lp, '링크 만들기'); await closeDlg(lp);
 ok(await until(async () => !!(await gs(lp)).polls['2027-01']), 'poll created in state', await lp.locator('main').innerText());
 const st0 = await gs(lp); const pid = st0.polls['2027-01'].id;
 ok(/^[A-Za-z0-9]{24}$/.test(pid), 'pollId 24 alnum', pid);
 const pdoc = store.get('polls/' + pid);
 ok(pdoc && pdoc.owner === 'u1' && pdoc.status === 'open' && pdoc.dates.length === 5 && pdoc.deadline === '2026-12-20T21:00' && pdoc.closesAt.$ts === Date.UTC(2026, 11, 20, 21) - 9 * 3600e3 && pdoc.time.start === '09:00' && pdoc.place === '2층 회의실' && Object.keys(pdoc.members).length === 8, 'poll doc content', JSON.stringify(pdoc));
-const link = await lp.locator('#linkbox').inputValue();
+const link = await lp.locator('#linkbox').innerText();
 ok(link === base + 'r/#' + pid, 'link built from location', link);
-await click(lp, '링크와 문구 복사');
+await lp.locator('button[data-fk=linkrow]').click();
 ok(await until(async () => !!(await lp.evaluate(() => window.__copied))), 'copy');
 const share = await lp.evaluate(() => window.__copied);
 ok(share === `[운영팀] 1월에 안 되는 날을 알려 주세요\n12/20(일) 오후 9시까지 답해 주세요\n${link}`, 'share text', share);
@@ -76,12 +70,12 @@ ok(resp && resp.name === '김서연' && JSON.stringify(resp.off) === JSON.string
 ok(await until(async () => ((await gs(lp)).off[mid] || []).includes(dateBtns[1])), 'response arrives in leader state live');
 let st1 = await gs(lp);
 ok(st1.answered['2027-01'].includes(mid) && st1.answerInfo['2027-01'][mid].edited === false, 'marked answered, info recorded');
-ok(await until(async () => (await lp.locator('main').innerText()).includes('방금 답했어요')), 'shows 방금 답했어요');
+await sleep(300); ok(!(await lp.locator('main').innerText()).includes('방금 답했어요') && (await lp.locator('button[data-fk=respall]').count()) === 0, 'who-answered-when list is gone');
 // 고치기: 같은 응답을 바꿈
 await m1.getByRole('button', { name: '고치기' }).click(); await m1.locator(`[data-date="${dateBtns[2]}"]`).click(); await m1.click('#sendbtn');
 await m1.waitForSelector('h1:has-text("답을 보냈어요")');
 ok(await until(async () => JSON.stringify((await gs(lp)).off[mid]) === JSON.stringify([dateBtns[1], dateBtns[2]])), 'edited response replaces off dates');
-ok((await gs(lp)).answerInfo['2027-01'][mid].edited === true && (await lp.locator('main').innerText()).includes('고침'), '고침 shown');
+ok((await gs(lp)).answerInfo['2027-01'][mid].edited === true && !(await lp.locator('main').innerText()).includes('고침'), 'edit still recorded in answerInfo, no list shown');
 ok(store.docs.size > 0 && [...store.docs.keys()].filter(k => k.includes('/responses/')).length === 1, 'edit replaced the same response doc');
 
 /* ===== 5. 자동 배정이 답을 피함 ===== */
@@ -156,7 +150,7 @@ ok((await lp.locator('button[data-fk^="pign:"]').count()) === 0, 'ignore removes
 
 /* ===== 9. 배정 확정 -> 팀원이 내 날짜를 본다 ===== */
 await tab(lp, '배정표'); await click(lp, '자동으로 짜기');
-await click(lp, '배정 확정하고 올리기');
+await lp.locator('button[data-fk=share]').click();
 await lp.waitForSelector('dialog[open]'); const vac1 = (await lp.locator('dialog[open]').innerText()).includes('그래도 올릴까요?');
 await lp.waitForSelector('dialog[open]:has-text("배정을 올렸어요")');
 ok(store.get('polls/' + pid).status === 'confirmed', 'poll confirmed');
@@ -254,7 +248,7 @@ await setTeamName(lp, '운영팀 오프');
 ok(await until(async () => (await lp.locator('#syncline').innerText().catch(() => '')) === '인터넷이 끊겨 이 폰에만 있어요', 8000), 'offline message shown');
 ok(JSON.parse(await lp.evaluate(() => localStorage.getItem('rota.v1'))).teams[0].team === '운영팀 오프', 'still saved locally');
 await lp.evaluate(() => { window.__fbOffline = false; });
-await lp.locator('button[data-fk=retry]').click();
+await tab(lp, '설정'); await lp.locator('button[data-fk=retry]').click();
 ok(await until(async () => (await syncStatus(lp)) === 'saved', 6000) && cj('u1').team === '운영팀 오프', 'retry saves after reconnect');
 const M5 = await device(browser, store); await M5.page.evaluate(() => { window.__fbOffline = true; }).catch(() => {});
 await M5.page.addInitScript(() => { window.__fbOffline = true; }); await M5.page.goto(link);
@@ -294,8 +288,7 @@ ok(await until(async () => (await gs(lp)).team === '운영팀 오프'), 'sign in
 
 /* ===== 16. 첫 로그인 충돌 (로컬에도 자료, 클라우드에도 자료) ===== */
 const L3 = await device(browser, store); const lp3 = L3.page;
-await lp3.goto(base); await lp3.waitForSelector('.sample'); await click(lp3, '새로 시작'); await click(lp3, '새로 시작', 'dialog[open]');
-await setTeamName(lp3, '내 폰 팀');
+await lp3.goto(base); await lp3.waitForSelector('.sample'); await createTeam(lp3, { name: '내 폰 팀' });
 await tab(lp3, '설정');
 await lp3.evaluate(() => { window.__nextSignIn = { uid: 'u1', email: 'leader@example.com' }; });
 await lp3.locator('button[data-fk=signin]').click();
@@ -309,8 +302,7 @@ await lp3.close();
 
 /* ===== 17. 링크 만들기는 로그인이 필요 ===== */
 const L4 = await device(browser, store); const lp4 = L4.page;
-await lp4.goto(base); await lp4.waitForSelector('.sample'); await click(lp4, '새로 시작'); await click(lp4, '새로 시작', 'dialog[open]');
-await tab(lp4, '설정'); await lp4.locator('#newRole').fill('접수'); await lp4.locator('#newRole').press('Enter'); await tab(lp4, '팀원'); await bulkAdd(lp4, '가나\n다라');
+await lp4.goto(base); await lp4.waitForSelector('.sample'); await createTeam(lp4, { name: '링크팀', roles: ['접수'], members: ['가나', '다라'] });
 await tab(lp4, '못 하는 날'); await click(lp4, '링크 만들기');
 ok((await lp4.locator('dialog[open]').innerText()).includes('로그인이 필요해요'), 'link needs login -> sends to sign-in');
 await lp4.close();

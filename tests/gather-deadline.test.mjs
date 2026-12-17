@@ -1,4 +1,4 @@
-import { setTeamName, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { createTeam, addRole, closeDlg, setTeamName, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(40); } return false; };
 const { srv, base } = await startServer();
@@ -13,11 +13,7 @@ const NAMES = ['김서연', '이도윤', '박지우', '최민준'];
 const KST = (y, m, d, hh = 0, mm = 0) => Date.UTC(y, m - 1, d, hh, mm) - 9 * 3600e3;
 const setDl = async (p, date, time) => { await p.locator('#deadline').fill(date); await p.locator('#deadline').blur(); if (time) { await p.locator('#deadlineTime').fill(time); await p.locator('#deadlineTime').blur(); } };
 async function newTeam(p, name = '미디어팀') {
-  await tab(p, '배정표');
-  await p.locator('main button', { hasText: '새로 시작' }).first().click(); await p.locator('dialog[open] button', { hasText: '새로 시작' }).click();
-  await setTeamName(p, name);
-  await p.locator('#newRole').fill('자막'); await p.locator('#newRole').press('Enter');
-  await tab(p, '팀원'); await bulkAdd(p, NAMES.join('\n')); await tab(p, '못 하는 날');
+  await createTeam(p, { name, roles: ['자막'], members: NAMES }); await tab(p, '못 하는 날');
 }
 async function leader(opts = {}) {
   const store = opts.store || makeStore();
@@ -31,7 +27,7 @@ async function leader(opts = {}) {
   const { p } = await leader();
   await tab(p, '설정'); let t = await main(p);
   ok((await p.locator('#teamName').count()) === 0 && !t.includes('팀 이름') && !t.includes('정해진 요일') && !t.includes('모이는 시간과 장소') && (await p.locator('#tStart').count()) === 0, '설정: no team name, weekdays, time/place');
-  ok(t.includes('계정') && t.includes('역할'), '설정 keeps 계정 and 역할');
+  ok(t.includes('계정') && !t.includes('역할') && (await p.locator('#newRole').count()) === 0, '설정 keeps only 계정 (roles moved to 팀 관리)');
   await tab(p, '못 하는 날'); t = await main(p);
   ok(t.indexOf('모이는 날') > 0 && t.indexOf('모이는 날') < t.indexOf('링크로 답 받기'), '모이는 날 before 링크로 답 받기');
   const top = await p.evaluate(() => { const g = document.querySelector('#gsum').getBoundingClientRect().top, n = document.querySelector('.mnav').getBoundingClientRect().bottom; return g - n; });
@@ -59,16 +55,16 @@ async function leader(opts = {}) {
   await tab(p, '못 하는 날');
   ok((await p.locator('#tStart').count()) === 1 && (await p.locator('#gsum').innerText()).startsWith('정해진 요일 없음'), 'open by default while no weekday and no date');
   // no members yet
-  await tab(p, '팀원'); await p.locator('button[data-fk^="mrow:"]').first().click().catch(() => {});
+  await tab(p, '팀 관리'); await p.locator('button[data-fk^="mrow:"]').first().click().catch(() => {});
   await p.keyboard.press('Escape');
   const fresh = await device(browser, makeStore()); const f = fresh.page; await f.goto(base); await f.waitForSelector('.sample');
-  await f.locator('main button', { hasText: '새로 시작' }).first().click(); await f.locator('dialog[open] button', { hasText: '새로 시작' }).click();
+  await createTeam(f, { name: '빈팀' });
   await tab(f, '못 하는 날'); t = await main(f);
   ok(t.includes('모이는 날') && t.includes('팀원이 아직 없어요') && (await f.locator('button[data-fk=gather]').count()) === 1, 'works with no members (gather + empty state)');
   await f.locator('button[data-fk=gather]').click(); await f.locator('#place').fill('본당'); await f.locator('#place').blur();
   ok((await f.locator('#gsum').innerText()) === '매주 일요일 · 본당', 'editable without members', await f.locator('#gsum').innerText());
   // team name on 팀원 > team screen
-  await tab(f, '팀원'); if (!(await f.locator('#teamName').count())) await f.locator('button[data-fk^="tcard:"]').first().click();
+  await tab(f, '팀 관리'); if (!(await f.locator('#teamName').count())) await f.locator('button[data-fk^="tcard:"]').first().click();
   ok((await f.locator('#teamName').count()) === 1, 'team name still editable on 팀원 > team screen');
   await f.locator('#teamName').fill('찬양팀'); await f.locator('#teamName').blur(); await tab(f, '배정표');
   ok((await f.locator('h1').first().innerText()) === '찬양팀', 'renamed');
@@ -107,10 +103,10 @@ async function leader(opts = {}) {
   ok((await gs(p)).deadline['2027-01'] === '2026-12-20T21:30', 'time change stored');
   ok((await main(p)).includes('12/20(일) 오후 9시 30분 · 마감까지 3일'), 'status line with time', await p.locator('#dlstatus').innerText());
   await p.locator('button[data-fk=mklink]').click();
-  ok(await until(async () => !!(await gs(p)).polls['2027-01']), 'link created');
+  ok(await until(async () => !!(await gs(p)).polls['2027-01']), 'link created'); await closeDlg(p);
   const pid = (await gs(p)).polls['2027-01'].id, doc = store.get('polls/' + pid);
   ok(doc.deadline === '2026-12-20T21:30' && doc.closesAt.$ts === KST(2026, 12, 20, 21, 30) && store.violations.length === 0, 'poll deadline and closesAt = exact minute KST', [doc.deadline, doc.closesAt, store.violations]);
-  await p.locator('button[data-fk=copylink]').click(); await until(async () => !!(await p.evaluate(() => window.__copied)));
+  await p.locator('button[data-fk=linkrow]').click(); await until(async () => !!(await p.evaluate(() => window.__copied)));
   const share = await p.evaluate(() => window.__copied);
   ok(share.split('\n')[1] === '12/20(일) 오후 9시 30분까지 답해 주세요', 'share text', share);
   const nz = await p.evaluate(() => window.__rota.nudgeText());
@@ -128,7 +124,7 @@ async function leader(opts = {}) {
   ok((await p.locator('button[data-fk=nudge]').count()) === 0, 'nudge button gone once closed');
   // reopen dialog uses date + time
   await tab(p, '배정표'); await p.locator('main button', { hasText: '자동으로 짜기' }).first().click();
-  await p.locator('button[data-fk=publish]').click(); const ob = p.locator('dialog[open] button', { hasText: '올리기' }); if (await ob.count()) await ob.click();
+  await p.locator('button[data-fk=share]').click(); const ob = p.locator('dialog[open] button', { hasText: '올리기' }); if (await ob.count()) await ob.click();
   await until(async () => (await gs(p)).polls['2027-01'].status === 'confirmed'); await p.keyboard.press('Escape');
   await p.locator('button[data-fk=reopen]').click();
   ok((await p.locator('dialog[open] #reopenDl').count()) === 1 && (await p.locator('dialog[open] #reopenTm').count()) === 1 && (await p.locator('dialog[open]').innerText()).includes('12/17(목) 오후 12시 1분에 마감됐어요'), 'reopen dialog: date + time, shows exact time', await p.locator('dialog[open]').innerText());
@@ -142,8 +138,8 @@ async function leader(opts = {}) {
   const store = makeStore(); store.nowMs = KST(2026, 12, 17, 12, 0);
   const L = await leader({ store, clock: true, date: new Date(KST(2026, 12, 17, 12, 0)) });
   const p = L.p; await newTeam(p); await setDl(p, '2026-12-17', '12:01');
-  await p.locator('button[data-fk=mklink]').click(); await until(async () => !!(await gs(p)).polls['2027-01']);
-  const link = await p.locator('#linkbox').inputValue(), pid = (await gs(p)).polls['2027-01'].id;
+  await p.locator('button[data-fk=mklink]').click(); await until(async () => !!(await gs(p)).polls['2027-01']); await closeDlg(p);
+  const link = await p.locator('#linkbox').innerText(), pid = (await gs(p)).polls['2027-01'].id;
   const mk = async () => { const d = await device(browser, store, { clock: true, date: new Date(KST(2026, 12, 17, 12, 0)) }); await d.page.goto(link); await d.page.waitForSelector('.nm'); return d.page; };
   const m = await mk();
   ok((await main(m)).includes('12/17(목) 오후 12시 1분까지 답해 주세요'), 'member sees the time', (await main(m)).slice(0, 120));
@@ -170,13 +166,13 @@ async function leader(opts = {}) {
   ok((await p.evaluate(() => new Date().getTimezoneOffset())) === 480, 'device is really in Los Angeles');
   await setDl(p, '2026-12-20');
   ok((await p.locator('#dlstatus').innerText()).endsWith('마감까지 3일'), 'days left counted in KST', await p.locator('#dlstatus').innerText());
-  await p.locator('button[data-fk=mklink]').click(); await until(async () => !!(await gs(p)).polls['2027-01']);
+  await p.locator('button[data-fk=mklink]').click(); await until(async () => !!(await gs(p)).polls['2027-01']); await closeDlg(p);
   const pid = (await gs(p)).polls['2027-01'].id;
   ok(store.get('polls/' + pid).closesAt.$ts === KST(2026, 12, 20, 21, 0), 'closesAt is KST regardless of device zone');
   await setDl(p, '2026-12-17', '21:00');
   ok((await p.locator('#dlstatus').innerText()).endsWith('오늘 오후 9시 마감'), 'today is the KST day (LA still shows Dec 16)', await p.locator('#dlstatus').innerText());
   await until(async () => store.get('polls/' + pid).deadline === '2026-12-17T21:00');
-  const link = await p.locator('#linkbox').inputValue();
+  const link = await p.locator('#linkbox').innerText();
   const d = await device(browser, store, { tz: 'America/Los_Angeles', date: new Date(noon) }); await d.page.goto(link); await d.page.waitForSelector('.nm');
   const mt = await main(d.page);
   ok(mt.includes('12/17(목) 오후 9시까지 답해 주세요') && mt.includes('오늘 마감이에요'), 'member in LA: KST wording and 오늘 마감', mt.slice(0, 140));
@@ -197,7 +193,7 @@ async function leader(opts = {}) {
   await until(async () => (await toasts()) >= 1, 8000); await sleep(2500);
   // single edit -> one toast of ~0.7 s, centred above the tab bar
   await p.evaluate(() => { window.__tl.length = 0; });
-  await tab(p, '설정'); await p.locator('#newRole').fill('카메라'); await p.locator('#newRole').press('Enter');
+  await addRole(p, '카메라');
   ok(await until(async () => (await toasts()) === 1, 6000), 'toast after own edit is saved');
   const geo = await p.evaluate(() => { const r = document.getElementById('toast').getBoundingClientRect(), n = document.getElementById('tabs').getBoundingClientRect(); return { cx: r.left + r.width / 2, w: innerWidth, bottom: r.bottom, navTop: n.top }; });
   ok(Math.abs(geo.cx - geo.w / 2) < 2 && geo.bottom <= geo.navTop, 'toast centred above the tab bar', geo);
@@ -208,12 +204,12 @@ async function leader(opts = {}) {
   await p.screenshot({ path: SHOT + 'x-unused.png' }).catch(() => {});
   // burst of edits -> one toast
   await p.evaluate(() => { window.__tl.length = 0; });
-  for (const r of ['음향', '조명', '방송']) { await p.locator('#newRole').fill(r); await p.locator('#newRole').press('Enter'); await sleep(150); }
+  for (const r of ['음향', '조명', '방송']) { await addRole(p, r); await sleep(150); }
   await sleep(4000);
   ok((await toasts()) === 1, 'a burst of edits gives one toast', await toasts());
   // answers arriving by themselves: no toast
-  await tab(p, '못 하는 날'); await p.locator('button[data-fk=mklink]').click(); await until(async () => !!(await gs(p)).polls['2027-01']); await sleep(3500);
-  const link = await p.locator('#linkbox').inputValue();
+  await tab(p, '못 하는 날'); await p.locator('button[data-fk=mklink]').click(); await until(async () => !!(await gs(p)).polls['2027-01']); await closeDlg(p); await sleep(3500);
+  const link = await p.locator('#linkbox').innerText();
   await p.evaluate(() => { window.__tl.length = 0; });
   const d = await device(browser, store); const m = d.page; await m.goto(link); await m.waitForSelector('.nm');
   await m.locator('.nm', { hasText: '김서연' }).click(); await m.waitForSelector('table.cal'); await m.locator('button.svc').first().click(); await m.click('#sendbtn'); await m.waitForSelector('h1:has-text("답을 보냈어요")');
@@ -222,7 +218,7 @@ async function leader(opts = {}) {
   ok((await toasts()) === 0, 'no toast when an answer arrives by itself');
   // offline: persistent line, no toast
   await p.evaluate(() => { window.__fbOffline = true; window.__tl.length = 0; });
-  await tab(p, '설정'); await p.locator('#newRole').fill('오프'); await p.locator('#newRole').press('Enter');
+  await addRole(p, '오프');
   ok(await until(async () => (await p.locator('#syncline').innerText().catch(() => '')) === '인터넷이 끊겨 이 폰에만 있어요', 9000), 'offline stays as the persistent top line');
   ok((await toasts()) === 0, 'no toast while offline');
   await p.evaluate(() => { window.__fbOffline = false; });

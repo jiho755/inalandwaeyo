@@ -1,4 +1,4 @@
-import { bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { createTeam, addRole, closeDlg, bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 7000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -7,7 +7,7 @@ const tab = (p, t) => p.locator('nav button', { hasText: t }).click();
 const root = p => p.evaluate(() => JSON.parse(JSON.stringify(window.__rota.getRoot())));
 const txt = p => p.locator('body').innerText();
 const dlgBtn = (p, t) => p.locator('dialog[open] button', { hasText: t }).first().click();
-const plist = async p => { await tab(p, '팀원'); const b = p.locator('button[data-fk=pback]'); if (await b.count()) await b.click(); };
+const plist = async p => { await tab(p, '팀 관리'); const b = p.locator('button[data-fk=pback]'); if (await b.count()) await b.click(); };
 const open = async (p, id) => { await plist(p); await p.locator(`button[data-fk="tcard:${id}"]`).click(); };
 const SHOT = '/home/claude/rota/shots3/';
 const store = makeStore();

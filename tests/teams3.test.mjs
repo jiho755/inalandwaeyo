@@ -1,4 +1,4 @@
-import { setTeamName, setGather, syncStatus, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { createTeam, addRole, closeDlg, setTeamName, setGather, syncStatus, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 7000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -7,7 +7,7 @@ const tab = (p, t) => p.locator('nav button', { hasText: t }).click();
 const root = p => p.evaluate(() => JSON.parse(JSON.stringify(window.__rota.getRoot())));
 const txt = p => p.locator('body').innerText();
 const dlgBtn = (p, t) => p.locator('dialog[open] button', { hasText: t }).first().click();
-const plist = async p => { await tab(p, '팀원'); const b = p.locator('button[data-fk=pback]'); if (await b.count()) await b.click(); };
+const plist = async p => { await tab(p, '팀 관리'); const b = p.locator('button[data-fk=pback]'); if (await b.count()) await b.click(); };
 const SHOT = '/home/claude/rota/shots3/';
 const base0 = () => ({ off: {}, answered: {}, deadline: {}, needBy: {}, extra: {}, removed: {}, plan: {}, polls: {}, seen: {}, answerInfo: {}, pending: {}, published: {}, weekdays: [0], time: null, place: '', gone: [], temps: [], month: '2027-01' });
 const mkTeam = (id, name, roles, members) => ({ ...base0(), id, team: name, roles, members: members.map(([i, n, rs]) => ({ id: i, name: n, roleIds: rs, personId: 'p_' + i })) });
@@ -37,7 +37,7 @@ ok(t1.plan['2027-01-03'].r1[0].m === 'tmp_x1', 'temp is preferred over a regular
 await tab(p, '배정표');
 ok((await p.locator('.tag', { hasText: '임시' }).count()) >= 1, 'small 임시 tag beside the name');
 ok(!(await p.locator('main').innerText()).includes('이번 달 맡은 횟수') && !(await p.locator('main').innerText()).includes('임시 멤버: 박하늘'), 'count section (and its temp line) removed from 배정표');
-ok((await p.evaluate(() => window.__rota.buildText())).includes('박하늘(임시)'), 'copied text writes 박하늘(임시)');
+ok((await p.locator('.slot', { hasText: '박하늘' }).count()) >= 1, 'temp name shows in the slots (plain-text copy is gone)');
 // 회원 수/답 수/문구에 안 들어가요
 await tab(p, '못 하는 날'); ok(!(await txt(p)).includes('박하늘'), 'temp is outside answered counts, reminders and the ask text');
 ok(!(await p.evaluate(() => window.__rota.getRoot().teams[0].members.some(m => m.name === '박하늘'))), 'temp is not a regular member');
@@ -68,10 +68,10 @@ await tab(p, '배정표'); await p.locator('button.slot[data-fk^="slot:2027-01-1
 r = await root(p); const q = r.teams[0].temps.find(x => x.name === '번개');
 ok(q && q.dates.join() === '2027-01-10' && q.roleIds.join() === 'r1' && r.teams[0].plan['2027-01-10'].r1[0].m === q.id && r.teams[0].plan['2027-01-10'].r1[0].lock === true, 'slot dialog: only a name; date and role come from the slot; placed and locked');
 // 링크 + 확정: 임시는 확정 뒤에만 poll에 들어가요
-await tab(p, '못 하는 날'); await p.locator('button[data-fk=mklink]').click();
+await tab(p, '못 하는 날'); await p.locator('button[data-fk=mklink]').click(); await closeDlg(p);
 ok(await until(async () => !!(await root(p)).teams[0].polls['2027-01']), 'link created'); const pid = (await root(p)).teams[0].polls['2027-01'].id;
 ok(!Object.values(store.get('polls/' + pid).members).includes('번개') && Object.keys(store.get('polls/' + pid).members).length === 2, 'open poll does not include temps');
-await tab(p, '배정표'); await p.locator('button[data-fk=auto]').click(); await p.getByRole('button', { name: '배정 확정하고 올리기' }).click();
+await tab(p, '배정표'); await p.locator('button[data-fk=auto]').click(); await p.getByRole('button', { name: '배정결과 공유' }).click();
 await p.waitForSelector('dialog[open]'); if ((await p.locator('dialog[open]').innerText()).includes('그래도')) await p.locator('dialog[open] button', { hasText: /^올리기$/ }).click();
 await p.waitForSelector('dialog[open]:has-text("배정을 올렸어요")'); await dlgBtn(p, '닫기');
 ok(await until(() => { const d = store.get('polls/' + pid); return d.status === 'confirmed' && Object.values(d.members).includes('번개'); }), 'confirmed poll includes the temp so they can pick their name');
@@ -86,7 +86,7 @@ ok(await until(() => { const d = store.get('polls/' + pid); return d.status === 
 await plist(p); await p.locator('button[data-fk="tcard:t1"]').click(); await p.locator('button[data-fk="tedit:' + tid + '"]').click(); await p.locator('dialog[open] button[data-fk=tpromote]').click(); await dlgBtn(p, '정식 팀원으로 바꾸기');
 r = await root(p); const nm = r.teams[0].members.find(x => x.name === '번개');
 ok(nm && nm.id !== tid && !r.teams[0].temps.some(x => x.id === tid) && r.teams[0].plan['2027-01-10'].r1[0].m === nm.id, 'promote: regular member created, existing assignment remapped');
-await tab(p, '배정표'); await tab(p, '팀원'); await p.locator('button[data-fk=undo]').count();
+await tab(p, '배정표'); await tab(p, '팀 관리'); await p.locator('button[data-fk=undo]').count();
 await p.evaluate(() => document.querySelector('[data-fk=undo]') && 0);
 // 되돌리기: 배정표 탭의 버튼
 await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click();
@@ -137,7 +137,7 @@ ok(p.errs.length === 0 && mp.errs.length === 0, 'no errors (temps)', [p.errs, mp
     });
     ok(!o.over && !o.small.length && !o.tiny.length, 'layout @360: ' + name, JSON.stringify(o)); await bad(sp, name);
   };
-  for (const t of ['배정표', '못 하는 날', '팀원', '설정']) { await tab(sp, t); await audit(t + ' (tab bar has 4 tabs)'); }
+  for (const t of ['배정표', '못 하는 날', '팀 관리', '설정']) { await tab(sp, t); await audit(t + ' (tab bar has 4 tabs)'); }
   await plist(sp); await audit('team cards, long names'); await sp.locator('button[data-fk="tcard:t1"]').click(); await audit('team detail, 24 members');
   ok((await sp.locator('#msearch').count()) === 1, 'search box appears above 15 members'); await sp.fill('#msearch', '23'); ok((await sp.locator('.mrow').count()) < 24, 'search filters the list');
   await sp.fill('#msearch', '');

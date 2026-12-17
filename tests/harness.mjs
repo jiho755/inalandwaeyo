@@ -160,15 +160,35 @@ export const summary = () => { console.log(`\n${pass} passed, ${fail} failed`); 
 export async function bulkAdd(page, text) { await page.locator('button[data-fk=bulkopen]').click(); await page.locator('#bulk').fill(text); await page.locator('dialog[open] button[data-fk=addbulk]').click(); }
 
 export const syncStatus = p => p.evaluate(() => window.__rota.sync.status);
-export async function setTeamName(p, name) {
-  await p.locator('nav button', { hasText: '팀원' }).click();
+export async function setTeamName(p, name, toSettings = false) {
+  await p.locator('nav button', { hasText: '팀 관리' }).click();
   if (!(await p.locator('#teamName').count())) await p.locator('button[data-fk^="tcard:"]').first().click();
   await p.locator('#teamName').fill(name); await p.locator('#teamName').blur();
-  await p.locator('nav button', { hasText: '설정' }).click();
+  if (toSettings) await p.locator('nav button', { hasText: '설정' }).click();
 }
 export async function setGather(p, { start, end, place, days }) {
   await p.locator('nav button', { hasText: '못 하는 날' }).click();
   if (!(await p.locator('#tStart').count())) await p.locator('button[data-fk=gather]').click();
   if (start != null) await p.locator('#tStart').fill(start); if (end != null) await p.locator('#tEnd').fill(end);
   if (place != null) { await p.locator('#place').fill(place); await p.locator('#place').blur(); }
+}
+
+// 팀 추가 화면으로 팀 만들기 (reset=true: 예시 팀에서 '새로 시작'으로 들어가요)
+export async function createTeam(p, { name = '미디어팀', roles = [], members = [], reset = true } = {}) {
+  const nav = t => p.locator('nav button', { hasText: t }).click();
+  if (reset) { await nav('배정표'); await p.locator('main button', { hasText: '새로 시작' }).first().click(); await p.locator('dialog[open] button', { hasText: '새로 시작' }).click(); }
+  else { await nav('팀 관리'); const b = p.locator('button[data-fk=pback]'); if (await b.count()) await b.click(); await p.locator('button[data-fk=teamadd]').click(); }
+  await p.locator('#ntName').fill(name);
+  for (const r of roles) { await p.locator('#ntRole').fill(r); await p.locator('#ntRole').press('Enter'); }
+  for (const m of members) { await p.locator('#ntMember').fill(m); await p.locator('#ntMember').press('Enter'); }
+  await p.locator('button[data-fk=ntcreate]').click();
+  await p.waitForSelector('#newMember');
+}
+export async function addRole(p, name) {
+  await p.locator('nav button', { hasText: '팀 관리' }).click();
+  if (!(await p.locator('#newRole').count())) await p.locator('button[data-fk^="tcard:"]').first().click();
+  await p.locator('#newRole').fill(name); await p.locator('#newRole').press('Enter');
+}
+export async function closeDlg(p) {
+  try { await p.waitForSelector('dialog[open]', { timeout: 3000 }); await p.keyboard.press('Escape'); await p.waitForSelector('dialog[open]', { state: 'detached', timeout: 2000 }).catch(() => {}); } catch (e) { /* no dialog */ }
 }

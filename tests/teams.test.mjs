@@ -1,4 +1,4 @@
-import { syncStatus, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { createTeam, addRole, closeDlg, syncStatus, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 7000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -8,7 +8,7 @@ const root = p => p.evaluate(() => JSON.parse(JSON.stringify(window.__rota.getRo
 const T = (r, id) => r.teams.find(t => t.id === id);
 const txt = p => p.locator('body').innerText();
 const dlgBtn = (p, t) => p.locator('dialog[open] button', { hasText: t }).first().click();
-const plist = async p => { await tab(p, '팀원'); const b = p.locator('button[data-fk=pback]'); if (await b.count()) await b.click(); };
+const plist = async p => { await tab(p, '팀 관리'); const b = p.locator('button[data-fk=pback]'); if (await b.count()) await b.click(); };
 const SHOT = '/home/claude/rota/shots3/';
 const blank = () => ({ off: {}, answered: {}, deadline: {}, needBy: {}, extra: {}, removed: {}, plan: {}, polls: {}, seen: {}, answerInfo: {}, pending: {}, published: {}, weekdays: [0], time: null, place: '' });
 const PID = 'OldPollAAAAAAAAAAAAAAAAAA';
@@ -46,10 +46,10 @@ await lp.goto(base); await lp.waitForSelector('h1');
 ok(await until(async () => (await root(lp)).teams.length === 1 && (await root(lp)).teams[0].team === '운영팀' && (await syncStatus(lp)) === 'saved'), 'cloud v1 is loaded as one team');
 ok(JSON.parse(store.get('leaders/u1').json).members?.length === 3, 'cloud still holds the old shape until something changes');
 // 새 팀 추가 -> 보고 있는 팀을 바꿔요
-await tab(lp, '팀원'); await lp.locator('button[data-fk=teamadd]').click(); await lp.fill('#newTeamName', '공연팀'); await lp.locator('#copyRoles').selectOption({ label: '운영팀의 역할 가져오기' }); await dlgBtn(lp, '팀 만들기');
+await createTeam(lp, { name: '공연팀', roles: ['접수', '안내'], reset: false });
 ok(await until(async () => (await root(lp)).teams.length === 2), 'team added'); 
 let rt = await root(lp); const choirId = rt.teams[1].id;
-ok(rt.cur === choirId && rt.teams[1].roles.map(x => x.name).join() === '접수,안내' && rt.teams[1].roles[0].id !== 'r1', 'new team shows, roles copied with new ids');
+ok(rt.cur === choirId && rt.teams[1].roles.map(x => x.name).join() === '접수,안내' && rt.teams[1].roles[0].id !== 'r1', 'new team shows, roles typed on the screen get new ids');
 ok(await until(() => { const j = JSON.parse(store.get('leaders/u1').json); return j.v === 2 && j.teams.length === 2; }, 7000), 'cloud json becomes v2 with both teams');
 const M = await device(browser, store, { w: 390, h: 844 }); const mp = M.page;
 await mp.goto(base + 'r/#' + PID); await mp.waitForSelector('.nm');

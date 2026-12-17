@@ -1,4 +1,4 @@
-import { setTeamName, setGather, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { createTeam, addRole, closeDlg, setTeamName, setGather, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 7000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -7,10 +7,7 @@ const SHOT = '/home/claude/rota/shots2/';
 const tab = (p, t) => p.locator('nav button', { hasText: t }).click();
 const body = p => p.locator('body').innerText();
 const seedTeam = async p => { // 새로 시작 + 팀원
-  await p.locator('main button', { hasText: '새로 시작' }).first().click(); await p.locator('dialog[open] button', { hasText: '새로 시작' }).click();
-  await setTeamName(p, '운영팀');
-  await p.locator('#newRole').fill('접수'); await p.locator('#newRole').press('Enter');
-  await tab(p, '팀원'); await bulkAdd(p, '가나\n다라\n마바'); await tab(p, '설정');
+  await createTeam(p, { name: '운영팀', roles: ['접수'], members: ['가나', '다라', '마바'] }); await tab(p, '설정');
 };
 
 /* 1. 카카오톡 인앱 브라우저: 로그인 대신 안내 */
@@ -43,11 +40,11 @@ const seedTeam = async p => { // 새로 시작 + 팀원
   const store = makeStore(); const d = await device(browser, store); const p = d.page;
   await p.goto(base); await p.waitForSelector('.sample');
   await p.evaluate(() => { const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'rota.v1') { throw new DOMException('full', 'QuotaExceededError'); } return o.call(this, k, v); }; });
-  await p.locator('main button', { hasText: '새로 시작' }).first().click(); await p.locator('dialog[open] button', { hasText: '새로 시작' }).click();
+  await createTeam(p, { name: '가나' });
   ok(await until(async () => (await body(p)).includes('저장 공간이 부족해서')), 'quota -> plain message');
   ok((await p.locator('.err button').count()) >= 1, 'with a retry button');
   await p.screenshot({ path: SHOT + 'l-quota.png' });
-  await p.evaluate(() => { Storage.prototype.setItem = function (k, v) { throw new DOMException('no', 'SecurityError'); }; }); await setTeamName(p, '가');
+  await p.evaluate(() => { Storage.prototype.setItem = function (k, v) { throw new DOMException('no', 'SecurityError'); }; }); await setTeamName(p, '가', true);
   await p.locator('.err button').first().click();
   ok(await until(async () => (await body(p)).includes('저장이 막혀 있어요')), 'blocked -> plain message', (await body(p)).slice(0, 300), p.errs);
 }
@@ -57,13 +54,13 @@ const seedTeam = async p => { // 새로 시작 + 팀원
   await p.goto(base); await p.waitForSelector('.sample'); await until(async () => (await p.locator('#syncline').count()) === 1);
   await seedTeam(p);
   ok(await until(async () => (await syncStatus(p)) === 'saved', 8000), 'saved first');
-  store.failNext = 'permission-denied'; await setTeamName(p, '운영팀2');
+  store.failNext = 'permission-denied'; await setTeamName(p, '운영팀2', true);
   ok(await until(async () => /저장하지 못했어요/.test(await p.locator('#syncline').innerText()), 8000), 'permission-denied -> 저장하지 못했어요');
   ok((await p.locator('button[data-fk=retry]').count()) === 1, 'retry button present');
   await p.locator('button[data-fk=retry]').click();
   ok(await until(async () => (await syncStatus(p)) === 'saved', 8000), 'retry works');
   // 걸림
-  await p.evaluate(() => { window.__fbHang = true; }); await setTeamName(p, '운영팀3');
+  await p.evaluate(() => { window.__fbHang = true; }); await setTeamName(p, '운영팀3', true);
   ok(await until(async () => (await syncStatus(p)) === 'saving', 5000), 'hung request shows 저장 중');
   ok(await until(async () => /저장하지 못했어요|인터넷이 끊겨/.test(await p.locator('#syncline').innerText()), 25000), 'hung request times out (does not hang forever)');
   await p.evaluate(() => { window.__fbHang = false; });

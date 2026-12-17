@@ -9,7 +9,7 @@ GitHub Pages로 올리고, 저장과 답 받기는 Firebase(Firestore, 구글 �
 ## 폴더 구조
 
 ```
-index.html          팀장 앱 (로그인 없이도 이 폰에서 쓸 수 있어요). 탭 4개: 배정표 / 못 하는 날(모이는 날, 링크로 답 받기) / 팀원 / 설정(계정, 역할)
+index.html          팀장 앱 (로그인 없이도 이 폰에서 쓸 수 있어요). 탭 4개: 배정표(배정결과 공유) / 못 하는 날(모이는 날, 링크로 답 받기) / 팀 관리(팀 추가 화면, 역할, 팀원) / 설정(계정만)
 r/index.html        팀원 페이지 (로그인 없음, 검색에 안 나오게 noindex)
 vendor/             Firebase를 묶은 파일 (빌드 결과, 같이 올려요)
 tools/              묶는 도구: package.json, build.mjs, leader-entry.js, member-entry.js
@@ -63,6 +63,7 @@ node tests/teams.test.mjs           # 옮기기(로컬/클라우드+링크), 다
 node tests/teams2.test.mjs          # 같은 날 다른 팀, 같은 사람 묻기, 이름 겹침/바꾸기, 지우기와 되돌리기
 node tests/teams3.test.mjs          # 임시 멤버, 두 기기 충돌(v2), 360px, 스크린샷(shots3)
 node tests/offtab.test.mjs         # 못 하는 날 탭: 링크로만 받기, 재촉 문구, 직접 고치기
+node tests/teamscreen-share.test.mjs # 팀 추가 화면, 역할, 모든 날에 적용, 링크 창/줄, 배정결과 공유
 node tests/gather-deadline.test.mjs # 모이는 날, 답장 마감 날짜+시간(정확한 분, KST 아닌 기기), 저장 토스트
 ```
 
@@ -71,4 +72,4 @@ node tests/gather-deadline.test.mjs # 모이는 날, 답장 마감 날짜+시간
 
 1. 팀장 앱에서 구글 로그인, 팀 만들기, 링크 만들기
 2. 다른 폰에서 링크를 열어 답하기, 팀장 화면에 바로 나타나는지
-3. 배정 확정하고 올리기 후 팀원 화면에서 내가 맡은 자리와 달력 넣기
+3. 배정결과 공유(배정 확정) 후 팀원 화면에서 내가 맡은 자리와 달력 넣기
