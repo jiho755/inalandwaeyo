@@ -192,10 +192,11 @@ dialog::backdrop{ background:rgba(30,15,26,.5); }
 .top .sub.attn{ color:var(--acc-ink); }
 .top .err{ margin-top:8px; }
 .err{ background:var(--acc-bg); color:var(--acc-ink); border-radius:10px; padding:8px 12px; font-size:14px; margin-top:10px; }
-.tsw{ background:none; border:0; padding:0; min-height:44px; display:inline-flex; align-items:center; gap:4px; color:inherit; font:inherit; cursor:pointer; text-align:left; }
-.tsw.h1{ font-size:24px; font-weight:600; color:var(--plum); }
-.tsw.sub{ font-size:14px; color:var(--muted); }
+.tsw{ width:100%; min-height:48px; padding:0 14px; border:1px solid var(--line); border-radius:12px; background:var(--surface); display:flex; align-items:center; gap:8px; cursor:pointer; text-align:left; margin-top:8px; }
+.tsw:disabled{ cursor:default; opacity:1; color:inherit; }
+.tsw .nm{ flex:1; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .tsw .c{ font-size:14px; color:var(--muted); }
 .tsw svg{ width:18px; height:18px; flex:none; }
+.pick{ display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; } .pick .chip{ border-radius:12px; padding:0 14px; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
 .tcard{ display:grid; gap:4px; width:100%; text-align:left; cursor:pointer; font:inherit; color:var(--text); }
 .tcard .tc-h{ font-size:17px; } .tcard .tc-n{ font-size:15px; line-height:1.5; word-break:keep-all; overflow-wrap:break-word; }
 .tag{ display:inline-block; padding:0 6px; border-radius:6px; background:var(--soft); color:var(--plum); font-size:13px; font-weight:600; }
@@ -825,19 +826,19 @@ function monthNav() {
     h('h2', { 'aria-live': 'polite', text: labelM(state.month) }),
     h('button', { class: 'icon-btn', 'aria-label': '다음 달', fk: 'mnext', onclick: () => go(1) }, icon('right')));
 }
-function teamSwitch(text, cls) {
-  if (R.teams.length < 2) return h(cls === 'h1' ? 'h1' : 'p', cls === 'h1' ? { text } : { class: 'sub', text });
-  const b = h('button', { class: 'tsw ' + cls, fk: 'tsw', 'aria-haspopup': 'dialog', 'aria-label': text + ' 팀 바꾸기', onclick: openTeamMenu }, h('span', { text }), icon('chev', 'sm'));
-  return cls === 'h1' ? h('h1', {}, b) : h('p', { class: 'sub' }, b);
+function teamPick() {
+  const many = R.teams.length > 1, nm = teamName();
+  return h('section', { class: 'sec', style: 'margin-top:16px' }, h('h2', { text: '팀 선택' }),
+    h('button', { class: 'tsw', fk: 'tsw', disabled: many ? null : true, 'aria-haspopup': many ? 'dialog' : null, 'aria-label': '팀 선택, 지금 ' + nm, onclick: openTeamMenu }, h('span', { class: 'nm', text: nm }), h('span', { class: 'c', text: state.members.length + '명' }), many ? icon('chev', 'sm') : null));
 }
 function openTeamMenu() {
   const body = h('div', { class: 'dlg-list' });
   R.teams.forEach(t => body.append(h('button', { class: 'cand', 'aria-pressed': t.id === R.cur ? 'true' : 'false', fk: 'team:' + t.id, onclick: () => { closeDlg(); setCur(t.id); render(); } },
     h('span', { class: 'nm', text: teamName(t) }), h('span', { class: 'c', text: t.members.length + '명' }))));
-  openDlg('팀 고르기', body, [h('button', { class: 'btn ghost', text: '닫기', onclick: closeDlg })]);
+  openDlg('팀 선택', body, [h('button', { class: 'btn ghost', text: '닫기', onclick: closeDlg })]);
 }
-function header(title, sub, sw) {
-  const hd = h('header', { class: 'top' }, sw === 'sub' || sw === 'none' ? h('h1', { text: title }) : teamSwitch(title, 'h1'), sw === 'sub' ? teamSwitch(sub, 'sub') : h('p', { class: 'sub', text: sub }));
+function header(title, sub) {
+  const hd = h('header', { class: 'top' }, h('h1', { text: title }), sub ? h('p', { class: 'sub', text: sub }) : null);
   const t = syncText();
   if (t) hd.append(h('p', { class: 'sub' + (['offline', 'error', 'conflict'].includes(sync.status) ? ' attn' : ''), id: 'syncline', role: 'status', text: t }));
   if (storageErr && ui.tab !== 'settings') hd.append(storageBanner());
@@ -977,7 +978,7 @@ function removeDate(d) {
 
 function viewPlan() {
   const st = state, dates = monthDates(st, st.month), root = h('div');
-  root.append(header(teamName(), '배정표'), monthNav());
+  root.append(header('배정표'), teamPick(), monthNav());
   if (st.sample) root.append(h('div', { class: 'sample' }, h('span', { text: '예시 팀이에요. 지우고 우리 팀으로 시작할 수 있어요.' }), h('button', { class: 'btn link', text: '새로 시작', fk: 'reset', onclick: askReset })));
   root.append(h('div', { class: 'acts' },
     h('button', { class: 'btn primary', fk: 'auto', onclick: runAuto }, icon('run'), '자동으로 짜기'),
@@ -1040,7 +1041,7 @@ function allOk(mem) {
 }
 function viewOff() {
   const st = state, dates = monthDates(st, st.month), root = h('div');
-  root.append(header('못 하는 날', teamName(), 'sub'), monthNav());
+  root.append(header('못 하는 날'), teamPick(), monthNav());
   root.append(gatherSection());
   if (!st.members.length) { root.append(h('div', { class: 'empty-state' }, h('p', { text: '팀원이 아직 없어요.' }), h('button', { class: 'btn ghost', text: '팀 관리로 가기', onclick: () => { ui.peopleTeam = state.id; go('people'); } }))); return root; }
   if (!st.members.some(m => m.id === ui.sel)) ui.sel = (st.members.find(m => !isAnswered(st, m.id, st.month)) || st.members[0]).id;
@@ -1096,7 +1097,7 @@ function viewOff() {
 /* ---------- 팀 ---------- */
 function viewSettings() {
   const root = h('div');
-  root.append(header('설정', '맡은자리', 'none'));
+  root.append(header('설정', '맡은자리'));
   root.append(accountSection());
   return root;
 }
@@ -1915,7 +1916,7 @@ function ntAddMembers(names) {
 function viewNewTeam() {
   const d = ui.nt, root = h('div');
   root.append(h('button', { class: 'btn link back', fk: 'ntback', text: '← 팀 목록', onclick: () => leaveNew(() => { render(); window.scrollTo(0, 0); }) }));
-  root.append(header('팀 추가', d.reset ? '예시 팀 대신 우리 팀을 만들어요' : '새 팀을 만들어요', 'none'));
+  root.append(header('팀 추가', d.reset ? '예시 팀 대신 우리 팀을 만들어요' : '새 팀을 만들어요'));
   const tn = h('input', { type: 'text', id: 'ntName', maxlength: '20', value: d.name, placeholder: '예: 공연팀', 'aria-label': '팀 이름', fk: 'ntName' });
   const err = h('p', { class: 'hint attn', id: 'ntErr', role: 'status', text: d.err || '' });
   tn.addEventListener('input', () => { d.name = tn.value; d.err = ''; err.textContent = ''; tn.removeAttribute('aria-invalid'); });
@@ -1991,7 +1992,7 @@ function viewPeople() {
   if (ui.peopleTeam && teamById(ui.peopleTeam)) return viewTeamMembers(teamById(ui.peopleTeam));
   ui.peopleTeam = null;
   const root = h('div');
-  root.append(header('팀 관리', R.teams.length + '개 팀 · ' + new Set(R.teams.flatMap(t => t.members.map(m => m.personId))).size + '명', 'none'));
+  root.append(header('팀 관리', R.teams.length + '개 팀 · ' + new Set(R.teams.flatMap(t => t.members.map(m => m.personId))).size + '명'));
   R.teams.forEach(t => {
     const names = t.members.map(m => m.name), tn = tempsOf(t, t.month).map(x => x.name);
     const roleText = t.roles.map(r => r.name).join(', ');
@@ -2057,7 +2058,7 @@ function viewTeamMembers(st) {
   const root = h('div');
   const leave = () => { ui.peopleTeam = null; ui.search = ''; ui.rfilter = ''; render(); };
   root.append(h('button', { class: 'btn link back', fk: 'pback', text: '← 팀 목록', onclick: leave }));
-  root.append(header(teamName(st), st.members.length + '명', 'none'));
+  root.append(header(teamName(st), st.members.length + '명'));
   const tn = h('input', { type: 'text', id: 'teamName', value: st.team, maxlength: '20', placeholder: '예: 운영팀', 'aria-label': '팀 이름', fk: 'teamName' });
   tn.addEventListener('change', () => { const v = tn.value.trim(); if (R.teams.some(t => t.id !== st.id && t.team.trim() === v && v)) { ui.tnote = '같은 이름의 팀이 있어요.'; tn.value = st.team; render(); return; } if (v !== state.team) { commit(s => { s.team = v; }, { quiet: true }); render(); } });
   root.append(h('section', { class: 'sec compact' }, h('label', { class: 'fld', for: 'teamName', text: '팀 이름' }), tn));
@@ -2136,11 +2137,11 @@ function askTemp(st, month, edit) {
   const dsel = new Set(edit ? edit.dates : []), rsel = new Set(edit ? edit.roleIds : (st.roles.length === 1 ? [st.roles[0].id] : []));
   const msg = h('p', { class: 'hint attn', role: 'alert', text: '' });
   const chip = (set, key, text, fk) => { const b = h('button', { class: 'chip', 'aria-pressed': set.has(key) ? 'true' : 'false', fk, text }); b.onclick = () => { if (set.has(key)) set.delete(key); else set.add(key); b.setAttribute('aria-pressed', set.has(key) ? 'true' : 'false'); }; return b; };
-  const dwrap = h('div', { class: 'wk' }, ...dates.map(d => chip(dsel, d, shortD(d), 'td:' + d)));
-  const rwrap = h('div', { class: 'wk' }, ...st.roles.map(r => chip(rsel, r.id, r.name, 'tr:' + r.id)));
+  const dwrap = h('div', { class: 'pick' }, ...dates.map(d => chip(dsel, d, shortD(d), 'td:' + d)));
+  const rwrap = h('div', { class: 'pick' }, ...st.roles.map(r => chip(rsel, r.id, r.name, 'tr:' + r.id)));
   const past = edit ? [] : pastTempNames(st, month);
   const body = h('div', { style: 'display:grid;gap:10px' }, h('p', { class: 'hint', text: labelM(month) + ' 한 달만 쓰는 사람이에요. 다음 달에는 이어지지 않아요.' }), h('label', { class: 'fld', for: 'tmpName', text: '이름' }), name,
-    past.length ? h('div', {}, h('p', { class: 'hint', text: '지난 임시 멤버' }), h('div', { class: 'wk' }, ...past.map(n => h('button', { class: 'chip', text: n, fk: 'tpast:' + n, onclick: () => { name.value = n; } })))) : null,
+    past.length ? h('div', {}, h('p', { class: 'hint', text: '지난 임시 멤버' }), h('div', { class: 'pick' }, ...past.map(n => h('button', { class: 'chip', text: n, fk: 'tpast:' + n, onclick: () => { name.value = n; } })))) : null,
     edit ? h('div', { class: 'row' }, h('button', { class: 'btn ghost danger', style: 'flex:1', fk: 'tdel', text: '지우기', onclick: () => { closeDlg(); askDeleteTemp(st, edit); } }), h('button', { class: 'btn ghost', style: 'flex:1', fk: 'tpromote', text: '정식 팀원으로 바꾸기', onclick: () => { closeDlg(); askPromote(st, edit); } })) : null,
     h('p', { class: 'fld', text: '오는 날' }), dates.length ? dwrap : h('p', { class: 'hint', text: '이 달에는 정한 날짜가 없어요.' }), h('p', { class: 'fld', text: '맡을 역할' }), st.roles.length ? rwrap : h('p', { class: 'hint', text: '팀 관리의 역할에서 먼저 역할을 만들어 주세요.' }), msg);
   openDlg(edit ? '임시 멤버 고치기' : '임시 멤버 추가', body, [h('button', { class: 'btn ghost', text: '취소', onclick: closeDlg }), h('button', { class: 'btn fill', fk: 'tmp-ok', text: edit ? '저장' : '추가', onclick: () => {

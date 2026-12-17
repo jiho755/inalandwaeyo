@@ -101,7 +101,7 @@ ok(lp.errs.length === 0, 'no console errors', lp.errs);
 
 /* 4. 어두운 화면 */
 const D = await device(browser, store, { colorScheme: 'dark', user: { uid: 'u1', email: 'leader@example.com' } }); const dp = D.page;
-await dp.goto(base); await until(async () => (await dp.locator('h1').innerText().catch(() => '')) === '운영팀', 12000); await sleep(500);
+await dp.goto(base); await until(async () => (await dp.locator('.tsw .nm').innerText().catch(() => '')) === '운영팀', 12000); await sleep(500);
 await tab(dp, '못 하는 날'); await dp.locator('button[data-fk=hand]').click(); await sleep(300);
 await shot(dp, 'e-dark');
 const sw = await dp.evaluate(() => document.documentElement.scrollWidth); ok(sw <= 360, 'no horizontal scroll at 360', sw);

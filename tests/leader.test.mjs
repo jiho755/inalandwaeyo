@@ -337,7 +337,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.locator('#newMember').fill('차카타'); await page.locator('#newMember').press('Enter');
   ok((await page.evaluate(() => window.__rota.getState().members.length)) === 5, 'single add via Enter');
   await clickText(page, '배정표', 'nav');
-  ok((await text(page, 'h1')) === '공연팀', 'team name in header');
+  ok((await text(page, 'h1')) === '배정표' && (await text(page, '.tsw .nm')) === '공연팀', 'title 배정표, team name in 팀 선택');
   await clickText(page, '자동으로 짜기');
   const emptyCount = await page.locator('.slot.empty').count();
   ok(emptyCount === 0 && (await page.locator('.card').count()) === 5, 'auto assign from empty build fills all', emptyCount);

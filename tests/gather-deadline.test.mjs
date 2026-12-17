@@ -67,7 +67,7 @@ async function leader(opts = {}) {
   await tab(f, '팀 관리'); if (!(await f.locator('#teamName').count())) await f.locator('button[data-fk^="tcard:"]').first().click();
   ok((await f.locator('#teamName').count()) === 1, 'team name still editable on 팀원 > team screen');
   await f.locator('#teamName').fill('찬양팀'); await f.locator('#teamName').blur(); await tab(f, '배정표');
-  ok((await f.locator('h1').first().innerText()) === '찬양팀', 'renamed');
+  ok((await f.locator('.tsw .nm').innerText()) === '찬양팀', 'renamed');
 }
 
 /* ===== 2. 배정표: 맡은 횟수 제거, 후보 창에는 남음 ===== */
