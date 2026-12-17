@@ -25,7 +25,7 @@ const clash = [];
 Object.keys(media.plan).forEach(d => media.members.forEach(m => { if (shared.includes(m.personId) && idsOn(media, d).includes(m.id)) { const c = choir.members.find(x => x.personId === m.personId); if (idsOn(choir, d).includes(c.id)) clash.push(d); } }));
 ok(clash.length === 0, 'auto assign never puts the same person in both teams on one day', clash);
 // 자동으로 짜기를 두 팀에서 다시 눌러도 겹치지 않아요
-await p.locator('button[data-fk=auto]').click(); await p.locator('button[data-fk=tsw]').first().click(); await p.locator('dialog[open] .cand', { hasText: '찬양팀' }).click(); await p.locator('button[data-fk=auto]').click();
+await p.locator('button[data-fk=auto]').click(); await p.locator('button[data-fk=tsw]').first().click(); await p.locator('dialog[open] .cand', { hasText: '공연팀' }).click(); await p.locator('button[data-fk=auto]').click();
 r = await root(p); const m2 = r.teams[0], c2 = r.teams[1];
 const clash2 = []; Object.keys(m2.plan).forEach(d => m2.members.forEach(m => { const c = c2.members.find(x => x.personId === m.personId); if (c && idsOn(m2, d).includes(m.id) && idsOn(c2, d).includes(c.id)) clash2.push(d); }));
 ok(clash2.length === 0, 're-running auto assign in both teams keeps them apart', clash2);
@@ -33,21 +33,21 @@ ok(clash2.length === 0, 're-running auto assign in both teams keeps them apart',
 const cd = Object.keys(c2.plan).find(d => idsOn(c2, d).some(id => c2.members.find(x => x.id === id).personId === shared[0]));
 ok(!!cd, 'choir has a day for the shared person');
 const shName = m2.members.find(m => m.personId === shared[0]).name;
-await tab(p, '순번표'); await p.locator('button[data-fk=tsw]').first().click(); await p.locator('dialog[open] .cand', { hasText: '미디어팀' }).click();
+await tab(p, '배정표'); await p.locator('button[data-fk=tsw]').first().click(); await p.locator('dialog[open] .cand', { hasText: '운영팀' }).click();
 await p.locator('button.slot[data-fk^="slot:' + cd + ':"]').first().click();
 await p.locator('dialog[open] .cand', { hasText: shName }).first().click();
 const t1 = await txt(p);
-ok(/같은 날 찬양팀 봉사예요/.test(t1), 'manual pick is allowed and warns with the other team\'s name', t1.match(/같은 날[^\n]*/g));
+ok(/같은 날 공연팀에서도 맡았어요/.test(t1), 'manual pick is allowed and warns with the other team\'s name', t1.match(/같은 날[^\n]*/g));
 ok(/겹치는 자리가 1곳/.test(t1), 'the conflict line counts it', t1.match(/[^\n]*겹치는[^\n]*/g));
-await p.locator('button[data-fk=tsw]').first().click(); await p.locator('dialog[open] .cand', { hasText: '찬양팀' }).click();
+await p.locator('button[data-fk=tsw]').first().click(); await p.locator('dialog[open] .cand', { hasText: '공연팀' }).click();
 const t2 = await txt(p);
-ok(/같은 날 미디어팀 봉사예요/.test(t2) && /겹치는 자리가 1곳/.test(t2), 'the other team\'s plan shows the same warning and count', t2.match(/같은 날[^\n]*/g));
-await p.locator('button[data-fk=tsw]').first().click(); await p.locator('dialog[open] .cand', { hasText: '미디어팀' }).click();
+ok(/같은 날 운영팀에서도 맡았어요/.test(t2) && /겹치는 자리가 1곳/.test(t2), 'the other team\'s plan shows the same warning and count', t2.match(/같은 날[^\n]*/g));
+await p.locator('button[data-fk=tsw]').first().click(); await p.locator('dialog[open] .cand', { hasText: '운영팀' }).click();
 // 후보 창: 다른 팀에서 안 된다고 한 날
 const dr = await root(p); const mm = dr.teams[0].members.find(m => m.personId === shared[1]); const cc = dr.teams[1].members.find(x => x.personId === shared[1]);
 await p.evaluate(([tid, id, d]) => { const t = window.__rota.teamById(tid); t.off[id] = [d]; }, [dr.teams[1].id, cc.id, '2027-01-03']);
 await p.locator('button.slot[data-fk^="slot:2027-01-03:"]').first().click();
-ok((await p.locator('dialog[open]').innerText()).includes('찬양팀에는 안 된다고 했어요'), 'candidate dialog shows "off in the other team" as information');
+ok((await p.locator('dialog[open]').innerText()).includes('공연팀에는 안 된다고 했어요'), 'candidate dialog shows "off in the other team" as information');
 await dlgBtn(p, '닫기');
 // soft penalty: 같은 후보 둘 중 다른 팀에서 안 된다고 한 사람은 뒤로
 const pen = await p.evaluate(() => {
@@ -62,7 +62,7 @@ ok(pen === 'a2', 'off in another team is only a soft penalty (the other person i
 /* ===== 같은 사람 / 다른 사람 ===== */
 await open(p, 't_choir');
 await p.locator('#newMember').fill('박지우'); await p.locator('#newMember').press('Enter');
-ok((await p.locator('dialog[open]').innerText()).includes('미디어팀 박지우 님과 같은 사람인가요?'), 'single name that exists elsewhere asks same person?');
+ok((await p.locator('dialog[open]').innerText()).includes('운영팀 박지우 님과 같은 사람인가요?'), 'single name that exists elsewhere asks same person?');
 await dlgBtn(p, '같은 사람이에요');
 r = await root(p); const pj = r.teams[1].members.find(m => m.name === '박지우'), pj0 = r.teams[0].members.find(m => m.name === '박지우');
 ok(pj && pj.personId === pj0.personId, 'same person shares the personId');
@@ -79,8 +79,8 @@ await p.locator('#newMember').fill('박지우'); await p.locator('#newMember').p
 ok((await p.locator('dialog[open]').innerText()).includes('같은 이름이 있어요') && (await p.locator('dialog[open] input').inputValue()) === '박지우B', 'duplicate inside a team asks for a label (박지우B)');
 await dlgBtn(p, '이 이름으로 더하기');
 ok((await root(p)).teams[1].members.some(m => m.name === '박지우B'), 'labelled member added');
-ok((await p.locator('.mrow .tag', { hasText: '미디어팀' }).count()) >= 1, 'member row shows the other team as a small tag');
-await p.locator('.mrow', { hasText: '박지우' }).first().click(); ok((await p.locator('dialog[open]').innerText()).includes('미디어팀도 해요'), 'edit dialog says "미디어팀도 해요"'); await dlgBtn(p, '취소');
+ok((await p.locator('.mrow .tag', { hasText: '운영팀' }).count()) >= 1, 'member row shows the other team as a small tag');
+await p.locator('.mrow', { hasText: '박지우' }).first().click(); ok((await p.locator('dialog[open]').innerText()).includes('운영팀도 해요'), 'edit dialog says "운영팀도 해요"'); await dlgBtn(p, '취소');
 // 이름 바꾸기: 두 팀에서 함께
 await p.locator('.mrow', { hasText: '김서연' }).first().click(); await p.fill('#editName', '김서연2'); await dlgBtn(p, '저장');
 ok((await p.locator('dialog[open]').innerText()).includes('다른 팀에서도 바꿀까요?'), 'renaming a shared person offers to rename in both teams');
@@ -105,7 +105,7 @@ ok(t0.plan['2026-11-01'].r1[0].m === del.id, 'past month keeps the person\'s slo
 ok(await p.evaluate(id => window.__rota.nameOfId(window.__rota.getRoot().teams[0], id), del.id) === '황예진', 'past month still resolves the name');
 ok(!(await p.locator('main').innerText()).includes('황예진'), 'tombstone is excluded from the member list');
 await tab(p, '못 하는 날'); ok(!(await txt(p)).includes('황예진'), 'tombstone is excluded from answers/counts');
-await tab(p, '순번표'); await p.locator('button[data-fk=undo]').click().catch(() => {});
+await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click().catch(() => {});
 await p.locator('button[data-fk=undo]').click().catch(() => {});
 r = await root(p); ok((r.teams[0].members.some(m => m.id === del.id) || (await p.locator('button[data-fk=undo]').count()) > 0), 'undo available');
 ok(p.errs.length === 0, 'no errors (people flows)', p.errs);

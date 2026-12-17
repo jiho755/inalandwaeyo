@@ -2,12 +2,14 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>봉사 날짜 답하기</title>
-<meta name="claude:search" content="A short page a church team member opens from a KakaoTalk link to answer which volunteer days they cannot serve. You pick your name, tap the days you cannot do on a real month calendar, and send. After the leader confirms the rota you see your own duties and can add them to Google or iPhone calendar. Plain white ground, deep plum, large calendar cells.">
+<title>맡은자리 - 날짜 답하기</title>
+<meta name="claude:search" content="A short page a member of any group opens from a link to say which days they cannot take. You pick your name, tap the days you cannot do on a real month calendar, and send. After the leader confirms the assignment you see your own duties and can add them to Google or iPhone calendar. Plain white ground, deep plum, large calendar cells.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../icon-180.png">
 <meta name="robots" content="noindex">
 <meta property="og:type" content="website">
-<meta property="og:title" content="봉사 날짜 답하기">
+<meta property="og:title" content="맡은자리 - 날짜 답하기">
 <meta property="og:description" content="안 되는 날을 달력에서 눌러 보내 주세요. 로그인 없이 바로 답할 수 있어요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -217,13 +219,13 @@ function calendarModel(month) {
 }
 
 /* ---------- calendar links / ics ---------- */
-const eventTitle = (team, role) => team + ' 봉사 (' + role + ')';
+const eventTitle = (team, role) => team + ' · ' + role;
 function googleLink(o) {
   let dates;
   if (o.time) dates = compact(o.date) + 'T' + o.time.start.replace(':', '') + '00/' + compact(o.date) + 'T' + o.time.end.replace(':', '') + '00';
   else dates = compact(o.date) + '/' + compact(nextDay(o.date));
   const p = parseD(o.date);
-  let u = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(eventTitle(o.team, o.role)) + '&dates=' + dates + '&ctz=Asia%2FSeoul&details=' + encodeURIComponent(p.m + '월 ' + p.d + '일 ' + o.role + ' 봉사예요.');
+  let u = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(eventTitle(o.team, o.role)) + '&dates=' + dates + '&ctz=Asia%2FSeoul&details=' + encodeURIComponent(p.m + '월 ' + p.d + '일 ' + o.role + ' 맡은 날이에요.');
   if (o.place) u += '&location=' + encodeURIComponent(o.place);
   return u;
 }
@@ -251,8 +253,8 @@ function buildIcs(o) {
     else L.push('DTSTART;VALUE=DATE:' + compact(du.date), 'DTEND;VALUE=DATE:' + compact(nextDay(du.date)));
     L.push('SUMMARY:' + icsEsc(eventTitle(o.team, du.role)));
     if (o.place) L.push('LOCATION:' + icsEsc(o.place));
-    L.push('DESCRIPTION:' + icsEsc(p.m + '월 ' + p.d + '일 ' + du.role + ' 봉사예요.'),
-      'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc('내일 봉사가 있어요.'), 'END:VALARM', 'END:VEVENT');
+    L.push('DESCRIPTION:' + icsEsc(p.m + '월 ' + p.d + '일 ' + du.role + ' 맡은 날이에요.'),
+      'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc('내일 맡은 자리가 있어요.'), 'END:VALARM', 'END:VEVENT');
   });
   L.push('END:VCALENDAR');
   return L.flatMap(foldLine).join('\r\n') + '\r\n';
@@ -295,7 +297,7 @@ const meName = () => app.meId && member(app.meId) ? member(app.meId).name : app.
 const myAnswer = () => app.meId ? (mineFor(app.pollId).answers[app.meId] || null) : null;
 const isClosed = () => !!(app.data.closesAtMs && Date.now() >= app.data.closesAtMs);
 const monthNum = () => parseM(app.data.month).m;
-const titleText = () => '[' + app.data.team + '] ' + monthNum() + '월 봉사';
+const titleText = () => '[' + app.data.team + '] ' + monthNum() + '월 일정';
 function myDuties() {
   if (!app.meId) return [];
   const out = [], as = app.data.assignments || {};
@@ -384,7 +386,7 @@ async function send() {
     if (e.code === 'permission-denied') {
       const r = await recheck(name);
       if (['gone', 'confirmed', 'closed'].includes(r)) return;
-      app.error = r === 'members' ? '명단이 바뀌었어요. 이름을 다시 골라 주세요. 고른 날은 그대로 있어요.' : r === 'dates' ? '봉사 날짜가 바뀌었어요. 달력을 다시 확인하고 보내 주세요.' : r === 'network' ? '인터넷이 불안정해요. 고른 날은 그대로 있어요. 잠시 뒤에 다시 눌러 주세요.' : '보내지 못했어요. 고른 날은 그대로 있어요. 다시 눌러 주세요.';
+      app.error = r === 'members' ? '명단이 바뀌었어요. 이름을 다시 골라 주세요. 고른 날은 그대로 있어요.' : r === 'dates' ? '날짜가 바뀌었어요. 달력을 다시 확인하고 보내 주세요.' : r === 'network' ? '인터넷이 불안정해요. 고른 날은 그대로 있어요. 잠시 뒤에 다시 눌러 주세요.' : '보내지 못했어요. 고른 날은 그대로 있어요. 다시 눌러 주세요.';
       app.failed = r !== 'members';
     } else app.error = e.code === 'network' ? '인터넷이 불안정해서 보내지 못했어요. 고른 날은 그대로 있어요. 연결을 확인하고 다시 눌러 주세요.' : '보내지 못했어요. 고른 날은 그대로 있어요. 잠시 뒤에 다시 눌러 주세요.';
     render();
@@ -411,8 +413,8 @@ function buildCalendar(month, opt) {
     }
     if (opt.mode === 'mine') {
       const duty = opt.mine.get(date);
-      if (duty) return h('td', { class: cls }, h('div', { class: 'day mine', 'data-date': date }, n, h('span', { class: 'l', text: '내 봉사' }), h('span', { class: 'sr', text: ', ' + duty })));
-      if (isSvc) return h('td', { class: cls }, h('div', { class: 'day other', 'data-date': date }, n, h('span', { class: 'l', text: '봉사' })));
+      if (duty) return h('td', { class: cls }, h('div', { class: 'day mine', 'data-date': date }, n, h('span', { class: 'l', text: '내 차례' }), h('span', { class: 'sr', text: ', ' + duty })));
+      if (isSvc) return h('td', { class: cls }, h('div', { class: 'day other', 'data-date': date }, n, h('span', { class: 'l', text: '일정' })));
     }
     return h('td', { class: cls }, h('div', { class: 'day', 'data-date': date }, n, h('span', { class: 'l' })));
   }))));
@@ -421,9 +423,9 @@ function buildCalendar(month, opt) {
 }
 function paintDay(btn, date, on) {
   btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  btn.setAttribute('aria-label', longD(date) + (on ? ', 안 돼요' : ', 봉사 날'));
+  btn.setAttribute('aria-label', longD(date) + (on ? ', 안 돼요' : ', 가능'));
   btn.replaceChildren(h('span', { class: 'n' }, on ? xIcon() : null, String(parseD(date).d)),
-    h('span', { class: 'l', text: on ? '안 돼요' : '봉사' }));
+    h('span', { class: 'l', text: on ? '안 돼요' : '가능' }));
 }
 
 /* ---------- screens ---------- */
@@ -435,7 +437,7 @@ function msgScreen(title, text, btn) {
 function viewWho() {
   const d = app.data, root = h('div');
   const dl = deadlineText();
-  root.append(head(d.status === 'confirmed' ? '순번이 정해졌어요. 이름을 골라 내 봉사를 확인해 보세요.' : dl.t, d.status !== 'confirmed' && dl.attn));
+  root.append(head(d.status === 'confirmed' ? '배정이 나왔어요. 이름을 골라 내가 맡은 자리를 확인해 보세요.' : dl.t, d.status !== 'confirmed' && dl.attn));
   const last = mineFor(app.pollId).last;
   let rem = null;
   if (app.askRemember && last) {
@@ -484,7 +486,7 @@ function viewPick() {
   root.append(h('p', { class: 'sub', style: 'margin-top:2px', text: meName() + ' 님' + (dl.t ? ' · ' + dl.t : '') }));
   if (member(app.meId) && !myAnswer()) root.append(h('p', { class: 'hint', id: 'notknown', style: 'margin-top:6px', text: '이 폰에는 보낸 답이 없어요. 다른 폰에서 보냈다면 다시 보내 주세요. 새 답으로 바뀌어요.' }));
   root.append(h('p', { class: 'lead', text: '안 되는 날을 눌러 주세요.' }));
-  if (!d.dates.length) { root.append(h('p', { class: 'hint', style: 'margin-top:12px', text: '이 달에는 정해진 봉사 날짜가 없어요.' })); return root; }
+  if (!d.dates.length) { root.append(h('p', { class: 'hint', style: 'margin-top:12px', text: '이 달에는 정해진 날짜가 없어요.' })); return root; }
   const sum = h('p', { class: 'sumline', id: 'sumline', 'aria-live': 'polite', text: sumText() });
   const cal = buildCalendar(d.month, {
     mode: 'pick', svc: new Set(d.dates),
@@ -534,9 +536,9 @@ function viewMine() {
   root.append(h('button', { class: 'btn link', style: 'margin:-8px 0 4px -8px', text: '이름 다시 고르기', onclick: toWho }), head(meName() + ' 님'));
   const mine = new Map(duties.map(x => [x.date, x.role]));
   root.append(buildCalendar(d.month, { mode: 'mine', svc: new Set(d.dates), mine }));
-  if (!duties.length) root.append(h('p', { class: 'card', text: '이번 달은 봉사가 없어요.' }));
+  if (!duties.length) root.append(h('p', { class: 'card', text: '이번 달은 맡은 자리가 없어요.' }));
   else {
-    const card = h('section', { class: 'card' }, h('h2', { text: '내 봉사 ' + duties.length + '번' }));
+    const card = h('section', { class: 'card' }, h('h2', { text: '내가 맡은 자리 ' + duties.length + '번' }));
     duties.forEach(du => {
       const meta = [d.time ? d.time.start + '–' + d.time.end : '', d.place].filter(Boolean).join(' · ');
       card.append(h('div', { class: 'duty' }, h('div', { class: 'd', text: longD(du.date) + ' · ' + du.role }), meta ? h('div', { class: 'm', text: meta }) : null,
@@ -561,7 +563,7 @@ function viewMine() {
     byRole.forEach((list, role) => dd.append(h('p', {}, role + ' ', list.map((a, i) => h('span', { class: a.memberId === app.meId ? 'me' : '' }, (i ? ', ' : '') + a.name)))));
     all.append(dd);
   });
-  root.append(h('details', {}, h('summary', { text: '전체 순번 보기' }), all));
+  root.append(h('details', {}, h('summary', { text: '전체 배정 보기' }), all));
   return root;
 }
 function saveIcs() {

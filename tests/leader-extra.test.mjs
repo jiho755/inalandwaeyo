@@ -8,8 +8,8 @@ const tab = (p, t) => p.locator('nav button', { hasText: t }).click();
 const body = p => p.locator('body').innerText();
 const seedTeam = async p => { // 새로 시작 + 팀원
   await p.locator('main button', { hasText: '새로 시작' }).first().click(); await p.locator('dialog[open] button', { hasText: '새로 시작' }).click();
-  await tab(p, '설정'); await p.locator('#teamName').fill('미디어팀'); await p.locator('#teamName').blur();
-  await p.locator('#newRole').fill('자막'); await p.locator('#newRole').press('Enter');
+  await tab(p, '설정'); await p.locator('#teamName').fill('운영팀'); await p.locator('#teamName').blur();
+  await p.locator('#newRole').fill('접수'); await p.locator('#newRole').press('Enter');
   await tab(p, '팀원'); await bulkAdd(p, '가나\n다라\n마바'); await tab(p, '설정');
 };
 
@@ -57,13 +57,13 @@ const seedTeam = async p => { // 새로 시작 + 팀원
   await p.goto(base); await p.waitForSelector('.sample'); await until(async () => (await p.locator('#syncline').count()) === 1);
   await seedTeam(p);
   ok(await until(async () => (await p.locator('#syncline').innerText()) === '저장했어요', 8000), 'saved first');
-  store.failNext = 'permission-denied'; await p.locator('#teamName').fill('미디어팀2'); await p.locator('#teamName').blur();
+  store.failNext = 'permission-denied'; await p.locator('#teamName').fill('운영팀2'); await p.locator('#teamName').blur();
   ok(await until(async () => /저장하지 못했어요/.test(await p.locator('#syncline').innerText()), 8000), 'permission-denied -> 저장하지 못했어요');
   ok((await p.locator('button[data-fk=retry]').count()) === 1, 'retry button present');
   await p.locator('button[data-fk=retry]').click();
   ok(await until(async () => (await p.locator('#syncline').innerText()) === '저장했어요', 8000), 'retry works');
   // 걸림
-  await p.evaluate(() => { window.__fbHang = true; }); await p.locator('#teamName').fill('미디어팀3'); await p.locator('#teamName').blur();
+  await p.evaluate(() => { window.__fbHang = true; }); await p.locator('#teamName').fill('운영팀3'); await p.locator('#teamName').blur();
   ok(await until(async () => (await p.locator('#syncline').innerText()) === '저장 중이에요', 5000), 'hung request shows 저장 중');
   ok(await until(async () => /저장하지 못했어요|인터넷이 끊겨/.test(await p.locator('#syncline').innerText()), 25000), 'hung request times out (does not hang forever)');
   await p.evaluate(() => { window.__fbHang = false; });

@@ -17,9 +17,9 @@ await lp.goto(base); await lp.waitForSelector('.sample'); await stubClip(lp);
 await lp.evaluate(() => { window.__nextSignIn = { uid: 'u1', email: 'leader@example.com' }; });
 await tab(lp, '설정'); await lp.locator('button[data-fk=signin]').click();
 await until(async () => (await main(lp)).includes('leader@example.com'));
-await tab(lp, '순번표'); await lp.locator('main button', { hasText: '새로 시작' }).first().click(); await lp.locator('dialog[open] button', { hasText: '새로 시작' }).click();
-await tab(lp, '설정'); await lp.locator('#teamName').fill('미디어팀'); await lp.locator('#teamName').blur();
-await lp.locator('#newRole').fill('자막'); await lp.locator('#newRole').press('Enter');
+await tab(lp, '배정표'); await lp.locator('main button', { hasText: '새로 시작' }).first().click(); await lp.locator('dialog[open] button', { hasText: '새로 시작' }).click();
+await tab(lp, '설정'); await lp.locator('#teamName').fill('운영팀'); await lp.locator('#teamName').blur();
+await lp.locator('#newRole').fill('접수'); await lp.locator('#newRole').press('Enter');
 await tab(lp, '팀원'); await bulkAdd(lp, NAMES.join('\n'));
 
 /* 1. 링크 없음: 숫자 줄은 답이 하나라도 있을 때만 */
@@ -44,7 +44,7 @@ ok(await lp.locator('button[data-fk=undo-off]').isVisible() && (await lp.locator
 await shot(lp, 'a-nolink-light');
 await lp.locator('button[data-fk=undo-off]').click();
 ok(!/명 중 \d+명 답했어요/.test(await main(lp)) && (await lp.locator('.chip.mc').count()) === 8, 'undo works, section stays open');
-await tab(lp, '순번표'); await tab(lp, '못 하는 날');
+await tab(lp, '배정표'); await tab(lp, '못 하는 날');
 ok((await lp.locator('.chip.mc').count()) === 0, 'collapsed again after leaving the tab');
 
 /* 2. 링크 열림 + 안 한 사람 */
@@ -64,7 +64,7 @@ ok((await lp.locator('button[data-fk=nudge]').count()) === 1, 'nudge button show
 await lp.locator('button[data-fk=nudge]').click();
 ok(await until(async () => !!(await lp.evaluate(() => window.__copied))), 'nudge copied');
 let nz = await lp.evaluate(() => window.__copied);
-ok(nz === `[미디어팀] 1월 봉사 날짜를 아직 못 받았어요.\n12/20(일)까지예요\n윤서아, 조은우 님은 링크에서 안 되는 날을 골라 주세요.\n${link}`, 'nudge text with link', nz);
+ok(nz === `[운영팀] 1월 답을 아직 못 받았어요.\n12/20(일)까지예요\n윤서아, 조은우 님은 링크에서 안 되는 날을 골라 주세요.\n${link}`, 'nudge text with link', nz);
 ok(!/[가-힣]+: \d/.test(nz) && !/\d+일/.test(nz.split('\n')[2]), 'no name: date wording');
 const nt = async (date) => lp.evaluate(d => { const s = window.__rota.getState(); return d; }, date);
 // deadline variants via nudgeText
@@ -90,20 +90,20 @@ ok(/8명 중 8명 답했어요/.test(t) && t.includes('모두 답했어요') && 
 await lp.locator('button[data-fk=hand]').click(); await shot(lp, 'c-all-light');
 
 /* 3. 확정 */
-await tab(lp, '순번표'); await lp.locator('main button', { hasText: '자동으로 짜기' }).first().click();
+await tab(lp, '배정표'); await lp.locator('main button', { hasText: '자동으로 짜기' }).first().click();
 await lp.locator('button[data-fk=publish]').click();
 const dlg = await lp.locator('dialog[open] button', { hasText: '올리기' }).count(); if (dlg) await lp.locator('dialog[open] button', { hasText: '올리기' }).click();
 await until(async () => (await gs(lp)).polls['2027-01'].status === 'confirmed');
 if (await lp.locator('dialog[open]').count()) { console.log('DLG', (await lp.locator('dialog[open]').innerText()).slice(0,200).replace(/\n/g,' | ')); await lp.keyboard.press('Escape'); }
 await tab(lp, '못 하는 날');
 t = await main(lp);
-ok(t.includes('순번을 올렸어요') && (await lp.locator('button[data-fk=nudge]').count()) === 0, 'confirmed: no nudge');
+ok(t.includes('배정을 올렸어요') && (await lp.locator('button[data-fk=nudge]').count()) === 0, 'confirmed: no nudge');
 await shot(lp, 'd-confirmed-light');
 ok(lp.errs.length === 0, 'no console errors', lp.errs);
 
 /* 4. 어두운 화면 */
 const D = await device(browser, store, { colorScheme: 'dark', user: { uid: 'u1', email: 'leader@example.com' } }); const dp = D.page;
-await dp.goto(base); await until(async () => (await dp.locator('h1').innerText().catch(() => '')) === '미디어팀', 12000); await sleep(500);
+await dp.goto(base); await until(async () => (await dp.locator('h1').innerText().catch(() => '')) === '운영팀', 12000); await sleep(500);
 await tab(dp, '못 하는 날'); await dp.locator('button[data-fk=hand]').click(); await sleep(300);
 await shot(dp, 'e-dark');
 const sw = await dp.evaluate(() => document.documentElement.scrollWidth); ok(sw <= 360, 'no horizontal scroll at 360', sw);

@@ -130,7 +130,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
 {
   const page = await newPage(360, 800);
   ok(page.errs.length === 0, 'opens with no console error', page.errs);
-  ok((await page.title()) === '봉사 순번표', 'title');
+  ok((await page.title()) === '맡은자리', 'title');
   ok((await page.locator('head > meta[name="claude:search"]').count()) === 1, 'meta search tag');
   const checkOverflow = async name => {
     const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, bw: document.body.scrollWidth }));
@@ -155,7 +155,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.screenshot({ path: '/tmp/x.png' });
   await clickText(page, '못 하는 날', 'nav'); await checkOverflow('off'); await checkTargets('off');
   await clickText(page, '설정', 'nav'); await checkOverflow('team'); await checkTargets('team');
-  await clickText(page, '순번표', 'nav');
+  await clickText(page, '배정표', 'nav');
 
   // seed
   const sampleLine = await page.locator('.sample').innerText();
@@ -196,8 +196,8 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.locator('.chip.mc', { hasText: st0.name }).click();
   await page.locator('.dbtn', { hasText: '10일' }).click();
   const onote = await text(page, '.note');
-  ok(/순번에 이미 들어 있어요/.test(onote), 'conflict hint on off tab', onote);
-  await clickText(page, '순번표', 'nav');
+  ok(/배정에 이미 들어 있어요/.test(onote), 'conflict hint on off tab', onote);
+  await clickText(page, '배정표', 'nav');
   ok((await page.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) >= 1, 'warning on slot');
   await clickText(page, '자동으로 짜기');
   ok((await page.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) === 0, 're-run clears conflict');
@@ -218,7 +218,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await clickText(page, '카톡용으로 복사');
   await page.waitForSelector('dialog[open] textarea');
   const ta = await page.locator('dialog textarea').inputValue();
-  ok(ta.startsWith('[미디어팀] 1월 봉사 순번표\n\n1/3(일)\n자막 ') && /카메라 [^\n]+, [^\n]+/.test(ta), 'copy text format', ta.slice(0, 120));
+  ok(ta.startsWith('[운영팀] 1월 배정표\n\n1/3(일)\n접수 ') && /안내 [^\n]+, [^\n]+/.test(ta), 'copy text format', ta.slice(0, 120));
   const sel = await page.evaluate(() => { const t = document.querySelector('dialog textarea'); return t.selectionEnd - t.selectionStart === t.value.length; });
   ok(sel, 'fallback textarea text selected');
   await clickText(page, '닫기', 'dialog');
@@ -259,31 +259,31 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.locator('.chip.mc', { hasText: '조은우' }).click();
   await page.locator('button', { hasText: '다 돼요' }).last().click();
   ok(/20명 중 19명 답했어요/.test(await text(page, 'main')), '다 돼요 marks answered');
-  await clickText(page, '순번표', 'nav');
+  await clickText(page, '배정표', 'nav');
 
   // per-date need
-  await clickText(page, '순번표', 'nav');
+  await clickText(page, '배정표', 'nav');
   ok((await page.locator('.card').nth(2).locator('h3').innerText()).includes('8명'), 'override date shows 8명');
   ok((await page.locator('.card').first().locator('h3').innerText()).includes('4명'), 'usual date shows 4명');
   await page.locator('button[aria-label="1월 3일 인원 조정"]').click();
   ok((await text(page, 'dialog')).includes('이날 4명'), 'adjust dialog total');
-  await page.locator('dialog button[aria-label="카메라 늘리기"]').click();
+  await page.locator('dialog button[aria-label="안내 늘리기"]').click();
   ok((await text(page, 'dialog')).includes('이날 5명') && (await text(page, 'dialog')).includes('평소 2명'), 'stepper raises total');
   ok((await page.evaluate(() => window.__rota.getState().plan['2027-01-03'].r2.length)) === 3, 'slots grew');
-  await page.locator('dialog button[aria-label="음향 줄이기"]').click();
+  await page.locator('dialog button[aria-label="촬영 줄이기"]').click();
   ok((await text(page, 'dialog')).includes('이날 4명') && (await page.evaluate(() => window.__rota.getSlots(window.__rota.getState(), '2027-01-03', window.__rota.getState().roles[2]).length)) === 0, 'need 0 allowed');
-  await page.locator('dialog button[aria-label="자막 줄이기"]').click();
+  await page.locator('dialog button[aria-label="접수 줄이기"]').click();
   ok((await text(page, 'dialog')).includes('잠근 1명이 빠졌어요'), 'locked drop is announced', await text(page, 'dialog'));
   await clickText(page, '닫기', 'dialog');
   const c3 = await page.locator('.card').first().innerText();
-  ok(!c3.includes('음향') && !c3.includes('자막') && c3.includes('카메라'), '0-need roles hidden on card', c3);
+  ok(!c3.includes('촬영') && !c3.includes('접수') && c3.includes('안내'), '0-need roles hidden on card', c3);
   await clickText(page, '카톡용으로 복사'); await page.waitForFunction(() => window.__copied.includes('1/3(일)'));
   const cp = await page.evaluate(() => window.__copied);
-  ok(!cp.split('\n\n')[1].includes('음향') && !cp.split('\n\n')[1].includes('자막'), '0-need roles omitted in copy', cp.slice(0, 80));
+  ok(!cp.split('\n\n')[1].includes('촬영') && !cp.split('\n\n')[1].includes('접수'), '0-need roles omitted in copy', cp.slice(0, 80));
   for (let i = 0; i < 3; i++) await clickText(page, '되돌리기');
   ok((await page.evaluate(() => window.__rota.getState().needBy['2027-01-03'])) === undefined, 'undo each need step');
   await page.locator('button[aria-label="1월 17일 인원 조정"]').click();
-  await page.locator('dialog button[aria-label="카메라 늘리기"]').click();
+  await page.locator('dialog button[aria-label="안내 늘리기"]').click();
   await clickText(page, '평소대로', 'dialog');
   ok((await text(page, 'dialog')).includes('이날 4명') && (await page.evaluate(() => window.__rota.getState().needBy['2027-01-17'])) === undefined, '평소대로 clears override');
   await clickText(page, '닫기', 'dialog');
@@ -300,11 +300,11 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
 
   // team edits: need stepper keeps locks; delete cleans refs
   await clickText(page, '설정', 'nav');
-  await page.locator('button[aria-label="카메라 필요 인원 줄이기"]').click();
+  await page.locator('button[aria-label="안내 필요 인원 줄이기"]').click();
   ok((await page.evaluate(() => window.__rota.getState().roles[1].need)) === 1, 'need decreased');
   ok((await page.evaluate(() => Object.entries(window.__rota.getState().plan).every(([d, e]) => e.r2.length === (d === '2027-01-17' ? 4 : 1)))), 'plan resized, overridden date untouched', JSON.stringify(await page.evaluate(() => Object.entries(window.__rota.getState().plan).map(([d, e]) => [d, e.r2 && e.r2.length]))));
-  await page.locator('button[aria-label="카메라 필요 인원 늘리기"]').click();
-  await page.locator('button[aria-label="카메라 필요 인원 늘리기"]').click();
+  await page.locator('button[aria-label="안내 필요 인원 늘리기"]').click();
+  await page.locator('button[aria-label="안내 필요 인원 늘리기"]').click();
   ok((await page.evaluate(() => Object.entries(window.__rota.getState().plan).every(([d, e]) => e.r2.length === (d === '2027-01-17' ? 4 : 3)))), 'plan grows');
   await clickText(page, '팀원', 'nav'); await page.locator('button[data-fk="tcard:t_media"]').click();
   await page.locator('button[data-fk="medit:m6"]').click(); await page.locator('dialog[open] button[data-fk=mdel]').click();
@@ -313,12 +313,12 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   const cl = await page.evaluate(() => { const s = window.__rota.getState(); return !s.members.some(m => m.id === 'm6') && !s.off.m6 && !JSON.stringify(s.plan).includes('"m6"') && s.gone.some(g => g.id === 'm6'); });
   ok(cl, 'deleted member: references cleaned, tombstone kept');
   await clickText(page, '설정', 'nav');
-  await page.locator('button[aria-label="음향 역할 지우기"]').click();
+  await page.locator('button[aria-label="촬영 역할 지우기"]').click();
   await clickText(page, '지우기', 'dialog');
   ok(await page.evaluate(() => !JSON.stringify(window.__rota.getState()).includes('"r3"')), 'role delete cleans references');
 
   // new start
-  await clickText(page, '순번표', 'nav');
+  await clickText(page, '배정표', 'nav');
   await clickText(page, '새로 시작');
   await page.waitForSelector('dialog[open]');
   await clickText(page, '새로 시작', 'dialog');
@@ -326,9 +326,9 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   ok(emp.members.length === 0 && emp.roles.length === 0 && !emp.sample, '새로 시작 clears');
   ok((await page.locator('.sample').count()) === 0, 'sample line gone');
   // build from empty (reset lands on the team's member screen)
-  await page.locator('#teamName').fill('찬양팀'); await page.locator('#teamName').blur();
+  await page.locator('#teamName').fill('공연팀'); await page.locator('#teamName').blur();
   await clickText(page, '설정', 'nav');
-  await page.locator('#newRole').fill('인도'); await page.locator('#newRole').press('Enter');
+  await page.locator('#newRole').fill('진행'); await page.locator('#newRole').press('Enter');
   await page.locator('#newRole').fill('건반'); await page.locator('#newRole').press('Enter');
   await page.locator('button[aria-label="건반 필요 인원 늘리기"]').click();
   await clickText(page, '팀원', 'nav');
@@ -338,8 +338,8 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   ok((await page.locator('main img').count()) === 0 && (await page.locator('img').count()) === 0, 'img name inert (no img element)');
   await page.locator('#newMember').fill('차카타'); await page.locator('#newMember').press('Enter');
   ok((await page.evaluate(() => window.__rota.getState().members.length)) === 5, 'single add via Enter');
-  await clickText(page, '순번표', 'nav');
-  ok((await text(page, 'h1')) === '찬양팀', 'team name in header');
+  await clickText(page, '배정표', 'nav');
+  ok((await text(page, 'h1')) === '공연팀', 'team name in header');
   await clickText(page, '자동으로 짜기');
   const emptyCount = await page.locator('.slot.empty').count();
   ok(emptyCount === 0 && (await page.locator('.card').count()) === 5, 'auto assign from empty build fills all', emptyCount);
@@ -376,8 +376,8 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
 {
   const page = await newPage();
   const t = await page.evaluate(() => { const R = window.__rota, s = R.getState(); s.deadline['2027-01'] = '2026-12-20'; s.polls['2027-01'] = { id: 'A'.repeat(24), status: 'open' }; const a = R.pollShareText('2027-01'); s.polls['2027-01'].status = 'confirmed'; return [a, R.pollShareText('2027-01')]; });
-  ok(t[0].includes('날짜를 알려 주세요') && t[0].includes('12/20(일)까지 답해 주세요'), 'share text while open', t[0]);
-  ok(t[1].includes('순번이 나왔어요') && !t[1].includes('답해 주세요') && t[1].includes('#AAAA'), 'share text after confirmation', t[1]);
+  ok(t[0].includes('안 되는 날을 알려 주세요') && t[0].includes('12/20(일)까지 답해 주세요'), 'share text while open', t[0]);
+  ok(t[1].includes('배정이 나왔어요') && !t[1].includes('답해 주세요') && t[1].includes('#AAAA'), 'share text after confirmation', t[1]);
   await page.context().close();
 }
 {
@@ -387,7 +387,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   const nav = t => page.locator('nav button', { hasText: t }).click();
   await fill(3); await nav('못 하는 날');
   ok((await rows()) === 3 && (await all.count()) === 0, 'three answers: no 모두 보기');
-  await nav('순번표'); await fill(20); await nav('못 하는 날');
+  await nav('배정표'); await fill(20); await nav('못 하는 날');
   ok((await rows()) === 3 && (await all.innerText()).includes('모두 보기 (20명)') && (await all.getAttribute('aria-expanded')) === 'false', 'answers folded to the latest 3 by default');
   await page.screenshot({ path: '/home/claude/check/resp.png', fullPage: true });
   await all.click();
@@ -406,7 +406,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.evaluate(() => window.scrollTo(0, 700)); await page.screenshot({ path: '/tmp/shots_old/2b-off-light-lower.png' });
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.locator('nav button', { hasText: '설정' }).click(); await shot('3-settings-light');
-  await page.locator('nav button', { hasText: '순번표' }).click();
+  await page.locator('nav button', { hasText: '배정표' }).click();
   await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(500); await shot('4-plan-dark');
   await page.locator('nav button', { hasText: '못 하는 날' }).click(); await page.waitForTimeout(500); await shot('5-off-dark');
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });

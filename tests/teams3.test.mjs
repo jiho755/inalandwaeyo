@@ -19,9 +19,9 @@ const L = await device(browser, store, { w: 390, h: 844, user: U }); const p = L
 await p.goto(base); await p.waitForSelector('h1');
 const setup = async teams => { await p.evaluate(r => window.__rota.setRoot(r), R2(teams)); };
 
-/* ===== 임시 봉사자 ===== */
-// 최대 채움: a는 자막만 가능, 임시는 자막/카메라 가능 -> 임시는 카메라로
-await setup([mkTeam('t1', '미디어팀', [{ id: 'r1', name: '자막', need: 1 }, { id: 'r2', name: '카메라', need: 1 }], [['a', '가나', ['r1']], ['b', '다라', ['r1', 'r2']]])]);
+/* ===== 임시 멤버 ===== */
+// 최대 채움: a는 접수만 가능, 임시는 접수/안내 가능 -> 임시는 안내로
+await setup([mkTeam('t1', '운영팀', [{ id: 'r1', name: '접수', need: 1 }, { id: 'r2', name: '안내', need: 1 }], [['a', '가나', ['r1']], ['b', '다라', ['r1', 'r2']]])]);
 await p.evaluate(() => { const t = window.__rota.getRoot().teams[0]; t.temps.push({ id: 'tmp_x1', name: '박하늘', month: '2027-01', dates: ['2027-01-03'], roleIds: ['r1', 'r2'] }); });
 await p.evaluate(() => { const t = window.__rota.getRoot().teams[0]; Object.assign(t.plan, window.__rota.autoAssign(t, '2027-01')); });
 let r = await root(p); let t1 = r.teams[0];
@@ -30,23 +30,23 @@ ok(d3.r1[0].m && d3.r2[0].m && [d3.r1[0].m, d3.r2[0].m].includes('tmp_x1') && d3
 const tslot = d3.r1[0].m === 'tmp_x1' ? d3.r1[0] : d3.r2[0]; ok(tslot.lock === true, 'temp slot is locked (not moved by levelling)');
 ok(Object.keys(t1.plan).filter(d => d !== '2027-01-03').every(d => idsOn(t1, d).every(id => !id.startsWith('tmp_'))), 'temp only on own dates');
 function idsOn(t, d) { return Object.values(t.plan[d] || {}).flat().map(s => s.m).filter(Boolean); }
-// 정식 팀원만으로 채울 수 있는 자리를 빼앗지 않아요: 자막은 a만 가능 + 카메라는 b -> 임시를 자막에 넣으면 a가 빠짐
+// 정식 팀원만으로 채울 수 있는 자리를 빼앗지 않아요: 접수은 a만 가능 + 안내는 b -> 임시를 접수에 넣으면 a가 빠짐
 await p.evaluate(() => { const t = window.__rota.getRoot().teams[0]; t.members = t.members.filter(m => m.id === 'a'); t.temps[0].roleIds = ['r1']; Object.keys(t.plan).forEach(d => delete t.plan[d]); Object.assign(t.plan, window.__rota.autoAssign(t, '2027-01')); });
 r = await root(p); t1 = r.teams[0];
 ok(t1.plan['2027-01-03'].r1[0].m === 'tmp_x1', 'temp is preferred over a regular on their day when slots stay filled');
-await tab(p, '순번표');
+await tab(p, '배정표');
 ok((await p.locator('.tag', { hasText: '임시' }).count()) >= 1, 'small 임시 tag beside the name');
-ok((await p.locator('main').innerText()).includes('임시 봉사자: 박하늘'), 'count bars: temps on their own short line');
+ok((await p.locator('main').innerText()).includes('임시 멤버: 박하늘'), 'count bars: temps on their own short line');
 ok((await p.evaluate(() => window.__rota.buildText())).includes('박하늘(임시)'), 'copied text writes 박하늘(임시)');
 // 회원 수/답 수/문구에 안 들어가요
 await tab(p, '못 하는 날'); ok(!(await txt(p)).includes('박하늘'), 'temp is outside answered counts, reminders and the ask text');
 ok(!(await p.evaluate(() => window.__rota.getRoot().teams[0].members.some(m => m.name === '박하늘'))), 'temp is not a regular member');
 
 // UI: 팀원 화면에서 추가
-await setup([mkTeam('t1', '미디어팀', [{ id: 'r1', name: '자막', need: 1 }, { id: 'r2', name: '카메라', need: 1 }], [['a', '가나', ['r1', 'r2']], ['b', '다라', ['r1', 'r2']], ['c', '마바', ['r1', 'r2']]])]);
+await setup([mkTeam('t1', '운영팀', [{ id: 'r1', name: '접수', need: 1 }, { id: 'r2', name: '안내', need: 1 }], [['a', '가나', ['r1', 'r2']], ['b', '다라', ['r1', 'r2']], ['c', '마바', ['r1', 'r2']]])]);
 await p.evaluate(() => { const t = window.__rota.getRoot().teams[0]; t.temps.push({ id: 'tmp_old', name: '지난손님', month: '2026-12', dates: ['2026-12-06'], roleIds: ['r1'] }); });
 await plist(p); await p.locator('button[data-fk="tcard:t1"]').click();
-ok((await p.locator('main h2', { hasText: '1월 임시 봉사자' }).count()) === 1, 'own heading "1월 임시 봉사자" below the regular list');
+ok((await p.locator('main h2', { hasText: '1월 임시 멤버' }).count()) === 1, 'own heading "1월 임시 멤버" below the regular list');
 await p.locator('button[data-fk=tmpadd]').click();
 ok((await p.locator('dialog[open] button[data-fk="tpast:지난손님"]').count()) === 1, 'earlier temps are offered again');
 await p.locator('dialog[open] button[data-fk="tpast:지난손님"]').click();
@@ -60,42 +60,42 @@ ok((await p.locator('dialog[open]').innerText()).includes('같은 이름이 이�
 await plist(p); ok((await p.locator('button[data-fk="tcard:t1"]').innerText()).includes('1월 임시: 지난손님'), 'team card lists temps separately');
 await p.locator('button[data-fk="tcard:t1"]').click();
 // 한 역할만 있는 팀은 자동 선택
-await setup([mkTeam('t1', '미디어팀', [{ id: 'r1', name: '자막', need: 1 }], [['a', '가나', ['r1']], ['b', '다라', ['r1']]])]);
+await setup([mkTeam('t1', '운영팀', [{ id: 'r1', name: '접수', need: 1 }], [['a', '가나', ['r1']], ['b', '다라', ['r1']]])]);
 await plist(p); await p.locator('button[data-fk="tcard:t1"]').click(); await p.locator('button[data-fk=tmpadd]').click();
 ok((await p.locator('dialog[open] button[data-fk="tr:r1"]').getAttribute('aria-pressed')) === 'true', 'single role is preselected'); await dlgBtn(p, '취소');
-// 순번표 자리에서 바로 넣기
-await tab(p, '순번표'); await p.locator('button.slot[data-fk^="slot:2027-01-10:"]').first().click(); await dlgBtn(p, '임시 봉사자 넣기'); await p.fill('#tmpName', '번개'); await dlgBtn(p, '넣기');
+// 배정표 자리에서 바로 넣기
+await tab(p, '배정표'); await p.locator('button.slot[data-fk^="slot:2027-01-10:"]').first().click(); await dlgBtn(p, '임시 멤버 넣기'); await p.fill('#tmpName', '번개'); await dlgBtn(p, '넣기');
 r = await root(p); const q = r.teams[0].temps.find(x => x.name === '번개');
 ok(q && q.dates.join() === '2027-01-10' && q.roleIds.join() === 'r1' && r.teams[0].plan['2027-01-10'].r1[0].m === q.id && r.teams[0].plan['2027-01-10'].r1[0].lock === true, 'slot dialog: only a name; date and role come from the slot; placed and locked');
 // 링크 + 확정: 임시는 확정 뒤에만 poll에 들어가요
 await tab(p, '못 하는 날'); await p.locator('button[data-fk=mklink]').click();
 ok(await until(async () => !!(await root(p)).teams[0].polls['2027-01']), 'link created'); const pid = (await root(p)).teams[0].polls['2027-01'].id;
 ok(!Object.values(store.get('polls/' + pid).members).includes('번개') && Object.keys(store.get('polls/' + pid).members).length === 2, 'open poll does not include temps');
-await tab(p, '순번표'); await p.locator('button[data-fk=auto]').click(); await p.getByRole('button', { name: '순번 확정하고 올리기' }).click();
+await tab(p, '배정표'); await p.locator('button[data-fk=auto]').click(); await p.getByRole('button', { name: '배정 확정하고 올리기' }).click();
 await p.waitForSelector('dialog[open]'); if ((await p.locator('dialog[open]').innerText()).includes('그래도')) await p.locator('dialog[open] button', { hasText: /^올리기$/ }).click();
-await p.waitForSelector('dialog[open]:has-text("순번을 올렸어요")'); await dlgBtn(p, '닫기');
+await p.waitForSelector('dialog[open]:has-text("배정을 올렸어요")'); await dlgBtn(p, '닫기');
 ok(await until(() => { const d = store.get('polls/' + pid); return d.status === 'confirmed' && Object.values(d.members).includes('번개'); }), 'confirmed poll includes the temp so they can pick their name');
 ok(Object.values(store.get('polls/' + pid).assignments).flat().some(a => a.name === '번개'), 'assignments carry the temp');
 const tid = (await root(p)).teams[0].temps.find(x => x.name === '번개').id;
 const M = await device(browser, store, { w: 390, h: 844 }); const mp = M.page; await mp.goto(base + 'r/#' + pid); await mp.waitForSelector('.nm');
 await mp.locator('.nm', { hasText: '번개' }).click(); await mp.waitForSelector('.day.mine');
 ok((await mp.locator('.duty .d').first().innerText()).includes('1월 10일'), 'temp opens /r/ and sees their date and calendar buttons');
-await tab(p, '순번표'); await p.getByRole('button', { name: '답 다시 받기' }).click(); await dlgBtn(p, '다시 받기');
+await tab(p, '배정표'); await p.getByRole('button', { name: '답 다시 받기' }).click(); await dlgBtn(p, '다시 받기');
 ok(await until(() => { const d = store.get('polls/' + pid); return d.status === 'open' && !Object.values(d.members).includes('번개'); }), 'reopen drops the temp from the poll again');
 // 정식 팀원으로
 await plist(p); await p.locator('button[data-fk="tcard:t1"]').click(); await p.locator('button[data-fk="tedit:' + tid + '"]').click(); await p.locator('dialog[open] button[data-fk=tpromote]').click(); await dlgBtn(p, '정식 팀원으로 바꾸기');
 r = await root(p); const nm = r.teams[0].members.find(x => x.name === '번개');
 ok(nm && nm.id !== tid && !r.teams[0].temps.some(x => x.id === tid) && r.teams[0].plan['2027-01-10'].r1[0].m === nm.id, 'promote: regular member created, existing assignment remapped');
-await tab(p, '순번표'); await tab(p, '팀원'); await p.locator('button[data-fk=undo]').count();
+await tab(p, '배정표'); await tab(p, '팀원'); await p.locator('button[data-fk=undo]').count();
 await p.evaluate(() => document.querySelector('[data-fk=undo]') && 0);
-// 되돌리기: 순번표 탭의 버튼
-await tab(p, '순번표'); await p.locator('button[data-fk=undo]').click();
+// 되돌리기: 배정표 탭의 버튼
+await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click();
 r = await root(p); ok(r.teams[0].temps.some(x => x.id === tid) && !r.teams[0].members.some(x => x.name === '번개') && r.teams[0].plan['2027-01-10'].r1[0].m === tid, 'undo promote restores the temp and its slot');
 // 지우기 / 날짜 빼기
 await plist(p); await p.locator('button[data-fk="tcard:t1"]').click(); await p.locator('button[data-fk="tedit:' + tid + '"]').click(); await p.locator('dialog[open] button[data-fk=tdel]').click();
 ok((await p.locator('dialog[open]').innerText()).includes('1자리가 빈자리'), 'delete temp confirm says slots become empty'); await dlgBtn(p, '지우기');
 r = await root(p); ok(!r.teams[0].temps.some(x => x.id === tid) && r.teams[0].plan['2027-01-10'].r1[0].m === null, 'deleting a temp empties their slots');
-await tab(p, '순번표'); await p.locator('button[data-fk=undo]').click();
+await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click();
 await p.locator('button[data-fk="rm:2027-01-10"]').click();
 ok((await txt(p)).includes('번개 님은 오는 날이 없어졌어요'), 'removing a date tells which temp has no dates left');
 ok(store.violations.length === 0, 'writes match rules', store.violations);
@@ -105,20 +105,20 @@ ok(p.errs.length === 0 && mp.errs.length === 0, 'no errors (temps)', [p.errs, mp
 {
   const s2 = makeStore(); const a = await device(browser, s2, { w: 390, h: 844, user: U }); const ap = a.page;
   await ap.goto(base); await ap.waitForSelector('h1');
-  await ap.evaluate(r => window.__rota.setRoot(r), R2([mkTeam('t1', '미디어팀', [{ id: 'r1', name: '자막', need: 1 }], [['a', '가나', ['r1']]]), mkTeam('t2', '찬양팀', [{ id: 'r9', name: '인도', need: 1 }], [['b', '다라', ['r9']], ['c', '마바', ['r9']]])]));
-  await ap.locator('nav button', { hasText: '설정' }).click(); await ap.locator('#teamName').fill('미디어팀A'); await ap.locator('#teamName').blur();
+  await ap.evaluate(r => window.__rota.setRoot(r), R2([mkTeam('t1', '운영팀', [{ id: 'r1', name: '접수', need: 1 }], [['a', '가나', ['r1']]]), mkTeam('t2', '공연팀', [{ id: 'r9', name: '진행', need: 1 }], [['b', '다라', ['r9']], ['c', '마바', ['r9']]])]));
+  await ap.locator('nav button', { hasText: '설정' }).click(); await ap.locator('#teamName').fill('운영팀A'); await ap.locator('#teamName').blur();
   await until(() => s2.get('leaders/u1') && JSON.parse(s2.get('leaders/u1').json).v === 2, 6000); await sleep(1800);
   const b = await device(browser, s2, { w: 390, h: 844, user: U }); const bp = b.page; await bp.goto(base); await bp.waitForSelector('h1'); await until(async () => (await root(bp)).teams.length === 2);
-  await bp.locator('nav button', { hasText: '설정' }).click(); await bp.locator('#teamName').fill('미디어팀B'); await bp.locator('#teamName').blur(); await until(() => JSON.parse(s2.get('leaders/u1').json).teams[0].team === '미디어팀B', 6000);
-  await ap.locator('#teamName').fill('미디어팀C'); await ap.locator('#teamName').blur();
+  await bp.locator('nav button', { hasText: '설정' }).click(); await bp.locator('#teamName').fill('운영팀B'); await bp.locator('#teamName').blur(); await until(() => JSON.parse(s2.get('leaders/u1').json).teams[0].team === '운영팀B', 6000);
+  await ap.locator('#teamName').fill('운영팀C'); await ap.locator('#teamName').blur();
   ok(await until(async () => (await ap.locator('dialog[open]').count()) === 1, 8000), 'v2 two-device conflict opens the choice dialog');
   const dt = await ap.locator('dialog[open]').innerText();
-  ok(dt.includes('미디어팀C · 팀원 1명') && dt.includes('찬양팀 · 팀원 2명') && dt.includes('미디어팀B · 팀원 1명'), 'dialog summarises team names and member counts of both sides', dt);
+  ok(dt.includes('운영팀C · 팀원 1명') && dt.includes('공연팀 · 팀원 2명') && dt.includes('운영팀B · 팀원 1명'), 'dialog summarises team names and member counts of both sides', dt);
   await ap.screenshot({ path: SHOT + 'conflict-v2.png' });
-  ok(JSON.parse(s2.get('leaders/u1').json).teams[0].team === '미디어팀B', 'cloud not overwritten before choosing');
+  ok(JSON.parse(s2.get('leaders/u1').json).teams[0].team === '운영팀B', 'cloud not overwritten before choosing');
   // 예전 모양과 v2를 같이 요약
   s2.putLeader('u1', { ...base0(), team: '옛팀', roles: [], members: [{ id: 'z', name: 'z', roleIds: [] }] }, 99);
-  await ap.locator('#teamName').fill('미디어팀D').catch(() => {});
+  await ap.locator('#teamName').fill('운영팀D').catch(() => {});
   await dlgBtn(ap, '이 폰 자료 쓰기').catch(() => {});
   ok(ap.errs.length === 0, 'no errors (conflict)', ap.errs);
 }
@@ -127,7 +127,7 @@ ok(p.errs.length === 0 && mp.errs.length === 0, 'no errors (temps)', [p.errs, mp
 {
   const S = await device(browser, makeStore(), { w: 360, h: 800 }); const sp = S.page; await sp.goto(base); await sp.waitForSelector('h1');
   const longNames = Array.from({ length: 24 }, (_, i) => ['가나다라마바사아자차카타파하거너더러머버'.slice(0, 20 - (i % 3)) + (i % 3 ? '' : '')][0].slice(0, 12) + i);
-  await sp.evaluate(r => window.__rota.setRoot(r), R2([mkTeam('t1', '아주아주긴이름의미디어팀입니다', [{ id: 'r1', name: '자막과영상송출', need: 1 }, { id: 'r2', name: '카메라', need: 2 }], longNames.map((n, i) => ['m' + i, n, ['r1', 'r2']])), mkTeam('t2', '찬양팀', [{ id: 'r9', name: '인도', need: 1 }], [['x1', '김서연', ['r9']]])]));
+  await sp.evaluate(r => window.__rota.setRoot(r), R2([mkTeam('t1', '아주아주긴이름의운영팀입니다', [{ id: 'r1', name: '접수과영상송출', need: 1 }, { id: 'r2', name: '안내', need: 2 }], longNames.map((n, i) => ['m' + i, n, ['r1', 'r2']])), mkTeam('t2', '공연팀', [{ id: 'r9', name: '진행', need: 1 }], [['x1', '김서연', ['r9']]])]));
   const audit = async name => {
     const o = await sp.evaluate(() => {
       const small = [], tiny = [];
@@ -137,11 +137,11 @@ ok(p.errs.length === 0 && mp.errs.length === 0, 'no errors (temps)', [p.errs, mp
     });
     ok(!o.over && !o.small.length && !o.tiny.length, 'layout @360: ' + name, JSON.stringify(o)); await bad(sp, name);
   };
-  for (const t of ['순번표', '못 하는 날', '팀원', '설정']) { await tab(sp, t); await audit(t + ' (tab bar has 4 tabs)'); }
+  for (const t of ['배정표', '못 하는 날', '팀원', '설정']) { await tab(sp, t); await audit(t + ' (tab bar has 4 tabs)'); }
   await plist(sp); await audit('team cards, long names'); await sp.locator('button[data-fk="tcard:t1"]').click(); await audit('team detail, 24 members');
   ok((await sp.locator('#msearch').count()) === 1, 'search box appears above 15 members'); await sp.fill('#msearch', '23'); ok((await sp.locator('.mrow').count()) < 24, 'search filters the list');
   await sp.fill('#msearch', '');
-  await sp.locator('nav button', { hasText: '순번표' }).click(); await sp.locator('button[data-fk=tsw]').first().click(); await audit('team menu open');
+  await sp.locator('nav button', { hasText: '배정표' }).click(); await sp.locator('button[data-fk=tsw]').first().click(); await audit('team menu open');
   ok(true, 'done'); await sp.keyboard.press('Escape');
   ok(sp.errs.length === 0, 'no errors (360)', sp.errs);
 }
@@ -151,14 +151,14 @@ for (const scheme of ['light', 'dark']) {
   const sf = scheme === 'dark' ? '-dark' : '';
   const D = await device(browser, makeStore(), { w: 390, h: 844, colorScheme: scheme }); const sp = D.page; await sp.goto(base); await sp.waitForSelector('h1');
   await sp.evaluate(() => { const t = window.__rota.getRoot().teams[0]; t.temps.push({ id: 'tmp_s1', name: '박하늘', month: '2027-01', dates: ['2027-01-10'], roleIds: ['r2'] }); Object.keys(t.plan).forEach(d => delete t.plan[d]); Object.assign(t.plan, window.__rota.autoAssign(t, '2027-01')); });
-  await tab(sp, '순번표'); await bad(sp, 'plan ' + scheme); await sp.screenshot({ path: SHOT + 's1-plan-switcher' + sf + '.png' });
+  await tab(sp, '배정표'); await bad(sp, 'plan ' + scheme); await sp.screenshot({ path: SHOT + 's1-plan-switcher' + sf + '.png' });
   await sp.locator('button[data-fk=tsw]').first().click(); await sp.screenshot({ path: SHOT + 's2-team-menu' + sf + '.png' }); await dlgBtn(sp, '닫기');
   await plist(sp); await bad(sp, 'people list ' + scheme); await sp.screenshot({ path: SHOT + 's3-people-list' + sf + '.png' });
   await sp.locator('button[data-fk="tcard:t_media"]').click(); await bad(sp, 'team detail ' + scheme); await sp.screenshot({ path: SHOT + 's4-team-detail' + sf + '.png' });
   await sp.evaluate(() => window.scrollTo(0, document.body.scrollHeight - 1400)); await sp.screenshot({ path: SHOT + 's5-temps' + sf + '.png' });
   await tab(sp, '설정'); await bad(sp, 'settings ' + scheme); await sp.screenshot({ path: SHOT + 's6-settings' + sf + '.png' });
   await tab(sp, '못 하는 날'); await bad(sp, 'off ' + scheme);
-  await tab(sp, '순번표'); await sp.locator('button.slot').first().click(); await bad(sp, 'slot dialog ' + scheme); await sp.screenshot({ path: SHOT + 's7-slot-dialog' + sf + '.png' });
+  await tab(sp, '배정표'); await sp.locator('button.slot').first().click(); await bad(sp, 'slot dialog ' + scheme); await sp.screenshot({ path: SHOT + 's7-slot-dialog' + sf + '.png' });
   ok(sp.errs.length === 0, 'no errors (shots ' + scheme + ')', sp.errs);
 }
 await browser.close(); srv.close();

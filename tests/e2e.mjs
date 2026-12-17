@@ -30,19 +30,19 @@ ok(await until(async () => (await lp.locator('#syncline').innerText().catch(() =
 ok(store.get('leaders/u1') === undefined, 'sample is not uploaded');
 
 /* ===== 2. 새로 시작 -> 팀 만들기 -> 클라우드에 올라감 ===== */
-await tab(lp, '순번표');
+await tab(lp, '배정표');
 await click(lp, '새로 시작'); await lp.waitForSelector('dialog[open]'); await click(lp, '새로 시작', 'dialog[open]');
 await tab(lp, '설정');
-await lp.locator('#teamName').fill('미디어팀'); await lp.locator('#teamName').blur();
-for (const r of ['자막', '카메라', '음향']) { await lp.locator('#newRole').fill(r); await lp.locator('#newRole').press('Enter'); }
+await lp.locator('#teamName').fill('운영팀'); await lp.locator('#teamName').blur();
+for (const r of ['접수', '안내', '촬영']) { await lp.locator('#newRole').fill(r); await lp.locator('#newRole').press('Enter'); }
 await tab(lp, '팀원');
 await bulkAdd(lp, NAMES.join('\n'));
-ok(await until(() => { const d = store.get('leaders/u1'); return d && cj('u1').members.length === 8 && cj('u1').team === '미디어팀'; }, 6000), 'new team is saved to leaders/u1 (debounced)');
+ok(await until(() => { const d = store.get('leaders/u1'); return d && cj('u1').members.length === 8 && cj('u1').team === '운영팀'; }, 6000), 'new team is saved to leaders/u1 (debounced)');
 ok((await lp.locator('#syncline').innerText()) === '저장했어요' || await until(async () => (await lp.locator('#syncline').innerText()) === '저장했어요'), 'status after save');
 const rev1 = store.get('leaders/u1').rev;
 
 /* ===== 3. 시간·장소 설정, 마감, 링크 만들기 ===== */
-await tab(lp, '설정'); await lp.locator('#tStart').fill('09:00'); await lp.locator('#tEnd').fill('12:00'); await lp.locator('#place').fill('본당 2층 미디어실'); await lp.locator('#place').blur();
+await tab(lp, '설정'); await lp.locator('#tStart').fill('09:00'); await lp.locator('#tEnd').fill('12:00'); await lp.locator('#place').fill('2층 회의실'); await lp.locator('#place').blur();
 await tab(lp, '못 하는 날');
 await lp.locator('#deadline').fill('2026-12-20');
 await click(lp, '링크 만들기');
@@ -50,13 +50,13 @@ ok(await until(async () => !!(await gs(lp)).polls['2027-01']), 'poll created in 
 const st0 = await gs(lp); const pid = st0.polls['2027-01'].id;
 ok(/^[A-Za-z0-9]{24}$/.test(pid), 'pollId 24 alnum', pid);
 const pdoc = store.get('polls/' + pid);
-ok(pdoc && pdoc.owner === 'u1' && pdoc.status === 'open' && pdoc.dates.length === 5 && pdoc.deadline === '2026-12-20' && pdoc.closesAt.$ts === Date.UTC(2026, 11, 21) - 9 * 3600e3 && pdoc.time.start === '09:00' && pdoc.place === '본당 2층 미디어실' && Object.keys(pdoc.members).length === 8, 'poll doc content', JSON.stringify(pdoc));
+ok(pdoc && pdoc.owner === 'u1' && pdoc.status === 'open' && pdoc.dates.length === 5 && pdoc.deadline === '2026-12-20' && pdoc.closesAt.$ts === Date.UTC(2026, 11, 21) - 9 * 3600e3 && pdoc.time.start === '09:00' && pdoc.place === '2층 회의실' && Object.keys(pdoc.members).length === 8, 'poll doc content', JSON.stringify(pdoc));
 const link = await lp.locator('#linkbox').inputValue();
 ok(link === base + 'r/#' + pid, 'link built from location', link);
 await click(lp, '링크와 문구 복사');
 ok(await until(async () => !!(await lp.evaluate(() => window.__copied))), 'copy');
 const share = await lp.evaluate(() => window.__copied);
-ok(share === `[미디어팀] 1월 봉사 날짜를 알려 주세요\n12/20(일)까지 답해 주세요\n${link}`, 'share text', share);
+ok(share === `[운영팀] 1월에 안 되는 날을 알려 주세요\n12/20(일)까지 답해 주세요\n${link}`, 'share text', share);
 
 /* ===== 4. 팀원이 답한다 -> 팀장에게 도착 ===== */
 const M1 = await device(browser, store);
@@ -85,7 +85,7 @@ ok((await gs(lp)).answerInfo['2027-01'][mid].edited === true && (await lp.locato
 ok(store.docs.size > 0 && [...store.docs.keys()].filter(k => k.includes('/responses/')).length === 1, 'edit replaced the same response doc');
 
 /* ===== 5. 자동 배정이 답을 피함 ===== */
-await tab(lp, '순번표'); await click(lp, '자동으로 짜기');
+await tab(lp, '배정표'); await click(lp, '자동으로 짜기');
 const planned = await gs(lp);
 const busy = Object.entries(planned.plan).filter(([d, e]) => Object.values(e).some(a => a.some(s => s.m === mid))).map(([d]) => d);
 ok(!busy.includes(dateBtns[1]) && !busy.includes(dateBtns[2]), 'auto assign avoids the answered days', busy);
@@ -111,14 +111,14 @@ await sleep(400);
 ok((await gs(lp)).seen[pid][m2id] === store.get(`polls/${pid}/responses/${m2id}`).at.$ts, 'no reapply loop (seen equals server time)');
 
 /* ===== 7. 이미 배정된 사람이 못 하는 날로 바뀜 -> 충돌 표시 ===== */
-await tab(lp, '순번표'); await click(lp, '자동으로 짜기');
+await tab(lp, '배정표'); await click(lp, '자동으로 짜기');
 const pl2 = await gs(lp);
 const assignedOn = Object.entries(pl2.plan).flatMap(([d, e]) => Object.values(e).flatMap(a => a.filter(s => s.m).map(s => [d, s.m])));
 const [cd, cm] = assignedOn.find(([d, m]) => m !== mid && m !== m2id);
 const mname = NAMES[pl2.members.findIndex(m => m.id === cm)];
 await m1.getByRole('button', { name: '다른 사람 이름으로 답하기' }).click();
 await m1.locator('.nm', { hasText: mname }).click(); await m1.waitForSelector('table.cal'); await m1.locator(`[data-date="${cd}"]`).click(); await m1.click('#sendbtn'); await m1.waitForSelector('h1:has-text("답을 보냈어요")');
-ok(await until(async () => (await lp.locator('main').innerText()).includes('겹치는 자리가 1곳 있어요')), 'conflict count at top of 순번표');
+ok(await until(async () => (await lp.locator('main').innerText()).includes('겹치는 자리가 1곳 있어요')), 'conflict count at top of 배정표');
 ok((await lp.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) === 1, 'warning on slot');
 await click(lp, '자동으로 짜기');
 ok(!(await lp.locator('main').innerText()).includes('겹치는 자리'), 're-run clears conflict');
@@ -154,16 +154,16 @@ ok((await lp.locator('button[data-fk^="pign:"]').count()) === 1, 'undo brings th
 await lp.locator('button[data-fk^="pign:"]').click();
 ok((await lp.locator('button[data-fk^="pign:"]').count()) === 0, 'ignore removes it');
 
-/* ===== 9. 순번 확정 -> 팀원이 내 날짜를 본다 ===== */
-await tab(lp, '순번표'); await click(lp, '자동으로 짜기');
-await click(lp, '순번 확정하고 올리기');
+/* ===== 9. 배정 확정 -> 팀원이 내 날짜를 본다 ===== */
+await tab(lp, '배정표'); await click(lp, '자동으로 짜기');
+await click(lp, '배정 확정하고 올리기');
 await lp.waitForSelector('dialog[open]'); const vac1 = (await lp.locator('dialog[open]').innerText()).includes('그래도 올릴까요?');
-await lp.waitForSelector('dialog[open]:has-text("순번을 올렸어요")');
+await lp.waitForSelector('dialog[open]:has-text("배정을 올렸어요")');
 ok(store.get('polls/' + pid).status === 'confirmed', 'poll confirmed');
 const confirmed = store.get('polls/' + pid);
 ok(Object.keys(confirmed.assignments).length >= 1 && Object.values(confirmed.assignments).every(l => l.every(a => a.role && a.memberId && a.name)), 'assignments uploaded');
 const pubText = (await lp.locator('dialog[open] .pre').innerText());
-ok(pubText === `[미디어팀] 1월 순번이 나왔어요. 링크에서 내 날짜를 확인하고 달력에 넣어 주세요.\n${link}`, 'publish copy text', pubText);
+ok(pubText === `[운영팀] 1월 배정이 나왔어요. 링크에서 내 날짜를 확인하고 달력에 넣어 주세요.\n${link}`, 'publish copy text', pubText);
 await click(lp, '문구 복사', 'dialog[open]');
 // 팀원 보기
 const someDuty = Object.entries(confirmed.assignments)[0]; const dutyMember = someDuty[1][0];
@@ -172,35 +172,35 @@ await mv.goto(link); await mv.waitForSelector('.nm');
 await mv.locator('.nm', { hasText: dutyMember.name }).click(); await mv.waitForSelector('.day.mine');
 ok((await mv.locator('.duty').first().innerText()).includes(dutyMember.role), 'member sees own duty with role');
 const gl = new URL(await mv.locator('.duty a').first().getAttribute('href'));
-ok(gl.searchParams.get('text') === `미디어팀 봉사 (${dutyMember.role})` && gl.searchParams.get('dates').includes('T090000/') && gl.searchParams.get('location') === '본당 2층 미디어실', 'google link title/time/place', gl.href);
-// 이름이 없는 새 사람은 봉사 없음
+ok(gl.searchParams.get('text') === `운영팀 · ${dutyMember.role}` && gl.searchParams.get('dates').includes('T090000/') && gl.searchParams.get('location') === '2층 회의실', 'google link title/time/place', gl.href);
+// 이름이 없는 새 사람은 맡은 자리 없음
 await mv.getByRole('button', { name: '이름 다시 고르기' }).click(); await mv.click('#addopen'); await mv.fill('#newname', '구경꾼'); await mv.click('#newok');
-ok((await mv.locator('main').innerText()).includes('이번 달은 봉사가 없어요.'), 'no duty message');
+ok((await mv.locator('main').innerText()).includes('이번 달은 맡은 자리가 없어요.'), 'no duty message');
 const MVs = await device(browser, store, {}); // 이전 응답 시도: 확정 뒤에는 답 불가
 // 확정 뒤 응답은 규칙이 막는다
 const late = await m4.evaluate(async () => 1);
 // 같은 날 두 역할: 직접 만든 문서로 확인
-store.docs.set('polls/PAIRPAIRPAIRPAIRPAIRPAIR', { data: { owner: 'u1', team: '미디어팀', month: '2027-01', dates: ['2027-01-03'], deadline: null, closesAt: null, members: { a: '가나' }, status: 'confirmed', assignments: { '2027-01-03': [{ role: '자막', memberId: 'a', name: '가나' }, { role: '음향', memberId: 'a', name: '가나' }] }, time: null, place: '', updatedAt: { $ts: 1 } }, version: 1 });
+store.docs.set('polls/PAIRPAIRPAIRPAIRPAIRPAIR', { data: { owner: 'u1', team: '운영팀', month: '2027-01', dates: ['2027-01-03'], deadline: null, closesAt: null, members: { a: '가나' }, status: 'confirmed', assignments: { '2027-01-03': [{ role: '접수', memberId: 'a', name: '가나' }, { role: '촬영', memberId: 'a', name: '가나' }] }, time: null, place: '', updatedAt: { $ts: 1 } }, version: 1 });
 await mv.goto(base + 'r/#PAIRPAIRPAIRPAIRPAIRPAIR'); await mv.waitForSelector('.nm'); await mv.locator('.nm', { hasText: '가나' }).click(); await mv.waitForSelector('.day.mine');
-ok((await mv.locator('.duty').count()) === 1 && (await mv.locator('.duty').innerText()).includes('자막, 음향'), 'two roles on one day merge into one entry');
+ok((await mv.locator('.duty').count()) === 1 && (await mv.locator('.duty').innerText()).includes('접수, 촬영'), 'two roles on one day merge into one entry');
 const dlp = mv.waitForEvent('download'); await mv.click('#icsbtn'); const dl = await dlp; const body = (await import('node:fs')).readFileSync(await dl.path(), 'utf8');
-ok((body.match(/BEGIN:VEVENT/g) || []).length === 1 && body.includes('SUMMARY:미디어팀 봉사 (자막\\, 음향)') && body.includes('DTSTART;VALUE=DATE:20270103'), 'ics: one event, roles escaped, all-day when no time');
+ok((body.match(/BEGIN:VEVENT/g) || []).length === 1 && body.includes('SUMMARY:운영팀 · 접수\\, 촬영') && body.includes('DTSTART;VALUE=DATE:20270103'), 'ics: one event, roles escaped, all-day when no time');
 
 /* ===== 10. 확정 뒤 수정 -> 다시 올리기 ===== */
 await lp.bringToFront(); await click(lp, '닫기', 'dialog[open]').catch(() => {});
 await lp.waitForFunction(() => !document.querySelector('dialog[open]'));
-ok(!(await lp.locator('main').innerText()).includes('올린 순번과 달라요. 바뀐'), 'no change banner right after publishing');
+ok(!(await lp.locator('main').innerText()).includes('올린 배정과 달라요. 바뀐'), 'no change banner right after publishing');
 const slotBtn = lp.locator('.slot').first(); await slotBtn.click();
 const cands = lp.locator('dialog[open] .cand'); const cn = await cands.count();
 let swapped = false;
 for (let i = 0; i < cn && !swapped; i++) { const t = await cands.nth(i).innerText(); const cur = await slotBtn.innerText(); if (!cur.includes(t.split('\n')[0])) { await cands.nth(i).click(); swapped = true; } }
-ok(swapped && (await lp.locator('main').innerText()).includes('올린 순번과 달라요'), 'edit after confirm shows 올린 순번과 달라요');
+ok(swapped && (await lp.locator('main').innerText()).includes('올린 배정과 달라요'), 'edit after confirm shows 올린 배정과 달라요');
 const changedNames = await lp.evaluate(() => window.__rota.changedPeople('2027-01'));
-await click(lp, '바뀐 순번 다시 올리기');
+await click(lp, '바뀐 배정 다시 올리기');
 await lp.waitForSelector('dialog[open]'); if ((await lp.locator('dialog[open]').innerText()).includes('그래도 올릴까요')) await lp.locator('dialog[open] button', { hasText: /^올리기$/ }).click();
-await lp.waitForSelector('dialog[open]:has-text("순번을 올렸어요")');
+await lp.waitForSelector('dialog[open]:has-text("배정을 올렸어요")');
 const t2 = await lp.locator('dialog[open] .pre').innerText();
-ok(t2.includes('순번이 바뀌었어요') && t2.includes('바뀐 사람: ' + changedNames.join(', ')) && changedNames.length >= 1 && changedNames.length <= 2, 're-upload text lists only changed people', t2);
+ok(t2.includes('배정이 바뀌었어요') && t2.includes('바뀐 사람: ' + changedNames.join(', ')) && changedNames.length >= 1 && changedNames.length <= 2, 're-upload text lists only changed people', t2);
 await click(lp, '닫기', 'dialog[open]');
 ok(JSON.stringify(store.get('polls/' + pid).assignments) === JSON.stringify((await lp.evaluate(() => window.__rota.buildAssignments('2027-01')))), 'poll assignments equal current plan');
 // 답 다시 받기 (마감 지남 경고)
@@ -236,27 +236,27 @@ await lp.evaluate(() => window.__rota.flush()); await until(async () => (await l
 const L2 = await device(browser, store, { user: U1 }); const lp2 = L2.page;
 await lp2.goto(base); await lp2.waitForSelector('h1');
 ok(await until(async () => JSON.parse(JSON.stringify((await gs(lp2)).members)).length === 9), 'second device loads cloud data automatically (not dirty)');
-await lp2.evaluate(() => {}); await tab(lp2, '설정'); await lp2.locator('#teamName').fill('찬양팀'); await lp2.locator('#teamName').blur();
-ok(await until(() => cj('u1').team === '찬양팀', 6000), 'device 2 saved');
-await tab(lp, '설정'); await lp.locator('#teamName').fill('미디어팀2'); await lp.locator('#teamName').blur();
+await lp2.evaluate(() => {}); await tab(lp2, '설정'); await lp2.locator('#teamName').fill('공연팀'); await lp2.locator('#teamName').blur();
+ok(await until(() => cj('u1').team === '공연팀', 6000), 'device 2 saved');
+await tab(lp, '설정'); await lp.locator('#teamName').fill('운영팀2'); await lp.locator('#teamName').blur();
 ok(await until(async () => (await lp.locator('dialog[open]').count()) === 1 && (await lp.locator('dialog[open]').innerText()).includes('이 폰 자료') , 8000), 'conflict dialog appears when another device wrote');
 const ct = await lp.locator('dialog[open]').innerText();
-ok(ct.includes('미디어팀2') && ct.includes('찬양팀') && /팀원 \d+명/.test(ct) && ct.includes('마지막으로 바꾼 때'), 'dialog shows team, member count and time of both', ct);
-ok(cj('u1').team === '찬양팀', 'cloud not overwritten before choosing');
+ok(ct.includes('운영팀2') && ct.includes('공연팀') && /팀원 \d+명/.test(ct) && ct.includes('마지막으로 바꾼 때'), 'dialog shows team, member count and time of both', ct);
+ok(cj('u1').team === '공연팀', 'cloud not overwritten before choosing');
 await click(lp, '저장된 자료 쓰기', 'dialog[open]');
-ok((await gs(lp)).team === '찬양팀' && (await lp.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('rota.backup.')))), 'chose cloud; local backed up');
-await tab(lp, '설정'); await lp.locator('#teamName').fill('미디어팀'); await lp.locator('#teamName').blur();
-await until(() => cj('u1').team === '미디어팀', 6000);
+ok((await gs(lp)).team === '공연팀' && (await lp.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('rota.backup.')))), 'chose cloud; local backed up');
+await tab(lp, '설정'); await lp.locator('#teamName').fill('운영팀'); await lp.locator('#teamName').blur();
+await until(() => cj('u1').team === '운영팀', 6000);
 await lp2.close();
 
 /* ===== 13. 오프라인 ===== */
 await lp.evaluate(() => { window.__fbOffline = true; });
-await lp.locator('#teamName').fill('미디어팀 오프'); await lp.locator('#teamName').blur();
+await lp.locator('#teamName').fill('운영팀 오프'); await lp.locator('#teamName').blur();
 ok(await until(async () => (await lp.locator('#syncline').innerText().catch(() => '')) === '인터넷이 끊겨 이 폰에만 있어요', 8000), 'offline message shown');
-ok(JSON.parse(await lp.evaluate(() => localStorage.getItem('rota.v1'))).teams[0].team === '미디어팀 오프', 'still saved locally');
+ok(JSON.parse(await lp.evaluate(() => localStorage.getItem('rota.v1'))).teams[0].team === '운영팀 오프', 'still saved locally');
 await lp.evaluate(() => { window.__fbOffline = false; });
 await lp.locator('button[data-fk=retry]').click();
-ok(await until(async () => (await lp.locator('#syncline').innerText().catch(() => '')) === '저장했어요', 6000) && cj('u1').team === '미디어팀 오프', 'retry saves after reconnect');
+ok(await until(async () => (await lp.locator('#syncline').innerText().catch(() => '')) === '저장했어요', 6000) && cj('u1').team === '운영팀 오프', 'retry saves after reconnect');
 const M5 = await device(browser, store); await M5.page.evaluate(() => { window.__fbOffline = true; }).catch(() => {});
 await M5.page.addInitScript(() => { window.__fbOffline = true; }); await M5.page.goto(link);
 ok(await until(async () => (await M5.page.locator('main').innerText()).includes('인터넷에 연결되어 있지 않아요')), 'member offline message');
@@ -276,7 +276,7 @@ await mv.evaluate(h => { location.hash = h; }, pid); ok(await until(async () => 
 /* ===== 15. 계정 바꾸기 ===== */
 await tab(lp, '설정'); await click(lp, '로그아웃'); await lp.waitForSelector('dialog[open]'); await click(lp, '남기기', 'dialog[open]');
 ok(await until(async () => (await lp.locator('main').innerText()).includes('구글로 로그인')), 'logout keeps local data');
-ok((await gs(lp)).team === '미디어팀 오프', 'local data kept after logout');
+ok((await gs(lp)).team === '운영팀 오프', 'local data kept after logout');
 const before = JSON.stringify(store.get('leaders/u1'));
 await lp.evaluate(() => { window.__nextSignIn = { uid: 'u2', email: 'other@example.com' }; });
 await lp.locator('button[data-fk=signin]').click();
@@ -291,7 +291,7 @@ ok(await until(async () => (await lp.locator('main').innerText()).includes('구�
 // 다시 u1 로그인: 이 폰은 비어 있고 클라우드에 있음 -> 불러옴
 await lp.evaluate(() => { window.__nextSignIn = { uid: 'u1', email: 'leader@example.com' }; });
 await lp.locator('button[data-fk=signin]').click();
-ok(await until(async () => (await gs(lp)).team === '미디어팀 오프'), 'sign in again loads the saved data');
+ok(await until(async () => (await gs(lp)).team === '운영팀 오프'), 'sign in again loads the saved data');
 
 /* ===== 16. 첫 로그인 충돌 (로컬에도 자료, 클라우드에도 자료) ===== */
 const L3 = await device(browser, store); const lp3 = L3.page;
@@ -302,8 +302,8 @@ await lp3.evaluate(() => { window.__nextSignIn = { uid: 'u1', email: 'leader@exa
 await lp3.locator('button[data-fk=signin]').click();
 await lp3.waitForSelector('dialog[open]');
 const d3 = await lp3.locator('dialog[open]').innerText();
-ok(d3.includes('내 폰 팀') && d3.includes('미디어팀 오프') && d3.includes('이 폰 자료') && d3.includes('저장된 자료'), 'first sign-in with both sides shows choice dialog', d3);
-ok(cj('u1').team === '미디어팀 오프', 'nothing overwritten silently');
+ok(d3.includes('내 폰 팀') && d3.includes('운영팀 오프') && d3.includes('이 폰 자료') && d3.includes('저장된 자료'), 'first sign-in with both sides shows choice dialog', d3);
+ok(cj('u1').team === '운영팀 오프', 'nothing overwritten silently');
 await click(lp3, '이 폰 자료 쓰기', 'dialog[open]');
 ok(await until(() => cj('u1').team === '내 폰 팀', 6000), 'chosen local data uploaded');
 await lp3.close();
@@ -311,7 +311,7 @@ await lp3.close();
 /* ===== 17. 링크 만들기는 로그인이 필요 ===== */
 const L4 = await device(browser, store); const lp4 = L4.page;
 await lp4.goto(base); await lp4.waitForSelector('.sample'); await click(lp4, '새로 시작'); await click(lp4, '새로 시작', 'dialog[open]');
-await tab(lp4, '설정'); await lp4.locator('#newRole').fill('자막'); await lp4.locator('#newRole').press('Enter'); await tab(lp4, '팀원'); await bulkAdd(lp4, '가나\n다라');
+await tab(lp4, '설정'); await lp4.locator('#newRole').fill('접수'); await lp4.locator('#newRole').press('Enter'); await tab(lp4, '팀원'); await bulkAdd(lp4, '가나\n다라');
 await tab(lp4, '못 하는 날'); await click(lp4, '링크 만들기');
 ok((await lp4.locator('dialog[open]').innerText()).includes('로그인이 필요해요'), 'link needs login -> sends to sign-in');
 await lp4.close();

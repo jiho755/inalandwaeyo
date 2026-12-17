@@ -12,11 +12,11 @@ const plist = async p => { await tab(p, '팀원'); const b = p.locator('button[d
 const SHOT = '/home/claude/rota/shots3/';
 const blank = () => ({ off: {}, answered: {}, deadline: {}, needBy: {}, extra: {}, removed: {}, plan: {}, polls: {}, seen: {}, answerInfo: {}, pending: {}, published: {}, weekdays: [0], time: null, place: '' });
 const PID = 'OldPollAAAAAAAAAAAAAAAAAA';
-const v1 = () => ({ ...blank(), team: '미디어팀', roles: [{ id: 'r1', name: '자막', need: 1 }, { id: 'r2', name: '카메라', need: 1 }], members: [{ id: 'm1', name: '가나', roleIds: ['r1', 'r2'] }, { id: 'm2', name: '다라', roleIds: ['r1', 'r2'] }, { id: 'm3', name: '마바', roleIds: ['r1'] }], month: '2027-01',
+const v1 = () => ({ ...blank(), team: '운영팀', roles: [{ id: 'r1', name: '접수', need: 1 }, { id: 'r2', name: '안내', need: 1 }], members: [{ id: 'm1', name: '가나', roleIds: ['r1', 'r2'] }, { id: 'm2', name: '다라', roleIds: ['r1', 'r2'] }, { id: 'm3', name: '마바', roleIds: ['r1'] }], month: '2027-01',
   polls: { '2027-01': { id: PID, status: 'open' } }, seen: { [PID]: { m1: 1700000000000 } }, answered: { '2027-01': ['m1'] }, off: { m1: ['2027-01-10'] }, deadline: { '2027-01': '2026-12-25' },
-  answerInfo: { '2027-01': { m1: { at: 1700000000000, edited: false } } }, published: { '2027-01': { assignments: { '2027-01-03': [{ role: '자막', memberId: 'm2', name: '다라' }] }, at: 1700000000001 } },
+  answerInfo: { '2027-01': { m1: { at: 1700000000000, edited: false } } }, published: { '2027-01': { assignments: { '2027-01-03': [{ role: '접수', memberId: 'm2', name: '다라' }] }, at: 1700000000001 } },
   plan: { '2027-01-03': { r1: [{ m: 'm2', lock: true }], r2: [{ m: null, lock: false }] } } });
-const pollDoc = () => ({ owner: 'u1', team: '미디어팀', month: '2027-01', dates: ['2027-01-03', '2027-01-10', '2027-01-17', '2027-01-24', '2027-01-31'], deadline: '2026-12-25', closesAt: { $ts: Date.UTC(2026, 11, 26) - 9 * 3600e3 }, members: { m1: '가나', m2: '다라', m3: '마바' }, status: 'open', assignments: {}, time: null, place: '', updatedAt: { $ts: 1 } });
+const pollDoc = () => ({ owner: 'u1', team: '운영팀', month: '2027-01', dates: ['2027-01-03', '2027-01-10', '2027-01-17', '2027-01-24', '2027-01-31'], deadline: '2026-12-25', closesAt: { $ts: Date.UTC(2026, 11, 26) - 9 * 3600e3 }, members: { m1: '가나', m2: '다라', m3: '마바' }, status: 'open', assignments: {}, time: null, place: '', updatedAt: { $ts: 1 } });
 const rawJson = JSON.stringify(v1());
 
 /* ===== A. 이 폰 자료 옮기기 (v1 -> v2) ===== */
@@ -25,7 +25,7 @@ const rawJson = JSON.stringify(v1());
   await d.ctx.addInitScript(j => { if (!localStorage.getItem('rota.v1')) localStorage.setItem('rota.v1', j); }, rawJson);
   await p.goto(base); await p.waitForSelector('h1');
   let r = await root(p);
-  ok(r.v === 2 && r.teams.length === 1 && r.teams[0].team === '미디어팀' && r.teams[0].members.map(m => m.id).join() === 'm1,m2,m3', 'local v1 becomes one team, member ids unchanged');
+  ok(r.v === 2 && r.teams.length === 1 && r.teams[0].team === '운영팀' && r.teams[0].members.map(m => m.id).join() === 'm1,m2,m3', 'local v1 becomes one team, member ids unchanged');
   const t = r.teams[0];
   ok(t.polls['2027-01'].id === PID && t.seen[PID].m1 === 1700000000000 && t.published['2027-01'].assignments['2027-01-03'][0].memberId === 'm2' && t.answerInfo['2027-01'].m1.at === 1700000000000 && t.off.m1[0] === '2027-01-10' && t.deadline['2027-01'] === '2026-12-25', 'poll, seen, published, answers kept losslessly');
   ok(t.members.every(m => m.personId) && r.people.length === 3, 'every member has a person');
@@ -43,13 +43,13 @@ const store = makeStore();
 store.putLeader('u1', v1(), 1); store.docs.set('polls/' + PID, { data: pollDoc(), version: 1 });
 const L = await device(browser, store, { w: 390, h: 844, user: { uid: 'u1', email: 'leader@example.com' } }); const lp = L.page;
 await lp.goto(base); await lp.waitForSelector('h1');
-ok(await until(async () => (await root(lp)).teams.length === 1 && (await root(lp)).teams[0].team === '미디어팀' && (await lp.locator('#syncline').innerText().catch(() => '')) === '저장했어요'), 'cloud v1 is loaded as one team');
+ok(await until(async () => (await root(lp)).teams.length === 1 && (await root(lp)).teams[0].team === '운영팀' && (await lp.locator('#syncline').innerText().catch(() => '')) === '저장했어요'), 'cloud v1 is loaded as one team');
 ok(JSON.parse(store.get('leaders/u1').json).members?.length === 3, 'cloud still holds the old shape until something changes');
 // 새 팀 추가 -> 보고 있는 팀을 바꿔요
-await tab(lp, '팀원'); await lp.locator('button[data-fk=teamadd]').click(); await lp.fill('#newTeamName', '찬양팀'); await lp.locator('#copyRoles').selectOption({ label: '미디어팀의 역할 가져오기' }); await dlgBtn(lp, '팀 만들기');
+await tab(lp, '팀원'); await lp.locator('button[data-fk=teamadd]').click(); await lp.fill('#newTeamName', '공연팀'); await lp.locator('#copyRoles').selectOption({ label: '운영팀의 역할 가져오기' }); await dlgBtn(lp, '팀 만들기');
 ok(await until(async () => (await root(lp)).teams.length === 2), 'team added'); 
 let rt = await root(lp); const choirId = rt.teams[1].id;
-ok(rt.cur === choirId && rt.teams[1].roles.map(x => x.name).join() === '자막,카메라' && rt.teams[1].roles[0].id !== 'r1', 'new team shows, roles copied with new ids');
+ok(rt.cur === choirId && rt.teams[1].roles.map(x => x.name).join() === '접수,안내' && rt.teams[1].roles[0].id !== 'r1', 'new team shows, roles copied with new ids');
 ok(await until(() => { const j = JSON.parse(store.get('leaders/u1').json); return j.v === 2 && j.teams.length === 2; }, 7000), 'cloud json becomes v2 with both teams');
 const M = await device(browser, store, { w: 390, h: 844 }); const mp = M.page;
 await mp.goto(base + 'r/#' + PID); await mp.waitForSelector('.nm');
@@ -63,7 +63,7 @@ ok(rt.teams[0].answerInfo['2027-01'].m3 && rt.teams[0].seen[PID].m3, 'seen/answe
 await sleep(2500);
 const w0 = store.writes.length;
 await lp.locator('button[data-fk=tsw]').first().click().catch(() => {});
-await tab(lp, '순번표'); await lp.locator('button[data-fk=tsw]').first().click(); await lp.locator('dialog[open] .cand', { hasText: '미디어팀' }).click();
+await tab(lp, '배정표'); await lp.locator('button[data-fk=tsw]').first().click(); await lp.locator('dialog[open] .cand', { hasText: '운영팀' }).click();
 await lp.locator('button[data-fk=mnext]').click(); await lp.locator('button[data-fk=mprev]').click(); await lp.locator('button[data-fk=mprev]').click();
 await sleep(3500);
 ok(store.writes.length === w0, 'switching team or month causes no cloud write', store.writes.slice(w0).map(x => x.path));

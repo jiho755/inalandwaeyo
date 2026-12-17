@@ -22,10 +22,10 @@ async function run(scheme) {
   await p.goto(base); await p.waitForSelector('.sample');
   await p.screenshot({ path: SHOT + 'l-1-sample' + sfx + '.png' });
   await p.locator('main button', { hasText: '새로 시작' }).first().click(); await p.locator('dialog[open] button', { hasText: '새로 시작' }).click();
-  await tab(p, '설정'); await p.locator('#teamName').fill('미디어팀'); await p.locator('#teamName').blur();
-  for (const r of ['자막', '카메라', '음향']) { await p.locator('#newRole').fill(r); await p.locator('#newRole').press('Enter'); }
+  await tab(p, '설정'); await p.locator('#teamName').fill('운영팀'); await p.locator('#teamName').blur();
+  for (const r of ['접수', '안내', '촬영']) { await p.locator('#newRole').fill(r); await p.locator('#newRole').press('Enter'); }
   await tab(p, '팀원'); await bulkAdd(p, '김서연\n이도윤\n박지우\n최민준\n정하은\n강현우');
-  await tab(p, '설정'); await p.locator('#tStart').fill('09:00'); await p.locator('#tEnd').fill('12:00'); await p.locator('#place').fill('본당 2층 미디어실'); await p.locator('#place').blur();
+  await tab(p, '설정'); await p.locator('#tStart').fill('09:00'); await p.locator('#tEnd').fill('12:00'); await p.locator('#place').fill('2층 회의실'); await p.locator('#place').blur();
   await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + 'l-2-team' + sfx + '.png' }); await audit(p, 'team ' + scheme);
   ok(!(await p.evaluate(() => document.body.innerText)).split('\n').includes('null'), 'team ' + scheme + ': null 글자가 안 보임');
   await tab(p, '못 하는 날'); await p.locator('#deadline').fill('2026-12-20');
@@ -42,16 +42,16 @@ async function run(scheme) {
   await until(async () => (await p.locator('main').innerText()).includes('목록에 없는 이름'));
   await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + 'l-4-off-link' + sfx + '.png' }); await audit(p, 'off ' + scheme);
   await p.evaluate(() => window.scrollTo(0, 560)); await p.screenshot({ path: SHOT + 'l-5-off-responses' + sfx + '.png' });
-  await tab(p, '순번표'); await p.locator('button', { hasText: '자동으로 짜기' }).first().click(); await p.screenshot({ path: SHOT + 'l-6-plan' + sfx + '.png' }); await audit(p, 'plan ' + scheme);
-  await p.locator('button', { hasText: '순번 확정하고 올리기' }).click(); await p.waitForSelector('dialog[open]'); await p.screenshot({ path: SHOT + 'l-7-publish-dlg' + sfx + '.png' });
-  const dl = (await p.locator('dialog[open]').innerText()); if (dl.includes('그래도')) { await p.locator('dialog[open] button', { hasText: /^올리기$/ }).click(); await p.waitForSelector('dialog[open]:has-text("순번을 올렸어요")'); await p.screenshot({ path: SHOT + 'l-8-published-dlg' + sfx + '.png' }); }
+  await tab(p, '배정표'); await p.locator('button', { hasText: '자동으로 짜기' }).first().click(); await p.screenshot({ path: SHOT + 'l-6-plan' + sfx + '.png' }); await audit(p, 'plan ' + scheme);
+  await p.locator('button', { hasText: '배정 확정하고 올리기' }).click(); await p.waitForSelector('dialog[open]'); await p.screenshot({ path: SHOT + 'l-7-publish-dlg' + sfx + '.png' });
+  const dl = (await p.locator('dialog[open]').innerText()); if (dl.includes('그래도')) { await p.locator('dialog[open] button', { hasText: /^올리기$/ }).click(); await p.waitForSelector('dialog[open]:has-text("배정을 올렸어요")'); await p.screenshot({ path: SHOT + 'l-8-published-dlg' + sfx + '.png' }); }
   await p.locator('dialog[open] button', { hasText: '닫기' }).click(); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
   await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + 'l-9-plan-confirmed' + sfx + '.png' });
   await m.reload(); await m.waitForSelector('h1'); await m.getByRole('button', { name: '다른 사람이에요' }).click().catch(() => {}); await m.waitForSelector('.nm'); const first = (await store.get('polls/' + pid).assignments); const who = Object.values(first)[0][0].name;
   await m.locator('.nm', { hasText: who }).click(); await m.waitForSelector('.day.mine'); await m.screenshot({ path: SHOT + 'm-4-mine' + sfx + '.png' });
   ok(p.errs.length === 0 && m.errs.length === 0 && m2.errs.length === 0, 'no console errors ' + scheme, [p.errs, m.errs, m2.errs]);
   // 360
-  await p.setViewportSize({ width: 360, height: 800 }); for (const t of ['설정', '팀원', '못 하는 날', '순번표']) { await tab(p, t); await audit(p, t + ' @360 ' + scheme); }
+  await p.setViewportSize({ width: 360, height: 800 }); for (const t of ['설정', '팀원', '못 하는 날', '배정표']) { await tab(p, t); await audit(p, t + ' @360 ' + scheme); }
   await m.setViewportSize({ width: 360, height: 800 }); await audit(m, 'member mine @360 ' + scheme);
 }
 await run('light'); await run('dark');

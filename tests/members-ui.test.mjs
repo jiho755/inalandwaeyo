@@ -7,7 +7,7 @@ const root = p => p.evaluate(() => JSON.parse(JSON.stringify(window.__rota.getRo
 const dlgBtn = (p, t) => p.locator('dialog[open] button', { hasText: t }).first().click();
 const SHOT = '/home/claude/rota/shots4/';
 const ROLES = ['자막', '카메라', '음향', '조명', '송출', '촬영', '진행', '기타'];
-const mkTeam = (n, roleN = 3, long = false) => ({ id: 't1', team: '미디어팀', month: '2027-01', gone: [], temps: [], off: {}, answered: {}, deadline: {}, needBy: {}, extra: {}, removed: {}, plan: {}, polls: {}, seen: {}, answerInfo: {}, pending: {}, published: {}, weekdays: [0], time: null, place: '',
+const mkTeam = (n, roleN = 3, long = false) => ({ id: 't1', team: '운영팀', month: '2027-01', gone: [], temps: [], off: {}, answered: {}, deadline: {}, needBy: {}, extra: {}, removed: {}, plan: {}, polls: {}, seen: {}, answerInfo: {}, pending: {}, published: {}, weekdays: [0], time: null, place: '',
   roles: ROLES.slice(0, roleN).map((r, i) => ({ id: 'r' + i, name: r, need: 1 })),
   members: Array.from({ length: n }, (_, i) => ({ id: 'm' + i, name: (long && i % 5 === 0 ? '아주아주길고긴이름의팀원' : '팀원') + String.fromCharCode(0xAC00 + i * 7) + i, roleIds: i % 7 === 0 ? [] : i % 3 === 0 ? ROLES.slice(0, roleN).map((_, k) => 'r' + k) : ['r' + (i % roleN)], personId: 'p' + i })) });
 const openTeam = async (p, n, roleN, long) => { await p.evaluate(r => window.__rota.setRoot(r), { v: 2, cur: 't1', teams: [mkTeam(n, roleN, long)], people: [] }); await tab(p, '팀원'); const b = p.locator('button[data-fk=pback]'); if (await b.count()) await b.click(); await p.locator('button[data-fk="tcard:t1"]').click(); };
@@ -41,7 +41,7 @@ let m3n = (await root(p)).teams[0].members.find(m => m.id === m3.id);
 ok(m3n.name === '새이름' && m3n.roleIds.includes('r2') !== m3.roleIds.includes('r2'), 'save applies name and roles');
 ok((await p.evaluate(() => window.__rota.hist())) === hb + 1, 'save is ONE undo step');
 await p.evaluate(() => window.__rota.undoLast && 0);
-await tab(p, '순번표'); await p.locator('button[data-fk=undo]').click(); await tab(p, '팀원');
+await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click(); await tab(p, '팀원');
 m3n = (await root(p)).teams[0].members.find(m => m.id === m3.id);
 ok(m3n.name === m3.name && JSON.stringify(m3n.roleIds) === JSON.stringify(m3.roleIds), 'one undo restores both name and roles');
 // 이름 겹침
@@ -68,7 +68,7 @@ await p.locator('button[data-fk="rf:r1"]').click(); ok((await p.locator('.mrow')
 await p.locator('button[data-fk="rf:all"]').click(); await p.fill('#msearch', '이어서'); ok((await p.locator('.mrow').count()) === 1, 'search narrows the list'); 
 await tab(p, '설정'); await tab(p, '팀원'); await p.locator('button[data-fk="tcard:t1"]').click().catch(() => {});
 ok((await p.locator('#msearch').inputValue().catch(() => '')) === '' && (await p.locator('.rfilter .chip[aria-pressed=true]').first().innerText().catch(() => '전체')) === '전체', 'search and filter reset after leaving the screen');
-// 임시 봉사자 행
+// 임시 멤버 행
 await p.locator('button[data-fk=tmpadd]').click(); await p.fill('#tmpName', '손님'); await p.locator('dialog[open] button[data-fk^="td:"]').first().click(); await p.locator('dialog[open] button[data-fk="tr:r0"]').click(); await dlgBtn(p, '추가');
 const tr = p.locator('.mrow[data-fk^="tedit:"]'); const th = await tr.first().evaluate(e => Math.round(e.getBoundingClientRect().height));
 ok((await tr.count()) === 1 && th <= 46 && (await tr.first().innerText()).includes('손님') && /\d+\/\d+/.test(await tr.first().innerText()), 'temp is one row: name, dates, roles', th);
