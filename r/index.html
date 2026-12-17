@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>봉사 날짜 답하기</title>
+<meta name="claude:search" content="A short page a church team member opens from a KakaoTalk link to answer which volunteer days they cannot serve. You pick your name, tap the days you cannot do on a real month calendar, and send. After the leader confirms the rota you see your own duties and can add them to Google or iPhone calendar. Plain white ground, deep plum, large calendar cells.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:title" content="봉사 날짜 답하기">
+<meta property="og:description" content="안 되는 날을 달력에서 눌러 보내 주세요. 로그인 없이 바로 답할 수 있어요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+:root{
+  color-scheme: light dark;
+  --bg: light-dark(#fffdfc, #1a1418);
+  --surface: light-dark(#ffffff, #241c22);
+  --soft: light-dark(#f8f2f5, #2f252c);
+  --line: light-dark(#e6dae1, #463843);
+  --text: light-dark(#2b1b26, #f5ecf1);
+  --muted: light-dark(#6a5864, #c5b4be);
+  --plum: light-dark(#5b2a4e, #e6bddb);
+  --plum-fill: light-dark(#5b2a4e, #d9a5c9);
+  --on-plum: light-dark(#ffffff, #2b1025);
+  --plum-soft: light-dark(#f2e6ee, #3d2837);
+  --acc-bg: light-dark(#fff1bd, #4b3b0c);
+  --acc-line: light-dark(#e0b43a, #b08b2c);
+  --acc-ink: light-dark(#6b4700, #ffd966);
+  --focus: light-dark(#a56a00, #ffd966);
+  --sun: light-dark(#b3261e, #ff9d96);
+  --sat: light-dark(#1d5fae, #8fc2ff);
+}
+:root[data-theme=light]{ color-scheme: light; }
+:root[data-theme=dark]{ color-scheme: dark; }
+*{ box-sizing:border-box; }
+html{ -webkit-text-size-adjust:100%; }
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:"IBM Plex Sans KR","Gowun Dodum","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+  font-size:16px; line-height:1.5; overflow-wrap:anywhere;
+}
+button,input,textarea{ font:inherit; color:inherit; }
+:focus-visible{ outline:3px solid var(--focus); outline-offset:2px; }
+h1,h2,h3,p{ margin:0; }
+.app{ min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; max-width:520px; margin:0 auto; }
+main{ flex:1; padding:20px 16px 24px; min-width:0; }
+h1{ font-size:24px; line-height:1.3; font-weight:600; color:var(--plum); }
+.sub{ font-size:15px; color:var(--muted); margin-top:4px; }
+.sub.attn{ color:var(--acc-ink); }
+.lead{ margin-top:16px; font-weight:500; }
+.btn{
+  min-height:44px; padding:0 16px; border-radius:12px; border:1px solid var(--line); background:var(--surface);
+  cursor:pointer; font-weight:500; display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; color:var(--plum);
+}
+.btn.fill{ background:var(--plum-fill); color:var(--on-plum); border-color:transparent; font-weight:600; }
+.btn.big{ min-height:52px; width:100%; font-size:17px; }
+.btn.wide{ width:100%; }
+.btn.link{ border-color:transparent; background:none; text-decoration:underline; text-underline-offset:3px; padding:0 8px; }
+.btn:disabled{ opacity:.55; cursor:default; }
+svg.ic{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+.card{ background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:14px; margin-top:16px; }
+.card h2{ font-size:17px; font-weight:600; }
+.row{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+.row .btn{ flex:1 1 120px; }
+input[type=text]{
+  width:100%; min-height:48px; padding:8px 12px; font-size:16px; background:var(--surface); border:1px solid var(--line); border-radius:12px;
+}
+.names{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:12px; }
+.nm{ min-height:52px; padding:6px 12px; border-radius:12px; border:1px solid var(--line); background:var(--surface); cursor:pointer; text-align:left; display:flex; flex-direction:column; justify-content:center; font-weight:500; }
+.nm .t{ font-size:13px; font-weight:400; color:var(--muted); }
+.nm.done{ background:var(--soft); }
+.hint{ font-size:14px; color:var(--muted); }
+.hint.attn{ color:var(--acc-ink); }
+.err{ background:var(--acc-bg); color:var(--acc-ink); border-radius:10px; padding:8px 12px; font-size:14px; margin-top:10px; }
+/* calendar */
+table.cal{ width:100%; border-collapse:separate; border-spacing:2px; table-layout:fixed; margin-top:12px; }
+.cal th{ font-size:14px; font-weight:600; padding:6px 0; text-align:center; }
+.cal td{ padding:0; height:58px; vertical-align:top; }
+.cal .sun{ color:var(--sun); }
+.cal .sat{ color:var(--sat); }
+.day{ width:100%; height:58px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; border-radius:10px; border:1px solid transparent; background:none; line-height:1.25; padding:0; font-size:16px; }
+.day .n{ display:flex; align-items:center; gap:2px; }
+.day .l{ font-size:13px; font-weight:500; min-height:16px; display:flex; align-items:center; gap:1px; white-space:nowrap; }
+button.day.svc{ background:var(--plum-soft); font-weight:700; cursor:pointer; border-color:var(--line); }
+button.day.svc .l{ color:var(--plum); }
+button.day.svc[aria-pressed=true]{ background:var(--plum-fill); border-color:transparent; }
+button.day.svc[aria-pressed=true] .n, button.day.svc[aria-pressed=true] .l{ color:var(--on-plum); }
+.day.mine{ background:var(--plum-fill); border-color:transparent; font-weight:700; }
+.day.mine .n, .day.mine .l{ color:var(--on-plum); }
+.day.other{ background:var(--soft); }
+.day.other .l{ color:var(--muted); }
+.cal td:not(.sun):not(.sat) .day.svc:not([aria-pressed=true]) .n{ color:var(--text); }
+.sumline{ margin-top:8px; font-weight:500; min-height:24px; }
+.bar{ position:sticky; bottom:0; z-index:5; background:var(--bg); border-top:1px solid var(--line); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
+.bar:empty{ display:none; }
+.duty{ padding:10px 0; border-top:1px solid var(--line); display:grid; gap:6px; }
+.duty:first-of-type{ border-top:0; }
+.duty .d{ font-weight:600; }
+.duty .m{ font-size:14px; color:var(--muted); }
+details{ margin-top:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+summary{ min-height:48px; padding:10px 14px; cursor:pointer; font-weight:600; display:flex; align-items:center; }
+.all{ padding:0 14px 12px; }
+.all .dd{ padding:8px 0; border-top:1px solid var(--line); }
+.all .dd h3{ font-size:15px; font-weight:600; }
+.all .dd p{ font-size:15px; }
+.all .me{ font-weight:700; color:var(--plum); }
+.sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+@media (prefers-reduced-motion: no-preference){
+  .btn,.day,.nm{ transition:background-color .15s, border-color .15s, color .15s; }
+}
+@media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <main id="main" tabindex="-1"></main>
+  <div class="bar" id="bar"></div>
+</div>
+<script src="../vendor/firebase-member.js"></script>
+<script>
+(() => {
+'use strict';
+const FIREBASE_CONFIG = { apiKey: 'AIzaSyB35CvsePk3-lMS9IXX_bRMWxJjHOnkh54', authDomain: 'service-rota-f45ef.firebaseapp.com', projectId: 'service-rota-f45ef', storageBucket: 'service-rota-f45ef.firebasestorage.app', messagingSenderId: '544560953810', appId: '1:544560953810:web:858a02f22e0b4adb1af00b' };
+const KEY = 'rotaMember.v1';
+const DOWS = ['일', '월', '화', '수', '목', '금', '토'];
+const DOWF = DOWS.map(x => x + '요일');
+const IN_KAKAO = /KAKAOTALK/i.test(navigator.userAgent || '');
+
+/* ---------- local dates ---------- */
+const pad = n => String(n).padStart(2, '0');
+const ymd = (y, m, d) => y + '-' + pad(m) + '-' + pad(d);
+const parseD = s => { const a = s.split('-').map(Number); return { y: a[0], m: a[1], d: a[2] }; };
+const parseM = s => { const a = s.split('-').map(Number); return { y: a[0], m: a[1] }; };
+const dowOf = s => { const p = parseD(s); return new Date(p.y, p.m - 1, p.d).getDay(); };
+const daysIn = (y, m) => new Date(y, m, 0).getDate();
+const todayStr = () => { const n = new Date(); return ymd(n.getFullYear(), n.getMonth() + 1, n.getDate()); };
+const dayDiff = (a, b) => { const x = parseD(a), y = parseD(b); return Math.round((Date.UTC(y.y, y.m - 1, y.d) - Date.UTC(x.y, x.m - 1, x.d)) / 864e5); };
+const shortD = s => { const p = parseD(s); return p.m + '/' + p.d + '(' + DOWS[dowOf(s)] + ')'; };
+const longD = s => { const p = parseD(s); return p.m + '월 ' + p.d + '일 ' + DOWF[dowOf(s)]; };
+const compact = s => s.replace(/-/g, '');
+const nextDay = s => { const p = parseD(s); const d = new Date(p.y, p.m - 1, p.d + 1); return ymd(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
+
+/* ---------- backend (Firestore Lite). The only place that touches Firebase. ---------- */
+const backend = (() => {
+  let F = null, db = null;
+  const init = () => {
+    F = window.__FB_OVERRIDE || window.FB;
+    if (!F) throw Object.assign(new Error('sdk'), { code: 'sdk' });
+    if (!db) db = F.getFirestore(F.initializeApp(FIREBASE_CONFIG));
+  };
+  const withTimeout = (p, ms) => new Promise((res, rej) => {
+    const t = setTimeout(() => rej(Object.assign(new Error('timeout'), { code: 'network' })), ms || 12000);
+    p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); });
+  });
+  const norm = e => {
+    const c = String((e && e.code) || '');
+    const code = /permission-denied/.test(c) ? 'permission-denied' : /unavailable|network|deadline|cancelled|failed-precondition|aborted/.test(c) || (e && (e.message === 'timeout' || /Failed to fetch|NetworkError|Load failed|network/i.test(String(e.message)))) ? 'network' : c === 'sdk' ? 'sdk' : 'error';
+    return Object.assign(new Error(code), { code });
+  };
+  return {
+    async pollGet(id) {
+      try {
+        init();
+        const snap = await withTimeout(F.getDoc(F.doc(db, 'polls', id)));
+        if (!snap.exists()) return null;
+        const d = snap.data();
+        return {
+          team: String(d.team || ''), month: d.month, dates: (d.dates || []).slice().sort(), deadline: d.deadline || null,
+          closesAtMs: d.closesAt && typeof d.closesAt.toMillis === 'function' ? d.closesAt.toMillis() : null,
+          members: Object.keys(d.members || {}).map(k => ({ id: k, name: d.members[k] })), status: d.status === 'confirmed' ? 'confirmed' : 'open',
+          assignments: d.assignments || {}, time: d.time || null, place: d.place || ''
+        };
+      } catch (e) { throw norm(e); }
+    },
+    async answerSet(pollId, rid, name, off) {
+      try {
+        init();
+        await withTimeout(F.setDoc(F.doc(db, 'polls', pollId, 'responses', rid), { name, off, at: F.serverTimestamp() }));
+      } catch (e) { throw norm(e); }
+    }
+  };
+})();
+
+/* ---------- ids ---------- */
+const ALNUM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+function randomAlnum(n) {
+  let out = '';
+  while (out.length < n) {
+    const b = crypto.getRandomValues(new Uint8Array(n * 2));
+    for (let i = 0; i < b.length && out.length < n; i++) if (b[i] < 248) out += ALNUM[b[i] % 62];
+  }
+  return out;
+}
+const newRid = () => 'new_' + randomAlnum(20);
+
+/* ---------- device memory (own answers per poll) ---------- */
+function readMine() { try { const t = localStorage.getItem(KEY); const o = t && JSON.parse(t); return o && typeof o === 'object' && o.polls ? o : { polls: {} }; } catch (e) { return { polls: {} }; } }
+function writeMine(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } }
+const mineFor = pid => (readMine().polls[pid] || { last: null, answers: {} });
+function rememberAnswer(pid, rid, name, off) {
+  const o = readMine(); const p = o.polls[pid] || { last: null, answers: {} };
+  p.answers[rid] = { name, off, at: Date.now() }; p.last = rid; o.polls[pid] = p; writeMine(o);
+}
+function rememberLast(pid, rid) { const o = readMine(); const p = o.polls[pid] || { last: null, answers: {} }; p.last = rid; o.polls[pid] = p; writeMine(o); }
+
+/* ---------- calendar model ---------- */
+function calendarModel(month) {
+  const p = parseM(month), first = new Date(p.y, p.m - 1, 1).getDay(), n = daysIn(p.y, p.m), cells = [];
+  for (let i = 0; i < first; i++) cells.push(null);
+  for (let d = 1; d <= n; d++) cells.push(d);
+  while (cells.length % 7) cells.push(null);
+  const weeks = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return { first, days: n, weeks };
+}
+
+/* ---------- calendar links / ics ---------- */
+const eventTitle = (team, role) => team + ' 봉사 (' + role + ')';
+function googleLink(o) {
+  let dates;
+  if (o.time) dates = compact(o.date) + 'T' + o.time.start.replace(':', '') + '00/' + compact(o.date) + 'T' + o.time.end.replace(':', '') + '00';
+  else dates = compact(o.date) + '/' + compact(nextDay(o.date));
+  const p = parseD(o.date);
+  let u = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(eventTitle(o.team, o.role)) + '&dates=' + dates + '&ctz=Asia%2FSeoul&details=' + encodeURIComponent(p.m + '월 ' + p.d + '일 ' + o.role + ' 봉사예요.');
+  if (o.place) u += '&location=' + encodeURIComponent(o.place);
+  return u;
+}
+const icsEsc = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+function foldLine(line) {
+  const enc = new TextEncoder(), out = []; let cur = '', bytes = 0;
+  for (const ch of line) {
+    const b = enc.encode(ch).length;
+    if (bytes + b > 75) { out.push(cur); cur = ' ' + ch; bytes = 1 + b; } else { cur += ch; bytes += b; }
+  }
+  out.push(cur);
+  return out;
+}
+function hash36(s) { let h = 5381; for (const ch of s) h = ((h * 33) ^ ch.codePointAt(0)) >>> 0; return h.toString(36); }
+function buildIcs(o) {
+  const now = o.now || new Date();
+  const stamp = now.getUTCFullYear() + pad(now.getUTCMonth() + 1) + pad(now.getUTCDate()) + 'T' + pad(now.getUTCHours()) + pad(now.getUTCMinutes()) + pad(now.getUTCSeconds()) + 'Z';
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//rota//member//KO', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-TIMEZONE:Asia/Seoul',
+    'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE'];
+  const mid = String(o.memberId || 'x').replace(/[^A-Za-z0-9]/g, '');
+  o.duties.forEach(du => {
+    const p = parseD(du.date);
+    L.push('BEGIN:VEVENT', 'UID:rota-' + hash36(o.team) + '-' + compact(du.date) + '-' + mid + '@rota.local', 'DTSTAMP:' + stamp);
+    if (o.time) L.push('DTSTART;TZID=Asia/Seoul:' + compact(du.date) + 'T' + o.time.start.replace(':', '') + '00', 'DTEND;TZID=Asia/Seoul:' + compact(du.date) + 'T' + o.time.end.replace(':', '') + '00');
+    else L.push('DTSTART;VALUE=DATE:' + compact(du.date), 'DTEND;VALUE=DATE:' + compact(nextDay(du.date)));
+    L.push('SUMMARY:' + icsEsc(eventTitle(o.team, du.role)));
+    if (o.place) L.push('LOCATION:' + icsEsc(o.place));
+    L.push('DESCRIPTION:' + icsEsc(p.m + '월 ' + p.d + '일 ' + du.role + ' 봉사예요.'),
+      'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc('내일 봉사가 있어요.'), 'END:VALARM', 'END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  return L.flatMap(foldLine).join('\r\n') + '\r\n';
+}
+function saveFile(name, text, mime) {
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.rel = 'noopener';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/* ---------- app state ---------- */
+const app = { pollId: null, data: null, screen: 'loading', meId: null, pendingName: '', off: new Set(), sending: false, failed: false, error: '', search: '', addOpen: false, newName: '', nameError: '', askRemember: true, saveErr: '', linkBox: false, notice: '' };
+
+const $ = id => document.getElementById(id);
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'value') e.value = v;
+    else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  kids.flat(Infinity).forEach(c => { if (c == null || c === false) return; e.append(c instanceof Node ? c : document.createTextNode(String(c))); });
+  return e;
+}
+function xIcon() {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = '<path d="M6 6l12 12M18 6L6 18"/>';
+  return s;
+}
+
+const member = id => app.data.members.find(m => m.id === id);
+const meName = () => app.meId && member(app.meId) ? member(app.meId).name : app.pendingName;
+const myAnswer = () => app.meId ? (mineFor(app.pollId).answers[app.meId] || null) : null;
+const isClosed = () => !!(app.data.closesAtMs && Date.now() >= app.data.closesAtMs);
+const monthNum = () => parseM(app.data.month).m;
+const titleText = () => '[' + app.data.team + '] ' + monthNum() + '월 봉사';
+function myDuties() {
+  if (!app.meId) return [];
+  const out = [], as = app.data.assignments || {};
+  Object.keys(as).sort().forEach(d => {
+    const roles = (as[d] || []).filter(a => a.memberId === app.meId).map(a => a.role);
+    if (roles.length) out.push({ date: d, role: roles.join(', ') });
+  });
+  return out;
+}
+function deadlineText() {
+  const dl = app.data.deadline;
+  if (!dl) return { t: '', attn: false };
+  if (isClosed()) return { t: '마감이 지났어요', attn: true };
+  const left = dayDiff(todayStr(), dl);
+  return { t: shortD(dl) + '까지 답해 주세요' + (left === 0 ? ' · 오늘 마감이에요' : ''), attn: left === 0 };
+}
+
+/* ---------- navigation ---------- */
+function route() {
+  const known = !!myAnswer();
+  if (app.data.status === 'confirmed') app.screen = 'mine';
+  else if (isClosed()) app.screen = known ? 'done' : 'closed';
+  else if (known) app.screen = 'done';
+  else {
+    app.off = new Set(); app.screen = 'pick';
+  }
+  app.error = ''; app.failed = false; app.saveErr = ''; app.linkBox = false; app.notice = '';
+  render(); window.scrollTo(0, 0);
+}
+function choose(id) { app.meId = id; app.pendingName = ''; rememberLast(app.pollId, id); route(); }
+function chooseNew(raw) {
+  const name = raw.trim();
+  if (name.length < 1 || name.length > 20) { app.nameError = '이름은 1자에서 20자까지 적어 주세요.'; render(); return; }
+  const ex = app.data.members.find(m => m.name === name);
+  if (ex) { choose(ex.id); return; }
+  const prev = Object.entries(mineFor(app.pollId).answers).find(([rid, a]) => rid.startsWith('new_') && a.name === name);
+  app.meId = prev ? prev[0] : newRid(); app.pendingName = name; route();
+}
+function toWho() { app.screen = 'who'; app.meId = null; app.pendingName = ''; app.askRemember = false; app.search = ''; app.addOpen = false; app.nameError = ''; render(); window.scrollTo(0, 0); }
+
+function pollIdFromHash() { const id = (location.hash || '').replace(/^#/, ''); return /^[A-Za-z0-9]{20,40}$/.test(id) ? id : null; }
+async function boot() {
+  app.pollId = pollIdFromHash(); app.data = null; app.meId = null; app.pendingName = '';
+  if (!app.pollId) { app.screen = 'invalid'; render(); return; }
+  app.screen = 'loading'; render();
+  const pid = app.pollId;
+  try {
+    const d = await backend.pollGet(pid);
+    if (pid !== app.pollId) return;
+    if (!d) { app.screen = 'gone'; render(); return; }
+    app.data = d;
+  } catch (e) { if (pid === app.pollId) { app.screen = e.code === 'network' ? 'offline' : 'loadfail'; render(); } return; }
+  app.screen = 'who'; app.askRemember = true; render();
+}
+window.addEventListener('hashchange', boot);
+
+async function recheck(sentName) {
+  // after a rejected write: find out what changed, keep the chosen days
+  const pid = app.pollId;
+  let d;
+  try { d = await backend.pollGet(pid); } catch (e) { return 'network'; }
+  if (!d) { app.screen = 'gone'; render(); return 'gone'; }
+  const before = app.data; app.data = d;
+  if (d.status === 'confirmed') { app.screen = 'mine'; render(); return 'confirmed'; }
+  if (d.closesAtMs && Date.now() >= d.closesAtMs) { app.screen = 'closed'; render(); return 'closed'; }
+  const set = new Set(d.dates);
+  app.off = new Set([...app.off].filter(x => set.has(x)));
+  const rid = app.meId;
+  if (!rid.startsWith('new_') && !d.members.some(m => m.id === rid)) return 'members';
+  if (!rid.startsWith('new_') && member(rid).name !== sentName) return 'members';
+  if (JSON.stringify(before.dates) !== JSON.stringify(d.dates)) return 'dates';
+  // nothing else explains the refusal: the server clock says it closed (this phone's clock may be behind)
+  if (d.closesAtMs) { app.screen = 'closed'; render(); return 'closed'; }
+  return 'other';
+}
+async function send() {
+  if (app.sending) return;
+  app.sending = true; app.error = ''; paintBar();
+  const rid = app.meId, name = meName().trim(), off = [...app.off].sort();
+  try {
+    await backend.answerSet(app.pollId, rid, name, off);
+    rememberAnswer(app.pollId, rid, name, off);
+    app.sending = false; app.failed = false; app.screen = 'done'; render(); window.scrollTo(0, 0);
+  } catch (e) {
+    app.sending = false; app.failed = true;
+    if (e.code === 'permission-denied') {
+      const r = await recheck(name);
+      if (['gone', 'confirmed', 'closed'].includes(r)) return;
+      app.error = r === 'members' ? '명단이 바뀌었어요. 이름을 다시 골라 주세요. 고른 날은 그대로 있어요.' : r === 'dates' ? '봉사 날짜가 바뀌었어요. 달력을 다시 확인하고 보내 주세요.' : r === 'network' ? '인터넷이 불안정해요. 고른 날은 그대로 있어요. 잠시 뒤에 다시 눌러 주세요.' : '보내지 못했어요. 고른 날은 그대로 있어요. 다시 눌러 주세요.';
+      app.failed = r !== 'members';
+    } else app.error = e.code === 'network' ? '인터넷이 불안정해서 보내지 못했어요. 고른 날은 그대로 있어요. 연결을 확인하고 다시 눌러 주세요.' : '보내지 못했어요. 고른 날은 그대로 있어요. 잠시 뒤에 다시 눌러 주세요.';
+    render();
+  }
+}
+
+/* ---------- calendar element ---------- */
+function buildCalendar(month, opt) {
+  const model = calendarModel(month), p = parseM(month);
+  const t = h('table', { class: 'cal' });
+  t.append(h('caption', { class: 'sr', text: p.m + '월 달력' }));
+  t.append(h('thead', {}, h('tr', {}, DOWS.map((d, i) => h('th', { scope: 'col', class: i === 0 ? 'sun' : i === 6 ? 'sat' : '', abbr: DOWF[i], text: d })))));
+  const tb = h('tbody');
+  model.weeks.forEach(w => tb.append(h('tr', {}, w.map((d, i) => {
+    const cls = i === 0 ? 'sun' : i === 6 ? 'sat' : '';
+    if (d == null) return h('td', { class: cls });
+    const date = ymd(p.y, p.m, d), isSvc = opt.svc.has(date);
+    const n = h('span', { class: 'n', text: String(d) });
+    if (opt.mode === 'pick' && isSvc) {
+      const btn = h('button', { type: 'button', class: 'day svc', 'data-date': date, 'aria-pressed': 'false' });
+      btn.addEventListener('click', () => opt.onToggle(date, btn));
+      opt.paint(btn, date);
+      return h('td', { class: cls }, btn);
+    }
+    if (opt.mode === 'mine') {
+      const duty = opt.mine.get(date);
+      if (duty) return h('td', { class: cls }, h('div', { class: 'day mine', 'data-date': date }, n, h('span', { class: 'l', text: '내 봉사' }), h('span', { class: 'sr', text: ', ' + duty })));
+      if (isSvc) return h('td', { class: cls }, h('div', { class: 'day other', 'data-date': date }, n, h('span', { class: 'l', text: '봉사' })));
+    }
+    return h('td', { class: cls }, h('div', { class: 'day', 'data-date': date }, n, h('span', { class: 'l' })));
+  }))));
+  t.append(tb);
+  return t;
+}
+function paintDay(btn, date, on) {
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  btn.setAttribute('aria-label', longD(date) + (on ? ', 안 돼요' : ', 봉사 날'));
+  btn.replaceChildren(h('span', { class: 'n' }, on ? xIcon() : null, String(parseD(date).d)),
+    h('span', { class: 'l', text: on ? '안 돼요' : '봉사' }));
+}
+
+/* ---------- screens ---------- */
+function head(sub, attn) { return h('header', {}, h('h1', { text: titleText() }), sub ? h('p', { class: 'sub' + (attn ? ' attn' : ''), text: sub }) : null); }
+function msgScreen(title, text, btn) {
+  return h('div', {}, h('h1', { text: title }), h('p', { class: 'sub', style: 'margin-top:8px', text: text }), btn || null);
+}
+
+function viewWho() {
+  const d = app.data, root = h('div');
+  const dl = deadlineText();
+  root.append(head(d.status === 'confirmed' ? '순번이 정해졌어요. 이름을 골라 내 봉사를 확인해 보세요.' : dl.t, d.status !== 'confirmed' && dl.attn));
+  const last = mineFor(app.pollId).last;
+  let rem = null;
+  if (app.askRemember && last) {
+    const a = mineFor(app.pollId).answers[last], m = member(last);
+    const nm = m ? m.name : a ? a.name : null;
+    if (nm && (m || last.startsWith('new_'))) rem = { id: last, name: nm };
+  }
+  if (rem) root.append(h('section', { class: 'card' }, h('h2', { text: rem.name + ' 님이 맞으신가요?' }),
+    h('div', { class: 'row' }, h('button', { class: 'btn fill', text: '네', onclick: () => { if (member(rem.id)) choose(rem.id); else { app.meId = rem.id; app.pendingName = rem.name; rememberLast(app.pollId, rem.id); route(); } } }), h('button', { class: 'btn', text: '다른 사람이에요', onclick: () => { app.askRemember = false; render(); } }))));
+  if (!rem) {
+    const inp = h('input', { type: 'text', id: 'search', placeholder: '이름 찾기', 'aria-label': '이름 찾기', autocomplete: 'off', value: app.search });
+    const list = h('div', { class: 'names' });
+    const paint = () => {
+      const q = app.search.trim();
+      list.replaceChildren();
+      const shown = d.members.filter(m => !q || m.name.includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      shown.forEach(m => list.append(h('button', { type: 'button', class: 'nm', onclick: () => choose(m.id) }, h('span', { text: m.name }))));
+      if (!shown.length) list.append(h('p', { class: 'hint', style: 'grid-column:1/-1', text: '찾는 이름이 없어요. 아래에서 이름을 적어 주세요.' }));
+    };
+    inp.addEventListener('input', () => { app.search = inp.value; paint(); });
+    paint();
+    root.append(h('div', { style: 'margin-top:16px' }, h('label', { class: 'sr', for: 'search', text: '이름 찾기' }), inp), list);
+    const add = h('section', { class: 'card' });
+    if (!app.addOpen) add.append(h('button', { class: 'btn wide', id: 'addopen', text: '목록에 이름이 없어요', onclick: () => { app.addOpen = true; app.nameError = ''; render(); setTimeout(() => { const i = $('newname'); if (i) i.focus(); }, 0); } }));
+    else {
+      const ni = h('input', { type: 'text', id: 'newname', maxlength: '20', placeholder: '이름', 'aria-label': '내 이름', value: app.newName, autocomplete: 'off' });
+      ni.addEventListener('input', () => { app.newName = ni.value; });
+      ni.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); chooseNew(ni.value); } });
+      add.append(h('label', { class: 'hint', for: 'newname', text: '이름을 적어 주세요' }), h('div', { style: 'margin-top:6px' }, ni),
+        app.nameError ? h('p', { class: 'err', role: 'alert', text: app.nameError }) : null,
+        h('button', { class: 'btn fill wide', style: 'margin-top:10px', id: 'newok', text: '이 이름으로 하기', onclick: () => chooseNew(ni.value) }));
+    }
+    root.append(add);
+  }
+  return root;
+}
+
+function pickLabel() { const n = app.off.size, all = app.data.dates.length; return app.failed ? '다시 보내기' : n === 0 ? '다 돼요' : n === all ? '모두 안 돼요로 보내기' : '보내기'; }
+function sumText() { const l = [...app.off].sort(); return l.length ? '안 되는 날: ' + l.map(shortD).join(', ') : '아직 고른 날이 없어요'; }
+let paintBar = () => {};
+
+function viewPick() {
+  const d = app.data, root = h('div');
+  const dl = deadlineText();
+  root.append(h('button', { class: 'btn link', style: 'margin:-8px 0 4px -8px', text: '이름 다시 고르기', onclick: toWho }), head(null));
+  root.append(h('p', { class: 'sub', style: 'margin-top:2px', text: meName() + ' 님' + (dl.t ? ' · ' + dl.t : '') }));
+  if (member(app.meId) && !myAnswer()) root.append(h('p', { class: 'hint', id: 'notknown', style: 'margin-top:6px', text: '이 폰에는 보낸 답이 없어요. 다른 폰에서 보냈다면 다시 보내 주세요. 새 답으로 바뀌어요.' }));
+  root.append(h('p', { class: 'lead', text: '안 되는 날을 눌러 주세요.' }));
+  if (!d.dates.length) { root.append(h('p', { class: 'hint', style: 'margin-top:12px', text: '이 달에는 정해진 봉사 날짜가 없어요.' })); return root; }
+  const sum = h('p', { class: 'sumline', id: 'sumline', 'aria-live': 'polite', text: sumText() });
+  const cal = buildCalendar(d.month, {
+    mode: 'pick', svc: new Set(d.dates),
+    paint: (btn, date) => paintDay(btn, date, app.off.has(date)),
+    onToggle: (date, btn) => {
+      if (app.sending) return;
+      if (app.off.has(date)) app.off.delete(date); else app.off.add(date);
+      paintDay(btn, date, app.off.has(date));
+      sum.textContent = sumText(); paintBar();
+    }
+  });
+  root.append(cal, sum);
+  if (app.error) root.append(h('p', { class: 'err', role: 'alert', text: app.error }));
+  return root;
+}
+
+function viewDone() {
+  const r = myAnswer(), root = h('div');
+  const closed = isClosed();
+  root.append(h('header', {}, h('h1', { text: '답을 보냈어요' }), h('p', { class: 'sub', text: titleText() + ' · ' + meName() + ' 님' })));
+  const off = r ? r.off.filter(x => app.data.dates.includes(x)) : [];
+  root.append(h('section', { class: 'card' }, h('h2', { text: '보낸 내용' }),
+    h('p', { style: 'margin-top:6px', text: off.length ? '안 되는 날: ' + off.map(shortD).join(', ') : '다 돼요' })));
+  if (!closed) {
+    root.append(h('p', { class: 'hint', style: 'margin-top:12px', text: app.data.deadline ? shortD(app.data.deadline) + '까지 고칠 수 있어요.' : '' }),
+      h('button', { class: 'btn fill big', style: 'margin-top:12px', text: '고치기', onclick: () => { app.off = new Set(off); app.error = ''; app.failed = false; app.screen = 'pick'; render(); window.scrollTo(0, 0); } }));
+  } else root.append(h('p', { class: 'err', text: '마감이 지났어요. 바꿀 일이 있으면 팀장님께 말씀해 주세요.' }));
+  root.append(h('button', { class: 'btn link', style: 'margin-top:12px', text: '다른 사람 이름으로 답하기', onclick: toWho }));
+  return root;
+}
+
+function viewClosed() {
+  return h('div', {}, head(meName() ? meName() + ' 님' : ''), h('p', { class: 'err', style: 'margin-top:16px', text: '마감이 지났어요. 바꿀 일이 있으면 팀장님께 말씀해 주세요.' }),
+    h('button', { class: 'btn link', style: 'margin-top:12px', text: '다른 사람 이름으로 보기', onclick: toWho }));
+}
+
+function copyLink() {
+  const url = location.href;
+  const show = () => { app.linkBox = true; render(); setTimeout(() => { const i = $('linkbox'); if (i) { i.focus(); i.select(); } }, 0); };
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) { show(); return; }
+    navigator.clipboard.writeText(url).then(() => { app.notice = '링크를 복사했어요. Safari나 Chrome에 붙여 넣어 주세요.'; render(); }).catch(show);
+  } catch (e) { show(); }
+}
+function viewMine() {
+  const d = app.data, root = h('div'), duties = myDuties();
+  root.append(h('button', { class: 'btn link', style: 'margin:-8px 0 4px -8px', text: '이름 다시 고르기', onclick: toWho }), head(meName() + ' 님'));
+  const mine = new Map(duties.map(x => [x.date, x.role]));
+  root.append(buildCalendar(d.month, { mode: 'mine', svc: new Set(d.dates), mine }));
+  if (!duties.length) root.append(h('p', { class: 'card', text: '이번 달은 봉사가 없어요.' }));
+  else {
+    const card = h('section', { class: 'card' }, h('h2', { text: '내 봉사 ' + duties.length + '번' }));
+    duties.forEach(du => {
+      const meta = [d.time ? d.time.start + '–' + d.time.end : '', d.place].filter(Boolean).join(' · ');
+      card.append(h('div', { class: 'duty' }, h('div', { class: 'd', text: longD(du.date) + ' · ' + du.role }), meta ? h('div', { class: 'm', text: meta }) : null,
+        h('a', { class: 'btn', href: googleLink({ team: d.team, date: du.date, role: du.role, time: d.time, place: d.place }), target: '_blank', rel: 'noopener', text: '구글 캘린더에 넣기', 'aria-label': longD(du.date) + ' 구글 캘린더에 넣기' })));
+    });
+    root.append(card);
+    if (IN_KAKAO) {
+      root.append(h('div', { class: 'card', id: 'kakaonote' }, h('p', { text: 'Safari나 Chrome에서 열면 달력에 넣을 수 있어요' }),
+        h('button', { class: 'btn wide', style: 'margin-top:10px', id: 'copylink', text: '링크 복사', onclick: copyLink }),
+        app.linkBox ? h('input', { type: 'text', id: 'linkbox', readonly: true, value: location.href, 'aria-label': '링크', style: 'margin-top:8px' }) : null,
+        app.notice ? h('p', { class: 'hint', role: 'status', style: 'margin-top:8px', text: app.notice }) : null));
+    } else {
+      root.append(h('button', { class: 'btn fill big', id: 'icsbtn', style: 'margin-top:16px', text: '아이폰 달력에 모두 넣기', onclick: saveIcs }));
+      if (app.saveErr) root.append(h('p', { class: 'err', role: 'alert', text: app.saveErr }));
+    }
+  }
+  const all = h('div', { class: 'all' });
+  Object.keys(d.assignments || {}).sort().forEach(date => {
+    const byRole = new Map();
+    (d.assignments[date] || []).forEach(a => { if (!byRole.has(a.role)) byRole.set(a.role, []); byRole.get(a.role).push(a); });
+    const dd = h('div', { class: 'dd' }, h('h3', { text: longD(date) }));
+    byRole.forEach((list, role) => dd.append(h('p', {}, role + ' ', list.map((a, i) => h('span', { class: a.memberId === app.meId ? 'me' : '' }, (i ? ', ' : '') + a.name)))));
+    all.append(dd);
+  });
+  root.append(h('details', {}, h('summary', { text: '전체 순번 보기' }), all));
+  return root;
+}
+function saveIcs() {
+  app.saveErr = '';
+  try {
+    const d = app.data;
+    saveFile('bongsa-' + d.month + '.ics', buildIcs({ team: d.team, memberId: app.meId, duties: myDuties(), time: d.time, place: d.place }), 'text/calendar');
+  } catch (e) { app.saveErr = '파일을 저장하지 못했어요. 구글 캘린더 버튼을 이용해 주세요.'; render(); }
+}
+
+function render() {
+  const main = $('main'), bar = $('bar'), sy = window.scrollY;
+  bar.replaceChildren();
+  paintBar = () => {};
+  const retry = h('button', { class: 'btn fill', style: 'margin-top:16px', text: '다시 불러오기', onclick: boot });
+  const S = app.screen;
+  if (S === 'loading') { main.replaceChildren(h('p', { class: 'hint', style: 'padding:40px 0;text-align:center', role: 'status', text: '불러오는 중이에요' })); return; }
+  if (S === 'invalid') { main.replaceChildren(msgScreen('링크를 열 수 없어요', '주소가 끝까지 복사되지 않았을 수 있어요. 팀장님께 링크를 다시 받아 주세요.')); return; }
+  if (S === 'gone') { main.replaceChildren(msgScreen('지워진 링크예요', '팀장님이 이 링크를 지웠어요. 새 링크가 필요하면 팀장님께 말씀해 주세요.')); return; }
+  if (S === 'offline') { main.replaceChildren(msgScreen('인터넷에 연결되어 있지 않아요', '연결을 확인하고 다시 불러와 주세요.', retry)); return; }
+  if (S === 'loadfail') { main.replaceChildren(msgScreen('불러오지 못했어요', '잠시 뒤에 다시 시도해 주세요.', retry)); return; }
+  const v = S === 'who' ? viewWho() : S === 'pick' ? viewPick() : S === 'done' ? viewDone() : S === 'closed' ? viewClosed() : viewMine();
+  main.replaceChildren(v);
+  if (S === 'pick' && app.data.dates.length) {
+    const btn = h('button', { type: 'button', class: 'btn fill big', id: 'sendbtn', onclick: send });
+    paintBar = () => { btn.disabled = app.sending; btn.textContent = app.sending ? '보내는 중이에요' : pickLabel(); };
+    paintBar(); bar.append(btn);
+  }
+  window.scrollTo(0, sy);
+}
+
+window.__member = { buildIcs, googleLink, calendarModel, foldLine, getApp: () => app, randomAlnum };
+boot();
+})();
+</script>
+</body>
+</html>

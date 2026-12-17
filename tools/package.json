@@ -1,0 +1,8 @@
+{
+  "name": "service-rota-tools",
+  "private": true,
+  "description": "빌드 전용. 페이지에는 포함되지 않아요.",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "firebase": "13.4.0" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

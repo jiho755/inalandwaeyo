@@ -1,0 +1,158 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+const require = createRequire('/opt/npm-tools/node_modules/');
+export const { chromium } = require('playwright');
+const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
+
+/* ---------- 정적 서버 ---------- */
+export function startServer() {
+  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
+  const srv = http.createServer((req, res) => {
+    let p = decodeURIComponent(req.url.split(/[?#]/)[0]);
+    if (p.endsWith('/')) p += 'index.html';
+    const f = path.join(ROOT, p);
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || f.includes('node_modules') || f.includes('/tests/')) { res.writeHead(404); res.end('no'); return; }
+    res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
+    res.end(fs.readFileSync(f));
+  });
+  return new Promise(r => srv.listen(0, '127.0.0.1', () => r({ srv, base: 'http://127.0.0.1:' + srv.address().port + '/' })));
+}
+
+/* ---------- firestore.rules 를 그대로 옮긴 검사 (이 파일이 계약이에요) ---------- */
+const isInt = v => typeof v === 'number' && Number.isInteger(v);
+const isTs = v => v && typeof v === 'object' && '$ts' in v;
+const isMap = v => v && typeof v === 'object' && !Array.isArray(v) && !('$ts' in v);
+export function makeStore() {
+  const docs = new Map();           // path -> {data, version}
+  const listeners = new Map();      // id -> {page, path}
+  const store = { docs, writes: [], violations: [], failNext: null, nowMs: null, calls: 0, listeners };
+  let reqNow = null; const now = () => store.nowMs ?? reqNow ?? Date.now();
+  const resolve = v => v && typeof v === 'object' ? ('$st' in v ? { $ts: now() } : Array.isArray(v) ? v.map(resolve) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)]))) : v;
+  const hasOnly = (o, keys) => Object.keys(o).every(k => keys.includes(k));
+  const hasAll = (o, keys) => keys.every(k => k in o);
+  const POLL_KEYS = ['owner', 'team', 'month', 'dates', 'deadline', 'closesAt', 'members', 'status', 'assignments', 'time', 'place', 'updatedAt'];
+  function strictPoll(d, uid, tag) {      // 규칙보다 엄격한, 우리 코드가 실제로 보내야 하는 모양
+    const bad = [];
+    if (JSON.stringify(Object.keys(d).sort()) !== JSON.stringify([...POLL_KEYS].sort())) bad.push('keys');
+    if (!(d.deadline === null || /^\d{4}-\d{2}-\d{2}$/.test(d.deadline))) bad.push('deadline');
+    if (!isMap(d.assignments)) bad.push('assignments');
+    if (!(d.time === null || (isMap(d.time) && /^\d{2}:\d{2}$/.test(d.time.start) && /^\d{2}:\d{2}$/.test(d.time.end)))) bad.push('time');
+    if (typeof d.place !== 'string' || d.place.length > 60) bad.push('place');
+    if (!Object.values(d.members).every(n => typeof n === 'string' && n.length >= 1 && n.length <= 20)) bad.push('member names');
+    if (!d.dates.every(x => /^\d{4}-\d{2}-\d{2}$/.test(x) && x.startsWith(d.month))) bad.push('dates');
+    if (d.closesAt !== null) { const p = d.deadline.split('-').map(Number); if (d.closesAt.$ts !== Date.UTC(p[0], p[1] - 1, p[2] + 1) - 9 * 3600e3) bad.push('closesAt kst'); }
+    Object.values(d.assignments).forEach(l => l.forEach(a => { if (!(hasOnly(a, ['role', 'memberId', 'name']) && typeof a.role === 'string' && a.memberId in d.members)) bad.push('assignment shape'); }));
+    if (bad.length) store.violations.push(tag + ': ' + bad.join(','));
+  }
+  function pollOf(id) { const p = docs.get('polls/' + id); return p ? p.data : null; }
+  function check(kind, p, auth, data) {
+    const seg = p.split('/'), leader = !!auth && auth.provider === 'google.com';
+    if (seg[0] === 'leaders' && seg.length === 2) {
+      const own = leader && auth.uid === seg[1];
+      if (kind === 'get' || kind === 'delete') return own;
+      return own && hasOnly(data, ['json', 'rev', 'updatedAt']) && typeof data.json === 'string' && data.json.length < 900000 && isInt(data.rev) && isTs(data.updatedAt) && data.updatedAt.$ts === now();
+    }
+    if (seg[0] === 'polls' && seg.length === 2) {
+      const ex = docs.get(p), mine = leader && ex && ex.data.owner === auth.uid;
+      if (kind === 'get') return true;
+      if (kind === 'list') return !!mine;
+      if (kind === 'delete') return !!mine;
+      const d = data;
+      const valid = leader && d.owner === auth.uid && hasOnly(d, POLL_KEYS) && hasAll(d, ['owner', 'team', 'month', 'dates', 'closesAt', 'members', 'status', 'updatedAt'])
+        && typeof d.team === 'string' && d.team.length <= 40 && typeof d.month === 'string' && /^[0-9]{4}-[0-9]{2}$/.test(d.month)
+        && Array.isArray(d.dates) && d.dates.length >= 1 && d.dates.length <= 31 && (d.closesAt === null || isTs(d.closesAt))
+        && isMap(d.members) && Object.keys(d.members).length <= 200 && ['open', 'confirmed'].includes(d.status) && isTs(d.updatedAt) && d.updatedAt.$ts === now();
+      if (!valid) return false;
+      if (kind === 'create') return /^[A-Za-z0-9]{20,40}$/.test(seg[1]);
+      return !!mine;
+    }
+    if (seg[0] === 'polls' && seg[2] === 'responses' && seg.length === 4) {
+      const pd = pollOf(seg[1]); const rid = seg[3];
+      if (kind === 'get' || kind === 'list' || kind === 'delete') return !!(leader && pd && pd.owner === auth.uid);
+      if (!pd) return false;
+      const d = data;
+      return pd.status === 'open' && (pd.closesAt === null || now() < pd.closesAt.$ts) && hasOnly(d, ['name', 'off', 'at']) && hasAll(d, ['name', 'off', 'at'])
+        && typeof d.name === 'string' && d.name.length >= 1 && d.name.length <= 20 && Array.isArray(d.off) && d.off.length <= 31 && d.off.every(x => pd.dates.includes(x))
+        && isTs(d.at) && d.at.$ts === now() && ((rid in pd.members && pd.members[rid] === d.name) || /^new_[A-Za-z0-9]{20}$/.test(rid));
+    }
+    return false;
+  }
+  function apply(ops, auth) { reqNow = Date.now(); try { return apply0(ops, auth); } finally { reqNow = null; } }
+  function apply0(ops, auth) {
+    // 문서 규칙마다 poll()을 읽으므로 한 요청에서 10개를 넘기면 거절 (규칙 get() 호출 한도 보수적으로)
+    if (ops.filter(o => o.path.includes('/responses/')).length > 10) return { error: 'resource-exhausted' };
+    for (const o of ops) {
+      const ex = docs.get(o.path);
+      const data = o.op === 'set' ? resolve(o.data) : null;
+      const kind = o.op === 'delete' ? 'delete' : ex ? 'update' : 'create';
+      if (!check(kind, o.path, auth, data)) return { error: 'permission-denied' };
+    }
+    for (const o of ops) {
+      const ex = docs.get(o.path);
+      if (o.op === 'delete') docs.delete(o.path);
+      else {
+        const data = resolve(o.data);
+        if (o.path.startsWith('polls/') && o.path.split('/').length === 2) strictPoll(data, auth.uid, 'write ' + o.path);
+        if (o.path.startsWith('leaders/')) { if (Object.keys(data).sort().join() !== 'json,rev,updatedAt') store.violations.push('leader keys'); try { JSON.parse(data.json); } catch (e) { store.violations.push('leader json'); } }
+        if (o.path.includes('/responses/') && Object.keys(data).sort().join() !== 'at,name,off') store.violations.push('response keys');
+        docs.set(o.path, { data, version: (ex ? ex.version : 0) + 1 });
+      }
+      store.writes.push({ op: o.op, path: o.path, uid: auth && auth.uid, data: o.op === 'set' ? resolve(o.data) : null });
+    }
+    notify(ops.map(o => o.path));
+    return {};
+  }
+  function listDocs(colPath) { const n = colPath.split('/').length + 1; return [...docs.entries()].filter(([p]) => p.startsWith(colPath + '/') && p.split('/').length === n).map(([p, v]) => ({ path: p, data: v.data })); }
+  function notify(paths) {
+    for (const [id, l] of listeners) {
+      if (paths.some(p => p.startsWith(l.path + '/'))) pushTo(id, l);
+    }
+  }
+  function pushTo(id, l) { const docsNow = listDocs(l.path); l.page.evaluate(([i, d]) => window.__fbPush && window.__fbPush(i, d), [id, docsNow]).catch(() => {}); }
+  store.handle = async (source, op, a) => {
+    store.calls++;
+    if (store.failNext) { const f = store.failNext; store.failNext = null; return { error: f }; }
+    const auth = a.uid ? { uid: a.uid, provider: a.provider } : null;
+    switch (op) {
+      case 'get': { if (!check('get', a.path, auth)) return { error: 'permission-denied' }; const v = docs.get(a.path); return { value: v ? { data: v.data, version: v.version } : null }; }
+      case 'list': { if (!check('list', a.path.split('/').length === 2 ? a.path : a.path + '/x', auth)) { const seg = a.path.split('/'); if (seg[2] === 'responses') { if (!check('list', a.path + '/x', auth)) return { error: 'permission-denied' }; } else return { error: 'permission-denied' }; } return { value: listDocs(a.path) }; }
+      case 'write': { const r = apply(a.ops, auth); return r.error ? r : { value: null }; }
+      case 'commit': {
+        for (const rd of a.reads) { const v = docs.get(rd.path); if ((v ? v.version : 0) !== rd.version) return { value: { retry: true } }; }
+        const r = apply(a.writes, auth); return r.error ? r : { value: {} };
+      }
+      case 'listen': {
+        if (!check('list', a.path + '/x', auth)) return { error: 'permission-denied' };
+        const l = { page: source.page, path: a.path }; listeners.set(a.id, l); setTimeout(() => pushTo(a.id, l), 0); return { value: null };
+      }
+      case 'unlisten': listeners.delete(a.id); return { value: null };
+    }
+    return { error: 'unimplemented' };
+  };
+  store.get = p => docs.get(p)?.data;
+  store.putLeader = (uid, state, rev = 1) => docs.set('leaders/' + uid, { data: { json: JSON.stringify(state), rev, updatedAt: { $ts: now() } }, version: 1 });
+  return store;
+}
+
+/* ---------- 기기(브라우저 컨텍스트) 하나 ---------- */
+const FAKE = fs.readFileSync(new URL('./fakesdk.js', import.meta.url), 'utf8');
+export async function device(browser, store, { w = 360, h = 800, date = new Date(2026, 11, 17, 12), user = null, sdk = true, ua, colorScheme } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale: 'ko-KR', acceptDownloads: true, userAgent: ua, colorScheme, permissions: [] });
+  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+  if (sdk) {
+    await ctx.exposeBinding('__fbCall', (source, op, a) => store.handle(source, op, a));
+    if (user) await ctx.addInitScript(u => { if (!localStorage.getItem('__fbUser')) localStorage.setItem('__fbUser', JSON.stringify({ uid: u.uid, email: u.email, providerData: [{ providerId: 'google.com' }] })); }, user);
+    await ctx.addInitScript(FAKE);
+  }
+  const page = await ctx.newPage();
+  page.errs = [];
+  page.on('pageerror', e => page.errs.push('pageerror: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error') page.errs.push('console: ' + m.text()); });
+  await page.clock.setFixedTime(date);
+  return { ctx, page };
+}
+let pass = 0, fail = 0;
+export const ok = (c, name, extra) => { if (c) { pass++; console.log('PASS', name); } else { fail++; console.log('FAIL', name, extra === undefined ? '' : (typeof extra === 'string' ? extra : JSON.stringify(extra))); } };
+export const summary = () => { console.log(`\n${pass} passed, ${fail} failed`); return fail; };

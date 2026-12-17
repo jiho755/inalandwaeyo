@@ -1,0 +1,159 @@
+import { chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 6000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(50); } return false; };
+const { srv, base } = await startServer();
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const store = makeStore();
+const txt = (p, s) => p.locator(s).first().innerText();
+const overflow = async (p, name) => { const o = await p.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth })); ok(o.s <= o.c, 'no horizontal overflow @360 ' + name, JSON.stringify(o)); };
+const SHOT = '/home/claude/rota/shots2/';
+const PID = 'MemberTestPoll0123456789';
+const NAMES = ['김서연','이도윤','박지우','최민준','정하은','강현우','윤서아','조은우','한지민','오세훈','서지안','문하준','신예린','권도현','황수아','안유진','송민재','류하윤','홍지호','전다은'];
+const members = Object.fromEntries(NAMES.map((n, i) => ['m' + i, n]));
+const poll = (over = {}) => ({ owner: 'u1', team: '미디어팀', month: '2027-01', dates: ['2027-01-03','2027-01-08','2027-01-10','2027-01-17','2027-01-24','2027-01-31'], deadline: '2026-12-20', closesAt: { $ts: Date.UTC(2026, 11, 21) - 9 * 3600e3 }, members, status: 'open', assignments: {}, time: null, place: '', updatedAt: { $ts: 1 }, ...over });
+const put = (id, d) => store.docs.set('polls/' + id, { data: d, version: 1 });
+put(PID, poll());
+async function mpage(hash = PID, o = {}) { const d = await device(browser, store, { w: 360, h: 800, ...o }); await d.page.goto(base + 'r/' + (hash ? '#' + hash : '')); await d.page.waitForSelector('.nm, .err, h1'); return d.page; }
+/* pure */
+{
+  const page = await mpage();
+  const r = await page.evaluate(() => { const M = window.__member; return { jan: M.calendarModel('2027-01'), feb: M.calendarModel('2026-02'), may: M.calendarModel('2027-05') }; });
+  ok(r.jan.first === 5 && r.jan.weeks.length === 6 && r.jan.weeks[0][5] === 1 && r.jan.weeks[5][0] === 31, '2027-01 model: 1/1 Friday, 6 rows');
+  ok(r.feb.weeks.length === 4 && r.feb.days === 28 && r.feb.weeks[0][0] === 1, '28-day month in 4 rows');
+  ok(r.may.weeks.length === 6 && r.may.first === 6, '6-row month');
+  const ics = await page.evaluate(() => {
+    const M = window.__member;
+    const team = '가나다라마바사아자차카타파하'.repeat(4) + ', 쉼표; 세미콜론\\';
+    return M.buildIcs({ team, memberId: 'm1', name: '김', duties: [{ date: '2027-01-03', role: '자막, 음향;' }, { date: '2027-01-17', role: '카메라' }], time: { start: '09:00', end: '12:00' }, place: '본당, 2층', now: new Date(Date.UTC(2026, 11, 17, 3, 4, 5)) });
+  });
+  const lines = ics.split('\r\n');
+  ok(!/[^\r]\n/.test(ics) && ics.endsWith('\r\n') && lines[lines.length - 1] === '', 'ICS uses CRLF only');
+  ok(lines.every(l => Buffer.byteLength(l) <= 75), 'ICS lines <=75 octets', lines.filter(l => Buffer.byteLength(l) > 75).length);
+  ok(!ics.includes('\uFFFD'), 'no split multibyte char');
+  const unf = ics.replace(/\r\n /g, '');
+  ok(unf.includes('SUMMARY:' + '가나다라마바사아자차카타파하'.repeat(4) + '\\, 쉼표\\; 세미콜론\\\\ 봉사 (자막\\, 음향\\;)'), 'ICS text escaped + unfolds', unf.split('\r\n').find(l => l.startsWith('SUMMARY')));
+  ok(unf.includes('DTSTAMP:20261217T030405Z') && unf.includes('DTSTART;TZID=Asia/Seoul:20270103T090000') && unf.includes('DTEND;TZID=Asia/Seoul:20270103T120000') && unf.includes('TZID:Asia/Seoul') && (unf.match(/BEGIN:VALARM/g) || []).length === 2 && unf.includes('TRIGGER:-P1D'), 'ICS times, TZID, alarms');
+  const uids = unf.match(/UID:[^\r]+/g);
+  const ics2 = await page.evaluate(() => window.__member.buildIcs({ team: '가', memberId: 'm1', duties: [{ date: '2027-01-03', role: 'a' }], time: null, place: '', now: new Date() }));
+  ok(new Set(uids).size === 2 && /UID:rota-[a-z0-9]+-20270103-m1@/.test(uids[0]), 'UIDs unique and ascii', uids.join());
+  ok(ics2.includes('DTSTART;VALUE=DATE:20270103') && ics2.includes('DTEND;VALUE=DATE:20270104'), 'all-day ICS exclusive end');
+  ok(page.errs.length === 0, 'no errors (pure)', page.errs);
+  await page.context().close();
+}
+
+/* contrast */
+{
+  const lum = hex => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const pairs = [['#b3261e', '#fffdfc'], ['#b3261e', '#f2e6ee'], ['#1d5fae', '#fffdfc'], ['#1d5fae', '#f2e6ee'], ['#ff9d96', '#1a1418'], ['#ff9d96', '#3d2837'], ['#8fc2ff', '#1a1418'], ['#8fc2ff', '#3d2837'], ['#ffffff', '#5b2a4e'], ['#2b1025', '#d9a5c9'], ['#6a5864', '#f8f2f5'], ['#c5b4be', '#2f252c']];
+  const bad = pairs.filter(([a, b]) => cr(a, b) < 4.5).map(p => p.join('/') + ' ' + cr(...p).toFixed(2));
+  ok(bad.length === 0, 'AA contrast for calendar colours both themes', bad);
+}
+/* ===== calendar + answering ===== */
+{
+  const page = await mpage();
+  ok((await txt(page, 'h1')) === '[미디어팀] 1월 봉사', 'heading');
+  ok((await txt(page, 'header .sub')).includes('12/20(일)까지 답해 주세요'), 'deadline line');
+  ok((await page.locator('.nm').count()) === 20, '20 names');
+  const mainTxt = await page.locator('main').innerText();
+  ok(!mainTxt.includes('답했어요') && !/\d+명/.test(mainTxt), 'no who-answered, no counts');
+  await overflow(page, 'who');
+  await page.fill('#search', '서연'); ok((await page.locator('.nm').count()) === 1, 'search filters'); await page.fill('#search', '');
+  await page.locator('.nm', { hasText: '김서연' }).click(); await page.waitForSelector('table.cal');
+  await overflow(page, 'pick');
+  ok((await page.locator('th').allInnerTexts()).join('') === '일월화수목금토', 'weekday header');
+  const geo = await page.evaluate(() => { const cell = d => document.querySelector(`[data-date="${d}"]`).closest('td').cellIndex; return { c1: cell('2027-01-01'), c3: cell('2027-01-03'), rows: document.querySelectorAll('tbody tr').length, days: document.querySelectorAll('tbody .day').length, svc: document.querySelectorAll('button.day.svc').length }; });
+  ok(geo.c1 === 5 && geo.c3 === 0 && geo.rows === 6 && geo.days === 31 && geo.svc === 6, 'Jan 2027 grid placement', JSON.stringify(geo));
+  const sizes = await page.evaluate(() => [...document.querySelectorAll('button.day')].map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));
+  ok(sizes.every(([w, h]) => w >= 44 && h >= 44), 'cells >=44px at 360');
+  ok(await page.evaluate(() => [...document.querySelectorAll('button.day .l')].every(l => l.scrollWidth <= l.parentElement.clientWidth + 1)), 'labels fit in cells');
+  await page.locator('[data-date="2027-01-13"]').click({ force: true });
+  ok((await txt(page, '#sumline')) === '아직 고른 날이 없어요' && (await txt(page, '#sendbtn')) === '다 돼요', 'non-service day inert; button says 다 돼요');
+  const b10 = page.locator('[data-date="2027-01-10"]');
+  await b10.click(); ok((await b10.getAttribute('aria-pressed')) === 'true' && (await b10.innerText()).includes('안 돼요'), 'toggle on + label');
+  ok((await txt(page, '#sumline')).includes('1/10(일)') && (await txt(page, '#sendbtn')) === '보내기', 'summary + 보내기');
+  await b10.click(); ok((await b10.getAttribute('aria-pressed')) === 'false', 'toggle undo');
+  await b10.focus(); await page.keyboard.press('Tab');
+  ok(await page.evaluate(() => document.activeElement.dataset.date) === '2027-01-17', 'Tab moves between service dates only');
+  await page.keyboard.press('Space'); ok((await page.locator('[data-date="2027-01-17"]').getAttribute('aria-pressed')) === 'true', 'Space toggles');
+  await page.screenshot({ path: SHOT + 'm-2-pick.png' });
+  await page.click('#sendbtn'); await page.waitForSelector('h1:has-text("답을 보냈어요")');
+  ok((await page.locator('main').innerText()).includes('1/17(일)'), 'done shows what was sent');
+  await page.screenshot({ path: SHOT + 'm-3-done.png' });
+  ok(store.get('polls/' + PID + '/responses/m0').off.join() === '2027-01-17', 'stored');
+  // device memory
+  await page.reload(); await page.waitForSelector('h1');
+  ok((await page.locator('main').innerText()).includes('김서연 님이 맞으신가요?'), 'device remembers the name after reload'); await page.getByRole('button', { name: '네' }).click();
+  ok((await page.locator('main').innerText()).includes('1/17(일)'), 'and shows own answer', (await page.locator('main').innerText()).slice(0, 200));
+  await page.getByRole('button', { name: '고치기' }).click();
+  ok((await page.locator('[data-date="2027-01-17"]').getAttribute('aria-pressed')) === 'true', 'edit prefilled');
+  await page.locator('[data-date="2027-01-17"]').click(); await page.locator('[data-date="2027-01-24"]').click(); await page.click('#sendbtn'); await page.waitForSelector('h1:has-text("답을 보냈어요")');
+  ok(store.get('polls/' + PID + '/responses/m0').off.join() === '2027-01-24', 'edit replaces');
+  ok(page.errs.length === 0, 'no console errors (flow)', page.errs);
+}
+/* ===== failure + retry, new name, xss ===== */
+{
+  const page = await mpage();
+  await page.locator('.nm', { hasText: '이도윤' }).click(); await page.waitForSelector('table.cal'); await page.locator('[data-date="2027-01-03"]').click();
+  store.failNext = 'unavailable'; await page.click('#sendbtn');
+  ok(await until(async () => (await page.locator('main').innerText()).includes('보내지 못했어요') || (await page.locator('main').innerText()).includes('불안정')), 'failure shows message');
+  ok((await page.locator('[data-date="2027-01-03"]').getAttribute('aria-pressed')) === 'true', 'choices kept after failure');
+  await page.click('#sendbtn'); ok(await until(async () => (await page.locator('h1').innerText()).includes('답을 보냈어요')), 'retry works');
+  await page.getByRole('button', { name: '다른 사람 이름으로 답하기' }).click();
+  await page.click('#addopen'); await page.fill('#newname', ''); await page.click('#newok');
+  ok((await page.locator('#newerr, .err').count()) >= 1 || (await page.locator('table.cal').count()) === 0, 'empty name rejected');
+  await page.fill('#newname', '김서연'); await page.click('#newok');
+  ok(await until(async () => (await page.locator('table.cal').count()) === 1), 'existing name reused as that member');
+  ok([...store.docs.keys()].filter(k => k.includes('/responses/new_')).length === 0, 'no duplicate new member for an existing name');
+  await page.reload(); await page.getByRole('button', { name: '다른 사람이에요' }).click(); await page.waitForSelector('.nm'); await page.click('#addopen'); await page.fill('#newname', '<img src=x onerror=window.__x=1>'); await page.click('#newok'); await page.waitForSelector('table.cal');
+  ok(!(await page.evaluate(() => window.__x)) && (await page.locator('main img').count()) === 0 && (await page.locator('main').innerText()).includes('<img src=x'), 'xss name stays text');
+  ok(page.errs.length === 0, 'no console errors (failure/new name)', page.errs);
+}
+/* ===== confirmed view ===== */
+{
+  const id = 'ConfirmedPoll0123456789';
+  put(id, poll({ status: 'confirmed', time: { start: '09:00', end: '12:00' }, place: '본당 2층', assignments: { '2027-01-03': [{ role: '자막', memberId: 'm0', name: '김서연' }, { role: '음향', memberId: 'm0', name: '김서연' }], '2027-01-17': [{ role: '카메라', memberId: 'm0', name: '김서연' }, { role: '카메라', memberId: 'm1', name: '이도윤' }] } }));
+  const page = await mpage(id);
+  await page.locator('.nm', { hasText: '김서연' }).click(); await page.waitForSelector('.day.mine');
+  ok((await page.locator('.day.mine').count()) === 2 && (await page.locator('.duty').count()) === 2, 'my dates marked, duty list');
+  ok((await page.locator('.duty .d').first().innerText()) === '1월 3일 일요일 · 자막, 음향', 'same-day roles merged, date label', await page.locator('.duty .d').first().innerText());
+  const href = await page.locator('.duty a').first().getAttribute('href'); const u = new URL(href);
+  ok(u.searchParams.get('text') === '미디어팀 봉사 (자막, 음향)' && u.searchParams.get('dates') === '20270103T090000/20270103T120000' && u.searchParams.get('ctz') === 'Asia/Seoul' && u.searchParams.get('location') === '본당 2층', 'google link params', href);
+  ok((await page.locator('.duty a').first().getAttribute('target')) === '_blank' && (await page.locator('.duty a').first().getAttribute('rel')).includes('noopener'), 'new tab + noopener');
+  await overflow(page, 'confirmed');
+  await page.screenshot({ path: SHOT + 'm-4-mine.png' });
+  const dl = page.waitForEvent('download'); await page.click('#icsbtn'); const f = await dl; const body = (await import('node:fs')).readFileSync(await f.path(), 'utf8');
+  ok(body.startsWith('BEGIN:VCALENDAR') && (body.match(/BEGIN:VEVENT/g) || []).length === 2 && body.includes('LOCATION:본당 2층') && body.includes('DTSTART;TZID=Asia/Seoul:20270103T090000'), 'downloaded ics valid');
+  await page.getByRole('button', { name: '이름 다시 고르기' }).click(); await page.locator('.nm', { hasText: '박지우' }).click();
+  ok((await page.locator('main').innerText()).includes('이번 달은 봉사가 없어요.'), 'no duty message');
+  // KakaoTalk in-app browser
+  const kp = await mpage(id, { ua: 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36 KAKAOTALK 10.0.0' });
+  await kp.locator('.nm', { hasText: '김서연' }).click(); await kp.waitForSelector('.day.mine');
+  ok((await kp.locator('#icsbtn').count()) === 0 && (await kp.locator('#kakaonote').innerText()).includes('Safari나 Chrome에서 열면 달력에 넣을 수 있어요') && (await kp.locator('#copylink').count()) === 1 && (await kp.locator('.duty a').count()) === 2, 'KakaoTalk: note + copy link, ics hidden, google links stay');
+  await kp.screenshot({ path: SHOT + 'm-5-kakao.png' });
+  ok(page.errs.length === 0 && kp.errs.length === 0, 'no console errors (confirmed)', [page.errs, kp.errs]);
+}
+/* ===== states: closed, gone, invalid, dark, other month shapes ===== */
+{
+  const closed = 'ClosedPoll012345678901234'; put(closed, poll({ closesAt: { $ts: 1 } }));
+  store.nowMs = null;
+  const page = await mpage(closed);
+  await page.locator('.nm', { hasText: '김서연' }).click().catch(() => {});
+  ok((await page.locator('main').innerText()).includes('마감이 지났어요'), 'closed poll says so');
+  const g = await mpage('NoSuchPoll01234567890123'); ok((await g.locator('main').innerText()).includes('지워진 링크예요'), 'deleted/unknown poll page');
+  const iv = await mpage('bad!'); ok((await iv.locator('main').innerText()).includes('링크를 열 수 없어요'), 'invalid link page');
+  await iv.screenshot({ path: SHOT + 'm-6-invalid.png' });
+  const fb = await device(browser, store, { w: 360, h: 800, colorScheme: 'dark' }); await fb.page.goto(base + 'r/#' + PID); await fb.page.waitForSelector('.nm');
+  await fb.page.screenshot({ path: SHOT + 'm-7-dark-who.png' }); await fb.page.locator('.nm', { hasText: '박지우' }).click(); await fb.page.waitForSelector('table.cal'); await fb.page.locator('[data-date="2027-01-10"]').click();
+  await fb.page.screenshot({ path: SHOT + 'm-8-dark-pick.png' }); await overflow(fb.page, 'dark pick');
+  for (const [m, dates] of [['2026-02', ['2026-02-01', '2026-02-08', '2026-02-15', '2026-02-22']], ['2027-05', ['2027-05-02', '2027-05-30']]]) {
+    const id = 'Month' + m.replace('-', '') + 'abcdefghijklmn'; put(id, poll({ month: m, dates, deadline: null, closesAt: null }));
+    const mp = await mpage(id); await mp.locator('.nm').first().click(); await mp.waitForSelector('table.cal');
+    ok(await mp.locator('button.day.svc').count() === dates.length, m + ' service dates', await mp.locator('button.day.svc').count());
+    await overflow(mp, m);
+  }
+  ok(fb.page.errs.length === 0 && page.errs.length === 0, 'no console errors (states)', [fb.page.errs, page.errs]);
+}
+ok(store.violations.length === 0, 'writes match rules', store.violations);
+await browser.close(); srv.close();
+process.exit(summary() ? 1 : 0);
