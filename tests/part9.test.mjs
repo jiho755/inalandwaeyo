@@ -293,6 +293,11 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   await tab(p, '못 하는 날'); await tab(p, '배정표');
   ok((await p.locator(sel('2027-01-03')).getAttribute('aria-pressed')) === 'true', 'leaving the tab forgets the manual choice (back to the default day)');
   t = await p.locator(sel('2027-01-10')).innerText(); ok(t.includes('!'), 'conflict mark in the cell', t);
+  await p.locator(sel('2027-01-10')).click();
+  ok(await p.locator('#daycard button.slot.bad').first().evaluate(e => { const red = c => { const v = c.match(/\d+/g).map(Number); return v[0] > 150 && v[1] < 120 && v[2] < 120; }; const x = e.querySelector('.x'); return x && x.textContent === '!' && red(getComputedStyle(x).color) && red(getComputedStyle(e).borderTopColor); }), 'detail card: red ! and red border on the conflicting slot');
+  await p.screenshot({ path: '/home/claude/rota/shots10/conflict.png' });
+  ok(await p.locator(sel('2027-01-10') + ' .s .x').evaluate(e => { const c = getComputedStyle(e).color.match(/\d+/g).map(Number); return e.textContent === '!' && c[0] > 150 && c[0] - c[1] > 60 && c[0] - c[2] > 60; }), 'conflict mark is red');
+  { const m = await main(p); ok(!m.includes('자동으로 채우기를 다시') && (!m.includes('겹치는 자리') || m.includes('안 되는 사람을 눌러 직접 바꿔 주세요.')), 'conflict note asks to tap the person, no auto fill wording'); }
   ok((await p.locator(sel('2027-01-10')).getAttribute('aria-label')).includes('겹침 1곳'), 'conflict in the accessible name');
   // 오늘 표시
   await p.locator('button[aria-label="이전 달"]').click();

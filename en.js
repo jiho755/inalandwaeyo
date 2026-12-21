@@ -343,7 +343,7 @@ window.ROTA_EN = {
   "링크와 문구를 복사했어요. 단톡방에 붙여 넣어 주세요.": "Copied the link and text. Paste them into your group chat.",
   "안 한 사람에게 보낼 글을 복사했어요.": "Copied a text to send to people who haven't answered.",
   "안 한 사람에게 보낼 문구 복사": "Copy text for people who haven't answered",
-  "못 하는 날과 겹치는 자리가 {n}곳 있어요. 직접 바꾸거나 자동으로 채우기를 다시 눌러 주세요.": p => p.n==1?'There is 1 slot that conflicts with off days. Change it by hand or tap Fill automatically again.':'There are {n} slots that conflict with off days. Change them by hand or tap Fill automatically again.',
+  "못 하는 날과 겹치는 자리가 {n}곳 있어요. 안 되는 사람을 눌러 직접 바꿔 주세요.": p => p.n==1?'There is 1 slot that conflicts with off days. Tap the person who can\'t make it to change them.':'There are {n} slots that conflict with off days. Tap the people who can\'t make it to change them.',
   "배정 결과를 공유했어요.": "Shared the schedule.",
   "공유한 배정과 달라요": "Differs from the shared schedule",
   "공유한 배정과 달라요. 바뀐 사람: {names}": "Differs from the shared schedule. Changed: {names}",

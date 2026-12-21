@@ -105,7 +105,9 @@ svg.ic.sm{ width:1rem; height:1rem; }
 }
 .slot .nm{ display:flex; align-items:center; gap:0.375rem; font-weight:500; }
 .slot.empty{ background:var(--acc-bg); border:1px dashed var(--acc-line); color:var(--acc-ink); font-weight:600; }
-.slot.bad{ border-color:var(--acc-line); }
+.slot.bad{ border:1.5px solid light-dark(#d32f2f,#ff8a80); }
+.slot .x{ color:light-dark(#d32f2f,#ff8a80); font-weight:800; }
+.warn.bad{ color:light-dark(#c62828,#ff8a80); }
 .warn{ display:flex; align-items:flex-start; gap:0.25rem; font-size:max(13px,0.8125rem); color:var(--acc-ink); line-height:1.35; margin-top:2px; }
 .warn svg{ margin-top:1px; flex:none; }
 .sec{ margin-top:1.75rem; }
@@ -198,6 +200,8 @@ input[aria-invalid=true],textarea[aria-invalid=true]{ border-color:var(--acc-lin
 .cal-d .n{ font-size:0.9375rem; font-weight:500; }
 .cal-d .s{ font-size:max(13px,0.8125rem); color:var(--muted); min-height:0.9375rem; white-space:nowrap; }
 .cal-d .s.vac,.cal-d .s.bad{ color:var(--acc-ink); font-weight:600; }
+.cal-d .s .x{ color:light-dark(#d32f2f,#ff8a80); font-weight:800; }
+.cal-d[aria-pressed=true] .s .x{ color:#ffb4ab; }
 span.cal-d{ opacity:.55; }
 button.cal-d{ cursor:pointer; background:var(--soft); }
 button.cal-d.free{ background:none; }
@@ -1186,8 +1190,8 @@ function dayCard(st, d) {
       const mem = x.m == null ? null : (nameOfId(st, x.m) != null ? { id: x.m, name: nameOfId(st, x.m), tmp: isTemp(st, x.m) } : null);
       const warns = slotWarns(st, d, r, i);
       const btn = h('button', { class: 'slot' + (mem ? '' : ' empty') + (warns.length ? ' bad' : ''), fk: 'slot:' + d + ':' + r.id + ':' + i, 'aria-label': labelD(d) + ' ' + r.name + ' ' + (mem ? T('{name}{lock} 바꾸기', { name: mem.name, lock: x.lock ? T(', 잠금') : '' }) : T('빈자리, 사람 넣기')), onclick: () => openSlot(d, r, i) },
-        h('span', { class: 'nm' }, mem ? [h('span', { text: mem.name }), mem.tmp ? h('span', { class: 'tag', text: T('임시') }) : null, x.lock ? icon('lock', 'sm') : null] : [icon('plus', 'sm'), h('span', { text: T('사람 넣기') })]));
-      warns.forEach(w => btn.append(h('span', { class: 'warn' }, icon('warn', 'sm'), h('span', { text: w }))));
+        h('span', { class: 'nm' }, mem ? [warns.length ? h('span', { class: 'x', 'aria-hidden': 'true', text: '!' }) : null, h('span', { text: mem.name }), mem.tmp ? h('span', { class: 'tag', text: T('임시') }) : null, x.lock ? icon('lock', 'sm') : null] : [icon('plus', 'sm'), h('span', { text: T('사람 넣기') })]));
+      warns.forEach(w => btn.append(h('span', { class: 'warn bad' }, h('span', { text: w }))));
       slots.append(btn);
     });
     card.append(h('div', { class: 'role' }, h('div', { class: 'rn', text: r.name }), slots));
@@ -1213,10 +1217,10 @@ function viewPlan() {
           h('span', { class: 'n', text: n }), h('span', { class: 's', text: '' }));
       }
       const k = dayStats(st, d), bad = k.vac > 0 || k.con > 0;
-      const txt = !k.total ? '' : (k.vac ? T('빈{n}', { n: k.vac }) : '') + (k.con ? '!' : '') || '✓';
+      const txt = !k.total ? '' : (k.vac ? T('빈{n}', { n: k.vac }) : '') || (k.con ? '' : '✓');
       const lab = labelD(d) + ' ' + dowLong(dowOf(d)) + (k.total ? (k.vac ? T(', 빈자리 {n}곳', { n: k.vac }) : T(', 모두 채움')) + (k.con ? T(', 겹침 {n}곳', { n: k.con }) : '') : T(', 필요한 인원 없음')) + (d === todayStr() ? T(', 오늘') : '');
       return h('button', { class: calCls(d), fk: 'cal:' + d, 'aria-pressed': d === sel ? 'true' : 'false', 'aria-label': lab, 'aria-controls': 'daycard', onclick: () => { ui.pday = d; render(); } },
-        h('span', { class: 'n', text: n }), h('span', { class: 's' + (bad ? ' vac' : ''), text: txt }));
+        h('span', { class: 'n', text: n }), h('span', { class: 's' + (bad ? ' vac' : '') }, txt, k.total && k.con ? h('span', { class: 'x', text: '!' }) : null));
     }));
     if (free) {
       const day = labelD(free) + ' ' + dowLong(dowOf(free));
@@ -2472,7 +2476,7 @@ function linkSection() {
 function planPollBar() {
   const month = state.month, p = state.polls[month];
   const cc = conflictCount(month), wrap = h('div');
-  if (cc) wrap.append(h('p', { class: 'note attn', role: 'status', text: T('못 하는 날과 겹치는 자리가 {n}곳 있어요. 직접 바꾸거나 자동으로 채우기를 다시 눌러 주세요.', { n: cc }) }));
+  if (cc) wrap.append(h('p', { class: 'note attn', role: 'status', text: T('못 하는 날과 겹치는 자리가 {n}곳 있어요. 안 되는 사람을 눌러 직접 바꿔 주세요.', { n: cc }) }));
   if (!p || p.status !== 'confirmed') return wrap;
   const ch = isChanged(month);
   wrap.append(h('section', { class: 'card' },
