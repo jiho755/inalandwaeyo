@@ -1190,7 +1190,7 @@ function dayCard(st, d) {
     });
     card.append(h('div', { class: 'role' }, h('div', { class: 'rn', text: r.name }), slots));
   });
-  if (shown.some(r => getSlots(st, d, r).some(x => x.m == null))) card.append(h('button', { class: 'btn ghost sm', style: 'margin-top:10px', fk: 'dayauto', onclick: () => runDayAuto(d) }, icon('run', 'sm'), T('이 날 자동으로 채우기')));
+  if (shown.some(r => getSlots(st, d, r).some(x => x.m == null))) card.append(h('button', { class: 'btn ghost sm', style: 'margin-top:10px;margin-left:auto;display:flex', fk: 'dayauto', onclick: () => runDayAuto(d) }, icon('run', 'sm'), T('이 날 자동으로 채우기')));
   return card;
 }
 function viewPlan() {
