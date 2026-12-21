@@ -155,9 +155,18 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   const g1 = await gs(p), plan14 = g1.plan['2027-01-14'] || {};
   ok(Object.values(plan14).flat().filter(x => x.m).length >= 1 && JSON.stringify(g1.plan['2027-01-03'] || {}) === other, 'fills only the selected day');
   ok((await main(p)).includes('빈자리 없이 채웠어요.') && (await p.locator('button[data-fk=dayauto]').count()) === 0, 'result note for the day; button hidden when no empty slot');
+
   await p.locator('button[data-fk=undo]').click();
   ok(!Object.values((await gs(p)).plan['2027-01-14'] || {}).flat().some(x => x.m), 'one undo reverts the day fill');
-  // 날짜 빼기: 안내 문구 없음
+  {
+    // 빈자리 안내는 다음 변경(사람 넣기, 임시 멤버 넣기) 때 사라져요
+    const d14 = await p.evaluate(() => { const R = window.__rota, st = R.getState(), d = '2027-01-14', r = st.roles[0]; st.needBy[d] = Object.assign(st.needBy[d] || {}, { [r.id]: st.members.length + 3 }); R.normalize(st); R.runDayAuto(d); return document.querySelector('main').innerText; });
+    ok(/빈자리 \d+곳이 남았어요/.test(d14), 'day auto fill leaves vacancies and says so');
+    await p.locator('button.slot', { hasText: '사람 넣기' }).first().click(); await p.locator('dialog[open] button[data-fk=tmpslot]').click();
+    await p.locator('dialog[open] input').first().fill('임시가'); await p.locator('dialog[open] button[data-fk=tmpslot-ok]').click();
+    const after = await main(p);
+    ok(after.includes('임시가') && !/빈자리 \d+곳이 남았어요/.test(after), 'vacancy note gone after putting a temp member in', after.slice(0, 200));
+  }  // 날짜 빼기: 안내 문구 없음
   await p.locator('button[data-fk="rm:2027-01-14"]').click();
   ok(!/뺐어요|되돌리기를 눌러/.test(await p.locator('p.note').innerText()), 'removing a date shows no note');
   await p.locator('button[data-fk=undo]').click();

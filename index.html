@@ -841,6 +841,7 @@ function reasonsFor(st, date, role, idx, mem, prev) {
 
 /* ---------- mutate with history ---------- */
 function commit(fn, opts) {
+  if (ui.resNote) { ui.note = ''; ui.attn = false; ui.resNote = false; }   // 지난 작업 결과 안내는 다음 변경 때 지워요
   hist.push(snapRoot());
   if (hist.length > MAXHIST) hist.shift();
   fn(state);
@@ -850,6 +851,7 @@ function commit(fn, opts) {
 }
 // 전체(팀·사람)를 바꾸는 변경. fn은 R 전체를 받아요.
 function commitRoot(fn, opts) {
+  if (ui.resNote) { ui.note = ''; ui.attn = false; ui.resNote = false; }   // 지난 작업 결과 안내는 다음 변경 때 지워요
   hist.push(snapRoot());
   if (hist.length > MAXHIST) hist.shift();
   fn(R);
@@ -1042,7 +1044,7 @@ function runAuto() {
   }, { quiet: true });
   const un = state.members.filter(m => !isAnswered(state, m.id, state.month)).length;
   ui.note = (empty ? T('빈자리 {n}곳이 남았어요.', { n: empty }) : T('빈자리 없이 모두 채웠어요.')) + (locked ? ' ' + T('잠근 {n}곳은 그대로 뒀어요.', { n: locked }) : '') +
-    (un ? ' ' + T('{n}명이 아직 답하지 않았어요. 되는 걸로 보고 짰어요.', { n: un }) : '');
+    (un ? ' ' + T('{n}명이 아직 답하지 않았어요. 되는 걸로 보고 짰어요.', { n: un }) : ''); ui.resNote = true;
   ui.attn = empty > 0 || un > 0;
   render();
 }
@@ -1059,7 +1061,7 @@ function runDayAuto(d) {
     s.roles.forEach(r => getSlots(s, d, r).forEach(x => { if (x.m == null) empty++; }));
   }, { quiet: true });
   ui.note = empty ? T('빈자리 {n}곳이 남았어요.', { n: empty }) : T('빈자리 없이 채웠어요.');
-  ui.attn = empty > 0;
+  ui.attn = empty > 0; ui.resNote = true;
   render();
 }
 function askReset() {
@@ -1147,7 +1149,7 @@ function addDate(val) {
     s.removed[key] = (s.removed[key] || []).filter(x => x !== ds);
     if (!s.weekdays.includes(dowOf(ds))) s.extra[key] = (s.extra[key] || []).concat(ds);
   }, { quiet: true });
-  ui.pday = ds; ui.note = T('{date}을 추가했어요. 사람을 직접 넣거나 자동으로 채워 주세요.', { date: labelD(ds) }); ui.attn = false; render();
+  ui.pday = ds; ui.note = T('{date}을 추가했어요. 사람을 직접 넣거나 자동으로 채워 주세요.', { date: labelD(ds) }); ui.attn = false; ui.resNote = true; render();
 }
 function removeDate(d) {
   const lostTemps = [];
