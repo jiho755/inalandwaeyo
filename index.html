@@ -2475,8 +2475,10 @@ function planPollBar() {
   const ch = isChanged(month);
   wrap.append(h('section', { class: 'card' },
     h('h3', { text: ch ? T('공유한 배정과 달라요') : T('배정 결과를 공유했어요.') }),
-    h('p', { class: 'hint' + (ch ? ' attn' : ''), text: ch ? T('바뀐 사람: {names}', { names: changedPeople(month).join(', ') }) : T('공유한 배정과 같아요.') }),
-    ch ? h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'btn fill', fk: 'republish', disabled: live.busy ? true : null, text: T('바뀐 배정 다시 공유'), onclick: () => askPublish() })) : null));
+    ch ? h('div', { class: 'row', style: 'align-items:center;flex-wrap:nowrap;gap:12px' },
+        h('p', { class: 'hint attn', style: 'flex:1;min-width:0;margin:0', text: T('바뀐 사람: {names}', { names: changedPeople(month).join(', ') }) }),
+        h('button', { class: 'btn fill', style: 'flex:none', fk: 'republish', disabled: live.busy ? true : null, text: T('바뀐 배정 다시 공유'), onclick: () => askPublish() }))
+      : h('p', { class: 'hint', text: T('공유한 배정과 같아요.') })));
   return wrap;
 }
 
