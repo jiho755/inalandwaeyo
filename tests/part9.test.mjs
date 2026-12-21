@@ -118,24 +118,35 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   ok((await main(p)).includes('공유한 배정과 달라요') && (await p.locator('button[data-fk=republish]').innerText()) === '바뀐 배정 다시 공유', '변경: 공유한 배정과 달라요 + 바뀐 배정 다시 공유');
 }
 
-/* ===== 4. 날짜 추가 달력 ===== */
+/* ===== 4. 날짜 추가: 달력에서 빈 날 누르기 ===== */
 {
   const { p } = await dev({ w: 360 });
   await createTeam(p, { name: '달력팀', roles: ['접수'], members: NAMES }); await tab(p, '배정표');
-  ok((await p.locator('input[type=date]').count()) === 0 && (await p.locator('#newDate').count()) === 0, 'no native date input on 배정표');
-  await p.locator('button[data-fk=adddate]').click(); await p.waitForSelector('dialog[open] .cal');
-  const info = await p.evaluate(() => { const d = document.querySelector('dialog[open]'); return { title: d.querySelector('h2').textContent, days: d.querySelectorAll('button.cal-d').length, has: [...d.querySelectorAll('button.cal-d.has')].map(b => b.dataset.fk), nav: d.querySelectorAll('[aria-label="이전 달"],[aria-label="다음 달"]').length, w: Math.min(...[...d.querySelectorAll('button.cal-d')].map(b => b.getBoundingClientRect().width)), h: Math.min(...[...d.querySelectorAll('button.cal-d')].map(b => b.getBoundingClientRect().height)), over: document.documentElement.scrollWidth }; });
-  ok(info.title === '날짜 추가' && info.days === 31 && info.has.join() === ['3', '10', '17', '24', '31'].map(d => 'pick:2027-01-' + (+d < 10 ? '0' + d : d)).join() && info.nav === 0, 'picker: January, 31 days, existing days marked, no month navigation', info);
-  ok(info.h >= 44 && info.w >= 44 && info.over <= 360, 'picker cells are at least 44px, no horizontal scroll', info);
-  await p.locator('dialog[open] button[data-fk="pick:2027-01-10"]').click();
-  ok((await p.locator('#pickDateErr').innerText()).includes('1월 10일은 이미 있어요') && (await p.locator('dialog[open]').count()) === 1 && (await below(p, '#pickDate', '#pickDateErr')), 'tapping an existing day: inline message under the calendar, dialog stays');
-  await sleep(1800); await p.screenshot({ path: SHOT + 'date-picker-360-light.png' });
-  await p.locator('dialog[open] button[data-fk="pick:2027-01-06"]').click();
-  ok((await p.locator('dialog[open]').count()) === 0 && (await gs(p)).extra['2027-01'].join() === '2027-01-06' && (await p.locator(sel('2027-01-06')).getAttribute('aria-pressed')) === 'true', 'tapping a new day adds it and selects it');
-  ok((await main(p)).includes('1월 6일을 추가했어요'), 'confirmation note');
-  // 키보드: Enter로 열고 Esc로 닫기
-  await p.locator('button[data-fk=adddate]').focus(); await p.keyboard.press('Enter'); await p.waitForSelector('dialog[open] .cal'); await p.keyboard.press('Escape');
-  ok((await p.locator('dialog[open]').count()) === 0, 'picker opens by keyboard and closes with Esc');
+  ok((await p.locator('input[type=date]').count()) === 0 && (await p.locator('button[data-fk=adddate]').count()) === 0, 'no native date input and no bottom add section');
+  ok((await p.locator('main button.cal-d').count()) === 31 && (await main(p)).includes('빈 날을 누르면 모이는 날로 추가할 수 있어요.'), 'every day of the month is tappable; hint under the calendar');
+  ok((await p.locator(sel('2027-01-14')).getAttribute('aria-label')) === '1월 14일 목요일, 모이는 날 아님', 'free day aria-label');
+  await p.locator(sel('2027-01-14')).click();
+  ok((await p.locator(sel('2027-01-14')).getAttribute('aria-pressed')) === 'true' && (await p.locator('#daycard').innerText()).includes('1월 14일 목요일은 모이는 날이 아니에요.') && (await p.locator('button[data-fk=addday]').innerText()) === '이 날 추가', 'free day shows the compact card with the primary button');
+  await p.screenshot({ path: SHOT.replace('shots9', 'shots10') + 'add-day.png' });
+  const hb = (await gs(p)).hist ? 0 : 0;
+  await p.locator('button[data-fk=addday]').click();
+  ok((await gs(p)).extra['2027-01'].join() === '2027-01-14' && (await p.locator(sel('2027-01-14')).getAttribute('aria-pressed')) === 'true' && (await p.locator('button[data-fk=addday]').count()) === 0 && (await p.locator('#daycard h3').innerText()).includes('1월 14일'), 'add: date added, stays selected, normal detail card shown');
+  ok((await main(p)).includes('1월 14일을 추가했어요'), 'confirmation note');
+  ok(await p.locator('button.slot').count() >= 1, 'people can be placed right away');
+  await p.locator('button[data-fk=undo]').click();
+  ok(((await gs(p)).extra['2027-01'] || []).length === 0, 'one undo step removes the added date');
+  ok((await p.locator('button[data-fk=addday]').count()) === 1 || (await p.locator(sel('2027-01-14')).getAttribute('aria-label')).includes('모이는 날 아님'), 'after undo the day is a free day again');
+  // 지난 날도 추가 가능, 평일 칸이 아닌 서비스 요일 제거 후 다시 추가
+  await p.locator(sel('2027-01-03')).click(); await p.locator('button[data-fk="rm:2027-01-03"]').click();
+  ok((await p.locator(sel('2027-01-03')).getAttribute('aria-label')).includes('모이는 날 아님'), 'removed weekday becomes a free day');
+  await p.locator(sel('2027-01-03')).click(); await p.locator('button[data-fk=addday]').click();
+  ok(!((await gs(p)).removed['2027-01'] || []).includes('2027-01-03') && ((await gs(p)).extra['2027-01'] || []).length === 0, 're-adding a removed weekday clears the removal');
+  // 키보드
+  await p.locator(sel('2027-01-20')).focus(); await p.keyboard.press('Enter');
+  ok((await p.locator('button[data-fk=addday]').count()) === 1, 'keyboard: Enter on a free day opens the card');
+  await p.locator('button[data-fk=addday]').focus(); await p.keyboard.press('Enter');
+  ok(((await gs(p)).extra['2027-01'] || []).includes('2027-01-20'), 'keyboard: Enter on the add button adds the day');
+  ok(p.errs.length === 0, 'no errors (add day)', p.errs);
 }
 
 /* ===== 5. 칸 바로 아래 오류 ===== */
@@ -230,7 +241,7 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   const { p } = await dev({ w: 360, h: 800 });
   await createTeam(p, { name: '달력팀', roles: ['접수', '안내'], members: NAMES }); await tab(p, '배정표');
   const cal = await p.evaluate(() => { const b = [...document.querySelectorAll('main button.cal-d')]; return { n: b.length, minW: Math.min(...b.map(x => x.getBoundingClientRect().width)), minH: Math.min(...b.map(x => x.getBoundingClientRect().height)), cards: document.querySelectorAll('main section.card').length, over: document.documentElement.scrollWidth, pressed: b.filter(x => x.getAttribute('aria-pressed') === 'true').map(x => x.dataset.fk), cols: getComputedStyle(document.querySelector('.cal-g')).gridTemplateColumns.split(' ').length, head: [...document.querySelectorAll('.cal-h span')].map(s => s.textContent).join(''), su: getComputedStyle(document.querySelector('.cal-h span.su')).color, sa: getComputedStyle(document.querySelector('.cal-h span.sa')).color, mid: getComputedStyle(document.querySelector('.cal-h span:nth-child(3)')).color }; });
-  ok(cal.n === 5 && cal.cols === 7 && cal.head === '일월화수목금토' && cal.cards === 1 && cal.over <= 360, 'calendar: 5 service days, 7 columns, one detail card (no date list), no overflow', cal);
+  ok(cal.n === 31 && cal.cols === 7 && cal.head === '일월화수목금토' && cal.cards === 1 && cal.over <= 360, 'calendar: every day tappable, 7 columns, one detail card (no date list), no overflow', cal);
   ok(cal.minW >= 44 && cal.minH >= 44, 'cells are at least 44px at 360px', cal);
   ok(cal.su !== cal.mid && cal.sa !== cal.mid && cal.su !== cal.sa, 'Sunday and Saturday have their own colours', cal);
   ok(cal.pressed.join() === 'cal:2027-01-03', 'default selected day: the next upcoming service day', cal.pressed);

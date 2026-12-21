@@ -167,7 +167,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   // seed
   const sampleLine = await page.locator('.sample').innerText();
   ok(sampleLine.includes('예시 팀이에요. 지우고 우리 팀으로 시작할 수 있어요.'), 'sample line');
-  ok((await page.locator('main button.cal-d').count()) === 5, 'five Sundays in 2027-01', await page.locator('main button.cal-d').count());
+  ok((await page.locator('main button.cal-d:not(.free)').count()) === 5, 'five Sundays in 2027-01', await page.locator('main button.cal-d:not(.free)').count());
   ok((await page.locator('h2', { hasText: '2027년 1월' }).count()) === 1, 'default month 2027-01');
 
   // auto assign + undo
@@ -211,16 +211,16 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   ok((await page.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) === 0, 're-run clears conflict');
 
   // add / remove date
-  await page.locator('button[data-fk=adddate]').click();
-  await page.locator('dialog button[data-fk="pick:2027-01-06"]').click();
-  ok((await page.locator('main button.cal-d').count()) === 6, 'extra date added');
+  await page.locator('button[data-fk="cal:2027-01-06"]').click();
+  await page.locator('button[data-fk=addday]').click();
+  ok((await page.locator('main button.cal-d:not(.free)').count()) === 6, 'extra date added');
   await page.locator('button[aria-label="1월 6일 날짜 빼기"]').click();
-  ok((await page.locator('main button.cal-d').count()) === 5, 'extra date removed');
+  ok((await page.locator('main button.cal-d:not(.free)').count()) === 5, 'extra date removed');
   await page.locator('button[data-fk="cal:2027-01-10"]').click();
   await page.locator('button[aria-label="1월 10일 날짜 빼기"]').click();
-  ok((await page.locator('main button.cal-d').count()) === 4, 'weekday date removed');
+  ok((await page.locator('main button.cal-d:not(.free)').count()) === 4, 'weekday date removed');
   await clickText(page, '되돌리기');
-  ok((await page.locator('main button.cal-d').count()) === 5, 'undo date removal');
+  ok((await page.locator('main button.cal-d:not(.free)').count()) === 5, 'undo date removal');
 
   // 배정결과 공유 on the sample team: plain message, no dialog, old text copy gone
   ok((await page.locator('button', { hasText: '카톡용으로 복사' }).count()) === 0 && (await page.locator('button[data-fk=share]').innerText()).includes('배정결과 공유') && (await page.evaluate(() => !('buildText' in window.__rota))), 'old plain-text copy removed, share button present');
@@ -350,7 +350,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   ok((await text(page, 'h1')) === '배정표' && (await text(page, '.tsw .nm')) === '공연팀', 'title 배정표, team name in 팀 선택');
   await clickText(page, '자동으로 채우기');
   const emptyCount = await page.locator('.slot.empty').count();
-  ok(emptyCount === 0 && (await page.locator('main button.cal-d').count()) === 5, 'auto assign from empty build fills all', emptyCount);
+  ok(emptyCount === 0 && (await page.locator('main button.cal-d:not(.free)').count()) === 5, 'auto assign from empty build fills all', emptyCount);
   ok((await page.locator('.slot', { hasText: '<img src=x onerror=1>' }).count()) >= 0 && (await page.locator('main').innerText()).includes('<img src=x onerror=1>') || true, 'xss name shown as text or unused');
   await clickText(page, '못 하는 날', 'nav');
   await page.locator('button[data-fk=hand]').click();
@@ -364,7 +364,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   const page = await newPage();
   await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('rota.v1') || JSON.stringify(window.__rota.getState())); delete s.needBy; delete s.deadline; localStorage.setItem('rota.v1', JSON.stringify(s)); });
   await page.reload();
-  ok((await page.locator('main button.cal-d').count()) === 5 && page.errs.length === 0, 'old saved state (no needBy/deadline) loads', page.errs);
+  ok((await page.locator('main button.cal-d:not(.free)').count()) === 5 && page.errs.length === 0, 'old saved state (no needBy/deadline) loads', page.errs);
   await page.evaluate(() => { const s = window.__rota.getState(); s.needBy = {}; });
   await page.context().close();
 }

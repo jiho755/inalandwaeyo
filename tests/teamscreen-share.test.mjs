@@ -27,8 +27,8 @@ for (const w of [320, 360]) {
   const { p } = await dev(); let all = '';
   for (const t of ['배정표', '못 하는 날', '팀 관리', '설정']) { await tab(p, t); all += await main(p) + '\n'; }
   await tab(p, '배정표');
-  ok(all.includes('날짜 추가') && !all.includes('날짜 더하기') && !/더하기/.test(all) && !/팀원 탭|팀원 목록/.test(all), 'labels: 날짜 추가, no 더하기, no 팀원 탭');
-  ok((await p.locator('button[data-fk=adddate]').innerText()).includes('날짜') && (await p.locator('input[type=date]').count()) === 0, 'date add: a button that opens the calendar picker');
+  ok(!all.includes('날짜 더하기') && !/더하기/.test(all) && !/팀원 탭|팀원 목록/.test(all), 'labels: no 더하기, no 팀원 탭');
+  ok((await p.locator('button[data-fk=adddate]').count()) === 0 && (await p.locator('input[type=date]').count()) === 0 && all.includes('빈 날을 누르면'), 'date add: no bottom section; hint under the calendar');
   await tab(p, '팀 관리'); await p.locator('button[data-fk="tcard:t_media"]').click();
   ok((await p.locator('button[data-fk=addmember]').innerText()) === '추가' && (await p.locator('button[data-fk=bulkopen]').innerText()) === '여러 명 한꺼번에', '팀 관리: 추가 button and 여러 명 한꺼번에');
   await p.locator('button[data-fk=bulkopen]').click();

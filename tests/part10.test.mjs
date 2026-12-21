@@ -126,6 +126,11 @@ async function hangulScan(p, where, allowed = []) {
   await tab(p, 'Schedule'); await hangulScan(p, 'plan', A);
   await p.locator('button[data-fk=auto]').click(); await sleep(150); await hangulScan(p, 'plan after auto', A);
   await p.locator('button[data-fk="cal:2027-01-03"]').click(); await sleep(100); await hangulScan(p, 'plan day', A);
+  await p.locator('button[data-fk="cal:2027-01-14"]').click(); await sleep(100); await hangulScan(p, 'free day card', A);
+  ok((await p.locator('#daycard').innerText()).includes("Thursday, Jan 14 isn't a meeting day.") || /isn't a meeting day/.test(await p.locator('#daycard').innerText()), 'English free-day card', await p.locator('#daycard').innerText());
+  ok(/not a meeting day/.test(await p.locator('button[data-fk="cal:2027-01-14"]').getAttribute('aria-label')) && (await p.locator('button[data-fk=addday]').innerText()) === 'Add this day', 'English aria-label and button');
+  await p.locator('button[data-fk=addday]').click(); await sleep(100); await hangulScan(p, 'after adding a day', A);
+  await p.locator('button[data-fk="cal:2027-01-03"]').click(); await sleep(100);
   await p.locator('button.slot').first().click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'slot dialog', A); await closeDlg(p);
   const adj = p.locator('button[data-fk^="adj"]'); if (await adj.count()) { await adj.first().click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'adjust dialog', A); await closeDlg(p); }
   await p.locator('button[data-fk=share]').click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'share dialog', A); await closeDlg(p);

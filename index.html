@@ -200,6 +200,10 @@ input[aria-invalid=true],textarea[aria-invalid=true]{ border-color:var(--acc-lin
 .cal-d .s.vac,.cal-d .s.bad{ color:var(--acc-ink); font-weight:600; }
 span.cal-d{ opacity:.55; }
 button.cal-d{ cursor:pointer; background:var(--soft); }
+button.cal-d.free{ background:none; }
+button.cal-d.free .n{ color:var(--muted); }
+button.cal-d.free[aria-pressed=true]{ background:var(--plum-soft); border-color:var(--plum-fill); }
+button.cal-d.free[aria-pressed=true] .n{ color:var(--text); }
 button.cal-d.has{ border-color:var(--plum-fill); }
 button.cal-d[aria-pressed=true]{ background:var(--plum-fill); color:var(--on-plum); border-color:transparent; }
 button.cal-d[aria-pressed=true] .n,button.cal-d[aria-pressed=true] .s{ color:var(--on-plum); }
@@ -957,7 +961,7 @@ function clearFieldErr(id) {
   if (el) { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); }
 }
 
-/* ---- 달력 (배정표와 날짜 추가 창이 같이 써요) ---- */
+/* ---- 달력 ---- */
 function calGrid(month, cellOf) {
   const p = parseM(month), first = new Date(p.y, p.m - 1, 1).getDay(), n = daysIn(p.y, p.m);
   const head = h('div', { class: 'cal-h', 'aria-hidden': 'true' }, ...DOW.map((x, i) => h('span', { class: i === 0 ? 'su' : i === 6 ? 'sa' : '', text: x })));
@@ -1115,7 +1119,7 @@ function askNeedAll(date) {
 }
 function addDate(val) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val || '');
-  const fail = t => { setFieldErr('adddate', t, false); };
+  const fail = t => { ui.note = t; ui.attn = true; render(); };
   if (!m) return fail(T('추가할 날짜를 먼저 골라 주세요.'));
   const y = +m[1], mo = +m[2], d = +m[3];
   if (new Date(y, mo - 1, d).getMonth() !== mo - 1) return fail(T('없는 날짜예요.'));
@@ -1127,23 +1131,7 @@ function addDate(val) {
     s.removed[key] = (s.removed[key] || []).filter(x => x !== ds);
     if (!s.weekdays.includes(dowOf(ds))) s.extra[key] = (s.extra[key] || []).concat(ds);
   }, { quiet: true });
-  ferr.id = null; ferr.text = '';
   ui.pday = ds; ui.note = T('{date}을 추가했어요. 사람을 직접 넣거나 자동으로 채워 주세요.', { date: labelD(ds) }); ui.attn = false; render();
-}
-// 날짜 추가: 달력에서 날을 눌러요. 이미 있는 날은 표시만 하고, 달은 지금 보는 달로 고정이에요.
-function openDatePicker() {
-  const st = state, month = st.month, have = monthDates(st, month);
-  const body = h('div', { style: 'display:grid;gap:6px' }, h('p', { class: 'hint', text: T('{month}에서 추가할 날을 눌러 주세요. ✓ 표시는 이미 있는 날이에요.', { month: labelM(month) }) }));
-  const cal = calGrid(month, d => {
-    const n = +d.slice(8), has = have.includes(d);
-    return h('button', { class: calCls(d) + (has ? ' has' : ''), fk: 'pick:' + d, 'aria-label': labelD(d) + ' ' + dowLong(dowOf(d)) + (has ? T(', 이미 있어요') : '') + (d === todayStr() ? T(', 오늘') : ''),
-      onclick: () => { if (has) { setFieldErr('pickDate', T('{date}은 이미 있어요.', { date: labelD(d) }), false); return; } closeDlg(); addDate(d); } },
-      h('span', { class: 'n', text: n }), h('span', { class: 's', text: has ? '✓' : '' }));
-  });
-  cal.querySelector('.cal-g').id = 'pickDate'; cal.querySelector('.cal-g').setAttribute('aria-describedby', 'pickDateErr');
-  body.append(cal, errBox('pickDate'));
-  openDlg(T('날짜 추가'), body, [h('button', { class: 'btn ghost', fk: 'pickclose', text: T('닫기'), onclick: closeDlg })]);
-  dlg.classList.add('cal-dlg');
 }
 function removeDate(d) {
   const lostTemps = [];
@@ -1196,18 +1184,29 @@ function viewPlan() {
     root.append(h('div', { class: 'empty-state' }, h('p', { text: T('역할과 팀원을 먼저 추가하면 배정표를 짤 수 있어요.') }), h('button', { class: 'btn ghost', text: T('팀 관리로 가기'), onclick: () => { ui.peopleTeam = state.id; go('people'); } })));
   }
   const sel = pickedDay(st, dates);
-  if (!dates.length) root.append(h('div', { class: 'empty-state' }, h('p', { text: T('이 달에는 정한 날짜가 없어요. 아래에서 날짜를 추가하거나 못 하는 날 탭에서 요일을 골라 주세요.') })));
-  else {
+  const free = ui.pday && !dates.includes(ui.pday) && monthOf(ui.pday) === st.month ? ui.pday : null;   // 모이는 날이 아닌데 눌러 본 날
+  if (!dates.length) root.append(h('div', { class: 'empty-state' }, h('p', { text: T('이 달에는 정한 날짜가 없어요. 달력에서 날을 눌러 추가하거나 못 하는 날 탭에서 요일을 골라 주세요.') })));
+  {
     root.append(calGrid(st.month, d => {
       const n = +d.slice(8);
-      if (!dates.includes(d)) return h('span', { class: calCls(d) }, h('span', { class: 'n', text: n }), h('span', { class: 's', text: '' }));
+      if (!dates.includes(d)) {
+        const day = labelD(d) + ' ' + dowLong(dowOf(d));
+        return h('button', { class: calCls(d) + ' free', fk: 'cal:' + d, 'aria-pressed': d === free ? 'true' : 'false', 'aria-label': T('{day}, 모이는 날 아님', { day }) + (d === todayStr() ? T(', 오늘') : ''), 'aria-controls': 'daycard', onclick: () => { ui.pday = d; render(); } },
+          h('span', { class: 'n', text: n }), h('span', { class: 's', text: '' }));
+      }
       const k = dayStats(st, d), bad = k.vac > 0 || k.con > 0;
       const txt = !k.total ? '' : (k.vac ? T('빈{n}', { n: k.vac }) : '') + (k.con ? '!' : '') || '✓';
       const lab = labelD(d) + ' ' + dowLong(dowOf(d)) + (k.total ? (k.vac ? T(', 빈자리 {n}곳', { n: k.vac }) : T(', 모두 채움')) + (k.con ? T(', 겹침 {n}곳', { n: k.con }) : '') : T(', 필요한 인원 없음')) + (d === todayStr() ? T(', 오늘') : '');
       return h('button', { class: calCls(d), fk: 'cal:' + d, 'aria-pressed': d === sel ? 'true' : 'false', 'aria-label': lab, 'aria-controls': 'daycard', onclick: () => { ui.pday = d; render(); } },
         h('span', { class: 'n', text: n }), h('span', { class: 's' + (bad ? ' vac' : ''), text: txt }));
     }));
-    root.append(dayCard(st, sel));
+    root.append(h('p', { class: 'hint', style: 'margin:6px 0 0', text: T('빈 날을 누르면 모이는 날로 추가할 수 있어요.') }));
+    if (free) {
+      const day = labelD(free) + ' ' + dowLong(dowOf(free));
+      root.append(h('section', { class: 'card dtl freecard', id: 'daycard', 'aria-live': 'polite' },
+        h('p', { text: T('{day}은 모이는 날이 아니에요.', { day }) }),
+        h('button', { class: 'btn primary', style: 'margin-top:10px', fk: 'addday', text: T('이 날 추가'), onclick: () => addDate(free) })));
+    } else if (sel) root.append(dayCard(st, sel));
   }
   root.append(h('div', { class: 'tabrow' },
     h('button', { class: 'btn ghost sm', fk: 'undo', disabled: hist.length ? null : true, onclick: () => undo('plan') }, icon('undo', 'sm'), T('되돌리기')),
@@ -1215,9 +1214,6 @@ function viewPlan() {
   root.append(h('p', { class: 'note' + (ui.attn && ui.note ? ' attn' : ''), role: 'status', 'aria-live': 'polite', text: ui.note }));
   root.append(h('button', { class: 'btn primary', style: 'margin-top:12px', fk: 'share', disabled: live.busy ? true : null, onclick: shareResult }, icon('share'), T('배정결과 공유')));
   root.append(planPollBar());
-  root.append(h('section', { class: 'sec' }, h('h2', { text: T('날짜 추가') }), h('p', { class: 'hint', text: T('특별 행사처럼 정해진 요일이 아닌 날을 추가해요.') }),
-    h('button', { class: 'btn ghost wide', style: 'margin-top:8px', id: 'adddate', fk: 'adddate', 'aria-haspopup': 'dialog', 'aria-describedby': ferr.id === 'adddate' && ferr.text ? 'adddateErr' : null, 'aria-invalid': ferr.id === 'adddate' && ferr.text ? 'true' : null, onclick: openDatePicker }, icon('cal', 'sm'), T('달력에서 날짜 고르기')),
-    errBox('adddate')));
   return root;
 }
 
