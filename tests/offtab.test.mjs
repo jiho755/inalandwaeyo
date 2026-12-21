@@ -67,7 +67,8 @@ ok(!/[가-힣]+: \d/.test(nz) && !/\d+일/.test(nz.split('\n')[2]), 'no name: da
 const nt = async (date) => lp.evaluate(d => { const s = window.__rota.getState(); return d; }, date);
 // deadline variants via nudgeText
 for (const [dl, want] of [['2026-12-17', '오늘 오후 9시까지예요'], ['2026-12-10', '마감이 지났어요']]) {
-  await lp.locator('#deadline').fill(dl); await lp.locator('#deadline').blur();
+  if (dl === '2026-12-10') { await lp.evaluate(() => { window.__rota.getState().deadline['2027-01'] = '2026-12-10'; }); await tab(lp, '배정표'); await tab(lp, '못 하는 날'); }
+  else { await lp.locator('#deadline').fill(dl); await lp.locator('#deadline').blur(); }
   const open = await lp.locator('button[data-fk=nudge]').count();
   const txt = await lp.evaluate(() => window.__rota.nudgeText());
   ok(txt.split('\n')[1] === want, 'deadline line: ' + want, txt);
@@ -88,14 +89,14 @@ ok(/8명 중 8명 답했어요/.test(t) && t.includes('모두 답했어요') && 
 await lp.locator('button[data-fk=hand]').click(); await shot(lp, 'c-all-light');
 
 /* 3. 확정 */
-await tab(lp, '배정표'); await lp.locator('main button', { hasText: '자동으로 짜기' }).first().click();
+await tab(lp, '배정표'); await lp.locator('main button', { hasText: '자동으로 채우기' }).first().click();
 await lp.locator('button[data-fk=share]').click();
-const dlg = await lp.locator('dialog[open] button', { hasText: '올리기' }).count(); if (dlg) await lp.locator('dialog[open] button', { hasText: '올리기' }).click();
+const dlg = await lp.locator('dialog[open] button', { hasText: '공유하기' }).count(); if (dlg) await lp.locator('dialog[open] button', { hasText: '공유하기' }).click();
 await until(async () => (await gs(lp)).polls['2027-01'].status === 'confirmed');
 if (await lp.locator('dialog[open]').count()) { console.log('DLG', (await lp.locator('dialog[open]').innerText()).slice(0,200).replace(/\n/g,' | ')); await lp.keyboard.press('Escape'); }
 await tab(lp, '못 하는 날');
 t = await main(lp);
-ok(t.includes('배정을 올렸어요') && (await lp.locator('button[data-fk=nudge]').count()) === 0, 'confirmed: no nudge');
+ok(t.includes('배정 결과를 공유했어요') && (await lp.locator('button[data-fk=nudge]').count()) === 0, 'confirmed: no nudge');
 await shot(lp, 'd-confirmed-light');
 ok(lp.errs.length === 0, 'no console errors', lp.errs);
 

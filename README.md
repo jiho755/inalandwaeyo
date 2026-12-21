@@ -76,6 +76,7 @@ node tests/teams3.test.mjs          # 임시 멤버, 두 기기 충돌(v2), 360p
 node tests/offtab.test.mjs         # 못 하는 날 탭: 링크로만 받기, 재촉 문구, 직접 고치기
 node tests/teamscreen-share.test.mjs # 팀 추가 화면, 역할, 모든 날에 적용, 링크 창/줄, 배정결과 공유
 node tests/app-bridge.test.mjs      # 안드로이드 앱 연결(가짜 MateunjariNative): 로그인, 복사, 공유, 뒤로 가기, 브라우저는 그대로
+node tests/part9.test.mjs          # 임시 멤버 후보, 복사/토스트, 달력, 칸 아래 오류, 포커스 가운데 맞춤, 역할 기본값(스크린샷 shots9)
 node tests/gather-deadline.test.mjs # 모이는 날, 답장 마감 날짜+시간(정확한 분, KST 아닌 기기), 저장 토스트
 ```
 

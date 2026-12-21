@@ -24,7 +24,7 @@ ok(shared.length === 2, 'seed: two people are in both teams');
 const clash = [];
 Object.keys(media.plan).forEach(d => media.members.forEach(m => { if (shared.includes(m.personId) && idsOn(media, d).includes(m.id)) { const c = choir.members.find(x => x.personId === m.personId); if (idsOn(choir, d).includes(c.id)) clash.push(d); } }));
 ok(clash.length === 0, 'auto assign never puts the same person in both teams on one day', clash);
-// 자동으로 짜기를 두 팀에서 다시 눌러도 겹치지 않아요
+// 자동으로 채우기를 두 팀에서 다시 눌러도 겹치지 않아요
 await p.locator('button[data-fk=auto]').click(); await p.locator('button[data-fk=tsw]').first().click(); await p.locator('dialog[open] .cand', { hasText: '공연팀' }).click(); await p.locator('button[data-fk=auto]').click();
 r = await root(p); const m2 = r.teams[0], c2 = r.teams[1];
 const clash2 = []; Object.keys(m2.plan).forEach(d => m2.members.forEach(m => { const c = c2.members.find(x => x.personId === m.personId); if (c && idsOn(m2, d).includes(m.id) && idsOn(c2, d).includes(c.id)) clash2.push(d); }));
@@ -34,19 +34,20 @@ const cd = Object.keys(c2.plan).find(d => idsOn(c2, d).some(id => c2.members.fin
 ok(!!cd, 'choir has a day for the shared person');
 const shName = m2.members.find(m => m.personId === shared[0]).name;
 await tab(p, '배정표'); await p.locator('button[data-fk=tsw]').first().click(); await p.locator('dialog[open] .cand', { hasText: '운영팀' }).click();
-await p.locator('button.slot[data-fk^="slot:' + cd + ':"]').first().click();
+await p.locator('button[data-fk="cal:' + cd + '"]').click(); await p.locator('button.slot[data-fk^="slot:' + cd + ':"]').first().click();
 await p.locator('dialog[open] .cand', { hasText: shName }).first().click();
 const t1 = await txt(p);
 ok(/같은 날 공연팀에서도 맡았어요/.test(t1), 'manual pick is allowed and warns with the other team\'s name', t1.match(/같은 날[^\n]*/g));
 ok(/겹치는 자리가 1곳/.test(t1), 'the conflict line counts it', t1.match(/[^\n]*겹치는[^\n]*/g));
 await p.locator('button[data-fk=tsw]').first().click(); await p.locator('dialog[open] .cand', { hasText: '공연팀' }).click();
+await p.locator('button[data-fk="cal:' + cd + '"]').click();
 const t2 = await txt(p);
 ok(/같은 날 운영팀에서도 맡았어요/.test(t2) && /겹치는 자리가 1곳/.test(t2), 'the other team\'s plan shows the same warning and count', t2.match(/같은 날[^\n]*/g));
 await p.locator('button[data-fk=tsw]').first().click(); await p.locator('dialog[open] .cand', { hasText: '운영팀' }).click();
 // 후보 창: 다른 팀에서 안 된다고 한 날
 const dr = await root(p); const mm = dr.teams[0].members.find(m => m.personId === shared[1]); const cc = dr.teams[1].members.find(x => x.personId === shared[1]);
 await p.evaluate(([tid, id, d]) => { const t = window.__rota.teamById(tid); t.off[id] = [d]; }, [dr.teams[1].id, cc.id, '2027-01-03']);
-await p.locator('button.slot[data-fk^="slot:2027-01-03:"]').first().click();
+await p.locator('button[data-fk="cal:2027-01-03"]').click(); await p.locator('button.slot[data-fk^="slot:2027-01-03:"]').first().click();
 ok((await p.locator('dialog[open]').innerText()).includes('공연팀에는 안 된다고 했어요'), 'candidate dialog shows "off in the other team" as information');
 await dlgBtn(p, '닫기');
 // soft penalty: 같은 후보 둘 중 다른 팀에서 안 된다고 한 사람은 뒤로

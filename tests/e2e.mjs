@@ -79,7 +79,7 @@ ok((await gs(lp)).answerInfo['2027-01'][mid].edited === true && !(await lp.locat
 ok(store.docs.size > 0 && [...store.docs.keys()].filter(k => k.includes('/responses/')).length === 1, 'edit replaced the same response doc');
 
 /* ===== 5. 자동 배정이 답을 피함 ===== */
-await tab(lp, '배정표'); await click(lp, '자동으로 짜기');
+await tab(lp, '배정표'); await click(lp, '자동으로 채우기');
 const planned = await gs(lp);
 const busy = Object.entries(planned.plan).filter(([d, e]) => Object.values(e).some(a => a.some(s => s.m === mid))).map(([d]) => d);
 ok(!busy.includes(dateBtns[1]) && !busy.includes(dateBtns[2]), 'auto assign avoids the answered days', busy);
@@ -105,7 +105,7 @@ await sleep(400);
 ok((await gs(lp)).seen[pid][m2id] === store.get(`polls/${pid}/responses/${m2id}`).at.$ts, 'no reapply loop (seen equals server time)');
 
 /* ===== 7. 이미 배정된 사람이 못 하는 날로 바뀜 -> 충돌 표시 ===== */
-await tab(lp, '배정표'); await click(lp, '자동으로 짜기');
+await tab(lp, '배정표'); await click(lp, '자동으로 채우기');
 const pl2 = await gs(lp);
 const assignedOn = Object.entries(pl2.plan).flatMap(([d, e]) => Object.values(e).flatMap(a => a.filter(s => s.m).map(s => [d, s.m])));
 const [cd, cm] = assignedOn.find(([d, m]) => m !== mid && m !== m2id);
@@ -114,7 +114,7 @@ await m1.getByRole('button', { name: '다른 사람 이름으로 답하기' }).c
 await m1.locator('.nm', { hasText: mname }).click(); await m1.waitForSelector('table.cal'); await m1.locator(`[data-date="${cd}"]`).click(); await m1.click('#sendbtn'); await m1.waitForSelector('h1:has-text("답을 보냈어요")');
 ok(await until(async () => (await lp.locator('main').innerText()).includes('겹치는 자리가 1곳 있어요')), 'conflict count at top of 배정표');
 ok((await lp.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) === 1, 'warning on slot');
-await click(lp, '자동으로 짜기');
+await click(lp, '자동으로 채우기');
 ok(!(await lp.locator('main').innerText()).includes('겹치는 자리'), 're-run clears conflict');
 
 /* ===== 8. 목록에 없는 이름 ===== */
@@ -149,10 +149,10 @@ await lp.locator('button[data-fk^="pign:"]').click();
 ok((await lp.locator('button[data-fk^="pign:"]').count()) === 0, 'ignore removes it');
 
 /* ===== 9. 배정 확정 -> 팀원이 내 날짜를 본다 ===== */
-await tab(lp, '배정표'); await click(lp, '자동으로 짜기');
+await tab(lp, '배정표'); await click(lp, '자동으로 채우기');
 await lp.locator('button[data-fk=share]').click();
-await lp.waitForSelector('dialog[open]'); const vac1 = (await lp.locator('dialog[open]').innerText()).includes('그래도 올릴까요?');
-await lp.waitForSelector('dialog[open]:has-text("배정을 올렸어요")');
+await lp.waitForSelector('dialog[open]'); const vac1 = (await lp.locator('dialog[open]').innerText()).includes('그래도 공유할까요?');
+await lp.waitForSelector('dialog[open]:has-text("배정 결과를 공유해요")');
 ok(store.get('polls/' + pid).status === 'confirmed', 'poll confirmed');
 const confirmed = store.get('polls/' + pid);
 ok(Object.keys(confirmed.assignments).length >= 1 && Object.values(confirmed.assignments).every(l => l.every(a => a.role && a.memberId && a.name)), 'assignments uploaded');
@@ -182,25 +182,23 @@ ok((body.match(/BEGIN:VEVENT/g) || []).length === 1 && body.includes('SUMMARY:�
 /* ===== 10. 확정 뒤 수정 -> 다시 올리기 ===== */
 await lp.bringToFront(); await click(lp, '닫기', 'dialog[open]').catch(() => {});
 await lp.waitForFunction(() => !document.querySelector('dialog[open]'));
-ok(!(await lp.locator('main').innerText()).includes('올린 배정과 달라요. 바뀐'), 'no change banner right after publishing');
+ok(!(await lp.locator('main').innerText()).includes('공유한 배정과 달라요. 바뀐'), 'no change banner right after publishing');
 const slotBtn = lp.locator('.slot').first(); await slotBtn.click();
 const cands = lp.locator('dialog[open] .cand'); const cn = await cands.count();
 let swapped = false;
 for (let i = 0; i < cn && !swapped; i++) { const t = await cands.nth(i).innerText(); const cur = await slotBtn.innerText(); if (!cur.includes(t.split('\n')[0])) { await cands.nth(i).click(); swapped = true; } }
-ok(swapped && (await lp.locator('main').innerText()).includes('올린 배정과 달라요'), 'edit after confirm shows 올린 배정과 달라요');
+ok(swapped && (await lp.locator('main').innerText()).includes('공유한 배정과 달라요'), 'edit after confirm shows 공유한 배정과 달라요');
 const changedNames = await lp.evaluate(() => window.__rota.changedPeople('2027-01'));
-await click(lp, '바뀐 배정 다시 올리기');
-await lp.waitForSelector('dialog[open]'); if ((await lp.locator('dialog[open]').innerText()).includes('그래도 올릴까요')) await lp.locator('dialog[open] button', { hasText: /^올리기$/ }).click();
-await lp.waitForSelector('dialog[open]:has-text("배정을 올렸어요")');
+await click(lp, '바뀐 배정 다시 공유');
+await lp.waitForSelector('dialog[open]'); if ((await lp.locator('dialog[open]').innerText()).includes('그래도 공유할까요')) await lp.locator('dialog[open] button', { hasText: /^공유하기$/ }).click();
+await lp.waitForSelector('dialog[open]:has-text("배정 결과를 공유해요")');
 const t2 = await lp.locator('dialog[open] .pre').innerText();
 ok(t2.includes('배정이 바뀌었어요') && t2.includes('바뀐 사람: ' + changedNames.join(', ')) && changedNames.length >= 1 && changedNames.length <= 2, 're-upload text lists only changed people', t2);
 await click(lp, '닫기', 'dialog[open]');
 ok(JSON.stringify(store.get('polls/' + pid).assignments) === JSON.stringify((await lp.evaluate(() => window.__rota.buildAssignments('2027-01')))), 'poll assignments equal current plan');
-// 답 다시 받기 (마감 지남 경고)
-await click(lp, '답 다시 받기'); await lp.waitForSelector('dialog[open]');
-ok((await lp.locator('dialog[open]').innerText()).includes('마감이 지났어요') === (Date.now() > 0 && new Date(2026, 11, 17) > new Date(2026, 11, 20)), 'reopen warns only when the deadline has passed');
-await click(lp, '다시 받기', 'dialog[open]');
-ok(await until(() => store.get('polls/' + pid).status === 'open'), 'reopened to open');
+// 답 다시 받기는 없어요: 버튼도, 안내 문구도
+ok((await lp.getByRole('button', { name: '답 다시 받기' }).count()) === 0 && !(await lp.locator('main').innerText()).includes('다시 답을 받고 있어요') && !(await lp.locator('main').innerText()).includes('올렸어요'), 'no reopen button or text after sharing');
+store.docs.get('polls/' + pid).data.status = 'open';   // 아래 마감 시험을 위해 서버 쪽 링크를 열린 상태로 둬요
 
 /* ===== 11. 마감: 서버 시간이 지나면 거절 -> 안내 ===== */
 store.nowMs = Date.UTC(2026, 11, 21, 1, 0, 0); // 12/21 10:00 KST

@@ -73,7 +73,7 @@ async function leader(opts = {}) {
 /* ===== 2. 배정표: 맡은 횟수 제거, 후보 창에는 남음 ===== */
 {
   const { p } = await leader();
-  await newTeam(p); await tab(p, '배정표'); await p.locator('main button', { hasText: '자동으로 짜기' }).first().click();
+  await newTeam(p); await tab(p, '배정표'); await p.locator('main button', { hasText: '자동으로 채우기' }).first().click();
   const t = await main(p);
   ok(!t.includes('맡은 횟수') && (await p.locator('.bars, .bar').count()) === 0, '이번 달 맡은 횟수 removed from 배정표');
   await p.locator('button.slot').first().click();
@@ -113,6 +113,7 @@ async function leader(opts = {}) {
   ok(nz.split('\n')[1] === '12/20(일) 오후 9시 30분까지예요', 'nudge text', nz);
   await setDl(p, '2026-12-20', '09:00'); ok((await p.evaluate(() => window.__rota.pollShareText('2027-01'))).includes('12/20(일) 오전 9시까지 답해 주세요'), '오전 9시 format');
   // last day wording and under one hour, then closing without reload (leader)
+  await p.locator('#deadlineTime').fill('21:00'); await p.locator('#deadlineTime').blur();
   await setDl(p, '2026-12-17', '21:00');
   ok((await p.locator('#dlstatus').innerText()).endsWith('오늘 오후 9시 마감') && (await p.evaluate(() => window.__rota.nudgeText())).split('\n')[1] === '오늘 오후 9시까지예요', 'same-day wording');
   await setDl(p, '2026-12-17', '12:25');
@@ -122,15 +123,11 @@ async function leader(opts = {}) {
   await p.clock.runFor(60 * 1000 + 1500);
   ok(await until(async () => (await p.locator('#dlstatus').innerText()).endsWith('마감 지남')) && (await main(p)).includes('마감돼서 더 이상 답을 받지 않아요'), 'leader status flips to 마감 지남 by itself');
   ok((await p.locator('button[data-fk=nudge]').count()) === 0, 'nudge button gone once closed');
-  // reopen dialog uses date + time
-  await tab(p, '배정표'); await p.locator('main button', { hasText: '자동으로 짜기' }).first().click();
-  await p.locator('button[data-fk=share]').click(); const ob = p.locator('dialog[open] button', { hasText: '올리기' }); if (await ob.count()) await ob.click();
+  // 공유한 뒤에는 답 다시 받기 단추도, 새 마감 창도 없어요
+  await tab(p, '배정표'); await p.locator('main button', { hasText: '자동으로 채우기' }).first().click();
+  await p.locator('button[data-fk=share]').click(); const ob = p.locator('dialog[open] button', { hasText: /^공유하기$/ }); if (await ob.count()) await ob.click();
   await until(async () => (await gs(p)).polls['2027-01'].status === 'confirmed'); await p.keyboard.press('Escape');
-  await p.locator('button[data-fk=reopen]').click();
-  ok((await p.locator('dialog[open] #reopenDl').count()) === 1 && (await p.locator('dialog[open] #reopenTm').count()) === 1 && (await p.locator('dialog[open]').innerText()).includes('12/17(목) 오후 12시 1분에 마감됐어요'), 'reopen dialog: date + time, shows exact time', await p.locator('dialog[open]').innerText());
-  await p.locator('#reopenDl').fill('2026-12-18');
-  await p.locator('dialog[open] button', { hasText: '새 마감으로 열기' }).click();
-  ok(await until(async () => (await gs(p)).deadline['2027-01'] === '2026-12-18T21:00'), 'reopen with new deadline defaults to 21:00', (await gs(p)).deadline);
+  ok((await p.locator('button[data-fk=reopen]').count()) === 0 && (await p.locator('#reopenDl').count()) === 0 && !(await main(p)).includes('답 다시 받기'), 'no reopen button or deadline dialog after sharing');
 }
 
 /* ===== 4. 팀원 화면: 마감 시각에 정확히 닫힘 (타이머, 서버 규칙) ===== */
@@ -178,49 +175,46 @@ async function leader(opts = {}) {
   ok(mt.includes('12/17(목) 오후 9시까지 답해 주세요') && mt.includes('오늘 마감이에요'), 'member in LA: KST wording and 오늘 마감', mt.slice(0, 140));
 }
 
-/* ===== 6. 저장 토스트 ===== */
+/* ===== 6. 토스트: 저절로 저장될 때는 없고, 눈에 보이는 결과가 없는 눌림에만 ===== */
 {
   const store = makeStore();
   const L = await leader({ store }); const p = L.p;
-  await p.evaluate(() => { window.__tl = []; const el = document.getElementById('toast'); new MutationObserver(() => { window.__tl.push([performance.now(), el.textContent, getComputedStyle(el).opacity]); }).observe(el, { childList: true, characterData: true, subtree: true }); });
-  const toasts = () => p.evaluate(() => window.__tl.filter(x => x[1] === '저장했어요').length);
+  await p.evaluate(() => { window.__tl = []; const el = document.getElementById('toast'); new MutationObserver(() => { window.__tl.push([performance.now(), el.textContent]); }).observe(el, { childList: true, characterData: true, subtree: true }); });
+  const toasts = () => p.evaluate(() => window.__tl.filter(x => x[1] !== '').map(x => x[1]));
   const el0 = await p.evaluate(() => { const e = document.getElementById('toast'); const c = getComputedStyle(e); return { role: e.getAttribute('role'), live: e.getAttribute('aria-live'), parentIsBody: e.parentElement === document.body, pe: c.pointerEvents, pos: c.position }; });
   ok(el0.role === 'status' && el0.live === 'polite' && el0.parentIsBody && el0.pe === 'none' && el0.pos === 'fixed', 'toast element: permanent, status/polite, fixed, pointer-events none', el0);
   ok(!(await main(p)).includes('저장했어요') && (await p.locator('#syncline').count()) === 0, 'no 저장했어요 line at the top');
   await sleep(2500);
-  ok((await toasts()) === 0, 'no toast on load / sign-in check');
+  ok((await toasts()).length === 0, 'no toast on load / sign-in check');
   await newTeam(p);
-  await until(async () => (await toasts()) >= 1, 8000); await sleep(2500);
-  // single edit -> one toast of ~0.7 s, centred above the tab bar
+  ok(await until(async () => (await toasts()).includes('팀을 만들었어요'), 3000), 'toast only for 팀 만들기');
+  const geo = await p.evaluate(() => { const r = document.getElementById('toast').getBoundingClientRect(), n = document.getElementById('tabs').getBoundingClientRect(); return { cx: r.left + r.width / 2, w: innerWidth, bottom: r.bottom, navTop: n.top, on: document.getElementById('toast').classList.contains('on') }; });
+  ok(geo.on && Math.abs(geo.cx - geo.w / 2) < 2 && geo.bottom <= geo.navTop, 'toast centred above the tab bar', geo);
+  await sleep(2000);
+  const tl = await p.evaluate(() => window.__tl);
+  const shown = tl.find(x => x[1] === '팀을 만들었어요'), gone = tl.find(x => x[1] === '' && x[0] > shown[0]);
+  ok(gone && gone[0] - shown[0] > 1400 && gone[0] - shown[0] < 1900, 'visible about 1.5 s in total', gone && gone[0] - shown[0]);
+  await until(async () => (await syncStatus(p)) === 'saved', 8000); await sleep(2500);
   await p.evaluate(() => { window.__tl.length = 0; });
   await addRole(p, '카메라');
-  ok(await until(async () => (await toasts()) === 1, 6000), 'toast after own edit is saved');
-  const geo = await p.evaluate(() => { const r = document.getElementById('toast').getBoundingClientRect(), n = document.getElementById('tabs').getBoundingClientRect(); return { cx: r.left + r.width / 2, w: innerWidth, bottom: r.bottom, navTop: n.top }; });
-  ok(Math.abs(geo.cx - geo.w / 2) < 2 && geo.bottom <= geo.navTop, 'toast centred above the tab bar', geo);
-  await sleep(1200);
-  const tl = await p.evaluate(() => window.__tl);
-  const shown = tl.find(x => x[1] === '저장했어요'), gone = tl.find(x => x[1] === '' && x[0] > shown[0]);
-  ok(gone && gone[0] - shown[0] > 600 && gone[0] - shown[0] < 800, 'visible about 0.7 s in total', gone && gone[0] - shown[0]);
-  await p.screenshot({ path: SHOT + 'x-unused.png' }).catch(() => {});
-  // burst of edits -> one toast
-  await p.evaluate(() => { window.__tl.length = 0; });
+  await sleep(3500);
+  ok((await toasts()).length === 0, 'an ordinary edit and its autosave: no toast');
   for (const r of ['음향', '조명', '방송']) { await addRole(p, r); await sleep(150); }
-  await sleep(4000);
-  ok((await toasts()) === 1, 'a burst of edits gives one toast', await toasts());
-  // answers arriving by themselves: no toast
-  await tab(p, '못 하는 날'); await p.locator('button[data-fk=mklink]').click(); await until(async () => !!(await gs(p)).polls['2027-01']); await closeDlg(p); await sleep(3500);
+  await sleep(3500);
+  ok((await toasts()).length === 0, 'a burst of edits: no toast');
+  await tab(p, '못 하는 날'); await p.locator('button[data-fk=mklink]').click(); await until(async () => !!(await gs(p)).polls['2027-01']); await closeDlg(p);
+  ok((await toasts()).includes('링크를 만들었어요'), 'toast for 링크 만들기'); await sleep(3500);
   const link = await p.locator('#linkbox').innerText();
   await p.evaluate(() => { window.__tl.length = 0; });
   const d = await device(browser, store); const m = d.page; await m.goto(link); await m.waitForSelector('.nm');
   await m.locator('.nm', { hasText: '김서연' }).click(); await m.waitForSelector('table.cal'); await m.locator('button.svc').first().click(); await m.click('#sendbtn'); await m.waitForSelector('h1:has-text("답을 보냈어요")');
   ok(await until(async () => ((await gs(p)).answered['2027-01'] || []).length === 1), 'answer arrived');
-  await sleep(4000);
-  ok((await toasts()) === 0, 'no toast when an answer arrives by itself');
-  // offline: persistent line, no toast
+  await sleep(3500);
+  ok((await toasts()).length === 0, 'no toast when an answer arrives by itself');
   await p.evaluate(() => { window.__fbOffline = true; window.__tl.length = 0; });
   await addRole(p, '오프');
   ok(await until(async () => (await p.locator('#syncline').innerText().catch(() => '')) === '인터넷이 끊겨 이 폰에만 있어요', 9000), 'offline stays as the persistent top line');
-  ok((await toasts()) === 0, 'no toast while offline');
+  ok((await toasts()).length === 0, 'no toast while offline');
   await p.evaluate(() => { window.__fbOffline = false; });
   await p.evaluate(() => window.__rota.flush());
   ok(await until(async () => (await syncStatus(p)) === 'saved' && (await p.locator('#syncline').count()) === 0, 9000), 'line disappears after reconnect');
@@ -229,10 +223,8 @@ async function leader(opts = {}) {
   const d = await device(browser, makeStore()); const p = d.page; await p.goto(base); await p.waitForSelector('.sample');
   await p.evaluate(() => { window.__tl = []; const el = document.getElementById('toast'); new MutationObserver(() => window.__tl.push([performance.now(), el.textContent])).observe(el, { childList: true, characterData: true, subtree: true }); });
   await sleep(2000); ok((await p.evaluate(() => window.__tl.length)) === 0, 'signed out: no toast on load');
-  await tab(p, '설정'); await tab(p, '못 하는 날'); await sleep(1800); ok((await p.evaluate(() => window.__tl.length)) === 0, 'signed out: moving between tabs is not an edit');
-  await p.locator('button[data-fk=gather]').click(); const t0 = Date.now(); await p.locator('button[data-fk="wd:3"]').click();
-  ok(await until(async () => (await p.evaluate(() => window.__tl.length)) > 0, 4000), 'signed out: toast after a local edit');
-  const dt = Date.now() - t0; ok(dt > 1200 && dt < 2600, 'same debounce (~1.5 s) as cloud saves', dt);
-  await p.screenshot({ path: SHOT + 'f-local.png' });
+  await tab(p, '설정'); await tab(p, '못 하는 날'); await sleep(1800); ok((await p.evaluate(() => window.__tl.length)) === 0, 'signed out: moving between tabs shows nothing');
+  await p.locator('button[data-fk=gather]').click(); await p.locator('button[data-fk="wd:3"]').click(); await sleep(3000);
+  ok((await p.evaluate(() => window.__tl.length)) === 0, 'signed out: a local edit shows no toast either');
 }
 await browser.close(); srv.close(); process.exit(summary() ? 1 : 0);

@@ -36,8 +36,9 @@
 }
 :root[data-theme=light]{ color-scheme: light; }
 :root[data-theme=dark]{ color-scheme: dark; }
-*{ box-sizing:border-box; }
-html{ -webkit-text-size-adjust:100%; }
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html{ -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent; }
+button:not(:disabled):active{ filter:brightness(.93); }
 body{
   margin:0; background:var(--bg); color:var(--text);
   font-family:"IBM Plex Sans KR","Gowun Dodum","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;

@@ -64,7 +64,7 @@ await setup([mkTeam('t1', '운영팀', [{ id: 'r1', name: '접수', need: 1 }], 
 await plist(p); await p.locator('button[data-fk="tcard:t1"]').click(); await p.locator('button[data-fk=tmpadd]').click();
 ok((await p.locator('dialog[open] button[data-fk="tr:r1"]').getAttribute('aria-pressed')) === 'true', 'single role is preselected'); await dlgBtn(p, '취소');
 // 배정표 자리에서 바로 넣기
-await tab(p, '배정표'); await p.locator('button.slot[data-fk^="slot:2027-01-10:"]').first().click(); await dlgBtn(p, '임시 멤버 넣기'); await p.fill('#tmpName', '번개'); await dlgBtn(p, '넣기');
+await tab(p, '배정표'); await p.locator('button[data-fk="cal:2027-01-10"]').click(); await p.locator('button.slot[data-fk^="slot:2027-01-10:"]').first().click(); await dlgBtn(p, '임시 멤버 넣기'); await p.fill('#tmpName', '번개'); await dlgBtn(p, '넣기');
 r = await root(p); const q = r.teams[0].temps.find(x => x.name === '번개');
 ok(q && q.dates.join() === '2027-01-10' && q.roleIds.join() === 'r1' && r.teams[0].plan['2027-01-10'].r1[0].m === q.id && r.teams[0].plan['2027-01-10'].r1[0].lock === true, 'slot dialog: only a name; date and role come from the slot; placed and locked');
 // 링크 + 확정: 임시는 확정 뒤에만 poll에 들어가요
@@ -72,16 +72,15 @@ await tab(p, '못 하는 날'); await p.locator('button[data-fk=mklink]').click(
 ok(await until(async () => !!(await root(p)).teams[0].polls['2027-01']), 'link created'); const pid = (await root(p)).teams[0].polls['2027-01'].id;
 ok(!Object.values(store.get('polls/' + pid).members).includes('번개') && Object.keys(store.get('polls/' + pid).members).length === 2, 'open poll does not include temps');
 await tab(p, '배정표'); await p.locator('button[data-fk=auto]').click(); await p.getByRole('button', { name: '배정결과 공유' }).click();
-await p.waitForSelector('dialog[open]'); if ((await p.locator('dialog[open]').innerText()).includes('그래도')) await p.locator('dialog[open] button', { hasText: /^올리기$/ }).click();
-await p.waitForSelector('dialog[open]:has-text("배정을 올렸어요")'); await dlgBtn(p, '닫기');
+await p.waitForSelector('dialog[open]'); if ((await p.locator('dialog[open]').innerText()).includes('그래도')) await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click();
+await p.waitForSelector('dialog[open]:has-text("배정 결과를 공유해요")'); await dlgBtn(p, '닫기');
 ok(await until(() => { const d = store.get('polls/' + pid); return d.status === 'confirmed' && Object.values(d.members).includes('번개'); }), 'confirmed poll includes the temp so they can pick their name');
 ok(Object.values(store.get('polls/' + pid).assignments).flat().some(a => a.name === '번개'), 'assignments carry the temp');
 const tid = (await root(p)).teams[0].temps.find(x => x.name === '번개').id;
 const M = await device(browser, store, { w: 390, h: 844 }); const mp = M.page; await mp.goto(base + 'r/#' + pid); await mp.waitForSelector('.nm');
 await mp.locator('.nm', { hasText: '번개' }).click(); await mp.waitForSelector('.day.mine');
 ok((await mp.locator('.duty .d').first().innerText()).includes('1월 10일'), 'temp opens /r/ and sees their date and calendar buttons');
-await tab(p, '배정표'); await p.getByRole('button', { name: '답 다시 받기' }).click(); await dlgBtn(p, '다시 받기');
-ok(await until(() => { const d = store.get('polls/' + pid); return d.status === 'open' && !Object.values(d.members).includes('번개'); }), 'reopen drops the temp from the poll again');
+await tab(p, '배정표'); ok((await p.getByRole('button', { name: '답 다시 받기' }).count()) === 0, 'no reopen button on the plan');
 // 정식 팀원으로
 await plist(p); await p.locator('button[data-fk="tcard:t1"]').click(); await p.locator('button[data-fk="tedit:' + tid + '"]').click(); await p.locator('dialog[open] button[data-fk=tpromote]').click(); await dlgBtn(p, '정식 팀원으로 바꾸기');
 r = await root(p); const nm = r.teams[0].members.find(x => x.name === '번개');
@@ -96,7 +95,7 @@ await plist(p); await p.locator('button[data-fk="tcard:t1"]').click(); await p.l
 ok((await p.locator('dialog[open]').innerText()).includes('1자리가 빈자리'), 'delete temp confirm says slots become empty'); await dlgBtn(p, '지우기');
 r = await root(p); ok(!r.teams[0].temps.some(x => x.id === tid) && r.teams[0].plan['2027-01-10'].r1[0].m === null, 'deleting a temp empties their slots');
 await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click();
-await p.locator('button[data-fk="rm:2027-01-10"]').click();
+await p.locator('button[data-fk="cal:2027-01-10"]').click(); await p.locator('button[data-fk="rm:2027-01-10"]').click();
 ok((await txt(p)).includes('번개 님은 오는 날이 없어졌어요'), 'removing a date tells which temp has no dates left');
 ok(store.violations.length === 0, 'writes match rules', store.violations);
 ok(p.errs.length === 0 && mp.errs.length === 0, 'no errors (temps)', [p.errs, mp.errs]);

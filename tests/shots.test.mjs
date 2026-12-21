@@ -39,9 +39,9 @@ async function run(scheme) {
   await until(async () => (await p.locator('main').innerText()).includes('목록에 없는 이름'));
   await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + 'l-4-off-link' + sfx + '.png' }); await audit(p, 'off ' + scheme);
   await p.evaluate(() => window.scrollTo(0, 560)); await p.screenshot({ path: SHOT + 'l-5-off-responses' + sfx + '.png' });
-  await tab(p, '배정표'); await p.locator('button', { hasText: '자동으로 짜기' }).first().click(); await p.screenshot({ path: SHOT + 'l-6-plan' + sfx + '.png' }); await audit(p, 'plan ' + scheme);
+  await tab(p, '배정표'); await p.locator('button', { hasText: '자동으로 채우기' }).first().click(); await p.screenshot({ path: SHOT + 'l-6-plan' + sfx + '.png' }); await audit(p, 'plan ' + scheme);
   await p.locator('button', { hasText: '배정결과 공유' }).click(); await p.waitForSelector('dialog[open]'); await p.screenshot({ path: SHOT + 'l-7-publish-dlg' + sfx + '.png' });
-  const dl = (await p.locator('dialog[open]').innerText()); if (dl.includes('그래도')) { await p.locator('dialog[open] button', { hasText: /^올리기$/ }).click(); await p.waitForSelector('dialog[open]:has-text("배정을 올렸어요")'); await p.screenshot({ path: SHOT + 'l-8-published-dlg' + sfx + '.png' }); }
+  const dl = (await p.locator('dialog[open]').innerText()); if (dl.includes('그래도')) { await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click(); await p.waitForSelector('dialog[open]:has-text("배정 결과를 공유해요")'); await p.screenshot({ path: SHOT + 'l-8-published-dlg' + sfx + '.png' }); }
   await p.locator('dialog[open] button', { hasText: '닫기' }).click(); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
   await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + 'l-9-plan-confirmed' + sfx + '.png' });
   await m.reload(); await m.waitForSelector('h1'); await m.getByRole('button', { name: '다른 사람이에요' }).click().catch(() => {}); await m.waitForSelector('.nm'); const first = (await store.get('polls/' + pid).assignments); const who = Object.values(first)[0][0].name;

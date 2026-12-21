@@ -28,7 +28,7 @@ for (const w of [320, 360]) {
   for (const t of ['배정표', '못 하는 날', '팀 관리', '설정']) { await tab(p, t); all += await main(p) + '\n'; }
   await tab(p, '배정표');
   ok(all.includes('날짜 추가') && !all.includes('날짜 더하기') && !/더하기/.test(all) && !/팀원 탭|팀원 목록/.test(all), 'labels: 날짜 추가, no 더하기, no 팀원 탭');
-  ok((await p.locator('button[data-fk=adddate]').innerText()) === '추가', 'date add button reads 추가');
+  ok((await p.locator('button[data-fk=adddate]').innerText()).includes('날짜') && (await p.locator('input[type=date]').count()) === 0, 'date add: a button that opens the calendar picker');
   await tab(p, '팀 관리'); await p.locator('button[data-fk="tcard:t_media"]').click();
   ok((await p.locator('button[data-fk=addmember]').innerText()) === '추가' && (await p.locator('button[data-fk=bulkopen]').innerText()) === '여러 명 한꺼번에', '팀 관리: 추가 button and 여러 명 한꺼번에');
   await p.locator('button[data-fk=bulkopen]').click();
@@ -58,24 +58,23 @@ for (const w of [320, 360]) {
   await p.locator('#ntName').fill('신규팀');
   const before = await p.evaluate(() => localStorage.getItem('rota.v1')), h0 = await p.evaluate(() => window.__rota.hist());
   for (const r of ['진행', '건반', '찬양']) { await p.locator('#ntRole').fill(r); await p.locator('#ntRole').press('Enter'); }
-  await p.locator('input[data-fk="' + (await p.locator('input[aria-label="역할 이름"]').nth(0).getAttribute('data-fk')) + '"]').fill('사회'); await p.locator('input[aria-label="역할 이름"]').nth(0).blur();
-  await p.locator('button[aria-label="찬양 역할 지우기"]').click();
+  await p.locator('button[aria-label="찬양 역할 빼기"]').click();
   await p.locator('#ntMember').fill('김서연'); await p.locator('#ntMember').press('Enter');
   await p.locator('#ntMember').fill('김서연'); await p.locator('#ntMember').press('Enter');
-  ok((await main(p)).includes('이미 있는 이름 1명은 건너뛰었어요'), 'duplicate draft member skipped');
+  ok((await p.locator('#ntMemberErr').innerText()).includes('이미 있는 이름이에요'), 'duplicate draft member skipped (inline under the field)');
   await p.locator('button[data-fk=ntbulk]').click(); await p.locator('#bulk').fill('김지우, 최지호'); await p.locator('dialog[open] button[data-fk=addbulk]').click();
-  ok((await p.locator('.rolechips .chip').count()) === 3 && (await p.locator('input[aria-label="역할 이름"]').count()) === 2, 'draft shows 2 roles (renamed/deleted) and 3 member chips');
+  ok((await p.locator('.rolechips:not(#ntRoleChips) .chip').count()) === 3 && (await p.locator('#ntRoleChips .chip').count()) === 2, 'draft shows 2 role chips (one removed) and 3 member chips');
   ok((await p.evaluate(() => localStorage.getItem('rota.v1'))) === before && (await root(p)).teams.length === 2 && (await p.evaluate(() => window.__rota.hist())) === h0, 'nothing saved before 팀 만들기');
   // leaving with content asks once
   await tab(p, '배정표');
   ok((await dlgText(p)).includes('만들던 팀을 버릴까요?'), 'leaving by tab asks to discard');
   await p.locator('dialog[open] button[data-fk=nt-keep]').click();
-  ok((await p.locator('#ntName').inputValue()) === '신규팀' && (await p.locator('.rolechips .chip').count()) === 3, 'keep writing keeps the draft');
+  ok((await p.locator('#ntName').inputValue()) === '신규팀' && (await p.locator('.rolechips:not(#ntRoleChips) .chip').count()) === 3 && (await p.locator('#ntRoleChips .chip').count()) === 2, 'keep writing keeps the draft');
   await p.locator('button[data-fk=ntback]').click(); ok((await dlgText(p)).includes('만들던 팀을 버릴까요?'), 'back link asks too'); await p.locator('dialog[open] button[data-fk=nt-keep]').click();
   // create
   await p.locator('button[data-fk=ntcreate]').click();
   const r1 = await root(p), nt = r1.teams.find(x => x.team === '신규팀');
-  ok(r1.teams.length === 3 && nt && nt.roles.map(x => x.name).join() === '사회,건반' && nt.roles.every(x => x.need === 1) && nt.members.map(m => m.name).join() === '김서연,김지우,최지호', 'team created with roles (need 1) and members', nt);
+  ok(r1.teams.length === 3 && nt && nt.roles.map(x => x.name).join() === '진행,건반' && nt.roles.every(x => x.need === 1) && nt.members.map(m => m.name).join() === '김서연,김지우,최지호', 'team created with roles (need 1) and members', nt);
   ok((await p.locator('#teamName').inputValue()) === '신규팀' && (await p.evaluate(() => window.__rota.hist())) === h0 + 1, 'lands on the new team screen; one undo step');
   ok(!!nt.members[0].personId && r1.people.filter(x => x.name === '김서연').length === 1, 'new team gets a person for each member');
   await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click();
@@ -150,7 +149,7 @@ for (const w of [320, 360]) {
   await p.locator('button[data-fk=undo]').click();
   const s3 = await gs(p); ok(s3.roles[0].need === 1 && s3.needBy['2027-01-10'] && s3.needBy['2027-01-10'][s3.roles[0].id] === 5, 'undo restores need and the overrides');
   // 평소대로 stays
-  await p.locator('button[aria-label="1월 10일 인원 조정"]').click(); ok((await p.locator('dialog[open] button[data-fk=needreset]').count()) === 1, '평소대로 still there');
+  await p.locator('button[data-fk="cal:2027-01-10"]').click(); await p.locator('button[aria-label="1월 10일 인원 조정"]').click(); ok((await p.locator('dialog[open] button[data-fk=needreset]').count()) === 1, '평소대로 still there');
 }
 
 /* ===== 6. 링크 창과 링크 줄 (못 하는 날) ===== */
@@ -193,7 +192,7 @@ for (const w of [320, 360]) {
   ok((await dlgText(p)).includes('로그인이 필요해요') && store.calls === 0, 'not signed in: existing login prompt');
   await p.evaluate(() => { window.__nextSignIn = { uid: 'u1', email: 'leader@example.com' }; });
   await p.locator('dialog[open] button[data-fk=login-go]').click();
-  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('배정을 올렸어요'), 12000), 'after login the share continues (confirmation or result dialog)', await dlgText(p).catch(() => ''));
+  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('배정 결과를 공유해요'), 12000), 'after login the share continues (confirmation or result dialog)', await dlgText(p).catch(() => ''));
   const pid = (await gs(p)).polls['2027-01'] && (await gs(p)).polls['2027-01'].id;
   ok(pid && store.get('polls/' + pid).status === 'confirmed' && Object.keys(store.get('polls/' + pid).assignments).length >= 1 && store.violations.length === 0, 'poll created directly as confirmed with assignments', store.violations);
 }
@@ -202,42 +201,38 @@ for (const w of [320, 360]) {
   await createTeam(p, { name: '상태팀', roles: ['자막'], members: NAMES }); await tab(p, '배정표');
   // no link, empty plan -> vacancy confirm first
   await p.locator('button[data-fk=share]').click();
-  ok((await dlgText(p)).includes('그래도 올릴까요?') && (await gs(p)).polls['2027-01'] === undefined, 'no link + vacancies: existing confirm first, nothing created yet');
+  ok((await dlgText(p)).includes('그래도 공유할까요?') && (await gs(p)).polls['2027-01'] === undefined, 'no link + vacancies: existing confirm first, nothing created yet');
   await closeDlg(p);
   await p.locator('button[data-fk=auto]').click();
   // failure: backend refuses
   store.failNext = 'permission-denied'; await p.locator('button[data-fk=share]').click();
-  ok(await until(async () => (await main(p)).includes('배정을 올리지 못했어요')) && (await gs(p)).polls['2027-01'] === undefined && !(await gs(p)).published['2027-01'], 'failure: message, no half-created link or publish');
+  ok(await until(async () => (await main(p)).includes('배정 결과를 공유하지 못했어요')) && (await gs(p)).polls['2027-01'] === undefined && !(await gs(p)).published['2027-01'], 'failure: message, no half-created link or publish');
   ok((await p.locator('dialog[open]').count()) === 0, 'no result dialog on failure');
   // success
   await p.locator('button[data-fk=share]').click();
-  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('배정을 올렸어요')), 'no link: created as confirmed, result dialog');
+  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('배정 결과를 공유해요')), 'no link: created as confirmed, result dialog');
   const pid = (await gs(p)).polls['2027-01'].id; const text = await p.locator('dialog[open] .pre').innerText();
   ok(text === `[상태팀] 1월 배정이 나왔어요. 링크에서 내 날짜를 확인하고 달력에 넣어 주세요.\n${await p.evaluate(p2 => window.__rota.pollLink(p2), pid)}` && store.get('polls/' + pid).status === 'confirmed', 'result text', text);
   await closeDlg(p);
   // published + unchanged -> dialog again, text copied
   await p.evaluate(() => { window.__copied = null; });
   await p.locator('button[data-fk=share]').click();
-  ok((await dlgText(p)).includes('배정을 올렸어요') && (await p.locator('dialog[open] .pre').innerText()) === text, 'published and unchanged: same dialog');
-  ok(await until(async () => (await p.evaluate(() => window.__copied)) === text), 'the text is copied');
+  ok((await dlgText(p)).includes('배정 결과를 공유해요') && (await p.locator('dialog[open] .pre').innerText()) === text, 'published and unchanged: same dialog');
+  await sleep(300); ok((await p.evaluate(() => window.__copied)) === null, 'opening the dialog copies nothing');
+  await p.locator('dialog[open] button[data-fk=sharecopy]').click();
+  ok(await until(async () => (await p.evaluate(() => window.__copied)) === text), 'the text is copied by 문구 복사');
   await closeDlg(p);
-  ok((await main(p)).includes('올린 배정과 같아요') && (await p.locator('button[data-fk=republish]').count()) === 0, 'published card: 배정을 올렸어요, unchanged');
+  ok((await main(p)).includes('공유한 배정과 같아요') && (await p.locator('button[data-fk=republish]').count()) === 0, 'published card: 배정 결과를 공유해요, unchanged');
   // changed -> confirmation path, changed-people text
   await p.locator('button.slot').first().click(); await p.locator('dialog[open] .cand[aria-pressed=false]').first().click();
-  ok((await main(p)).includes('올린 배정과 달라요') && (await p.locator('button[data-fk=republish]').count()) === 1, 'changed: card shows changed people and 바뀐 배정 다시 올리기');
+  ok((await main(p)).includes('공유한 배정과 달라요') && (await p.locator('button[data-fk=republish]').count()) === 1, 'changed: card shows changed people and 바뀐 배정 다시 공유');
   await p.locator('button[data-fk=share]').click();
-  ok(await until(async () => { const d = await dlgText(p).catch(() => ''); return d.includes('그래도 올릴까요?') || d.includes('배정을 올렸어요'); }), 'changed: goes through the publish confirm / dialog');
-  if ((await dlgText(p)).includes('그래도 올릴까요?')) await p.locator('dialog[open] button', { hasText: /^올리기$/ }).click();
-  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('배정을 올렸어요')) && (await p.locator('dialog[open] .pre').innerText()).includes('배정이 바뀌었어요') && (await p.locator('dialog[open] .pre').innerText()).includes('바뀐 사람:'), 'changed: dialog text says 바뀌었어요 + 바뀐 사람');
+  ok(await until(async () => { const d = await dlgText(p).catch(() => ''); return d.includes('그래도 공유할까요?') || d.includes('배정 결과를 공유해요'); }), 'changed: goes through the publish confirm / dialog');
+  if ((await dlgText(p)).includes('그래도 공유할까요?')) await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click();
+  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('배정 결과를 공유해요')) && (await p.locator('dialog[open] .pre').innerText()).includes('배정이 바뀌었어요') && (await p.locator('dialog[open] .pre').innerText()).includes('바뀐 사람:'), 'changed: dialog text says 바뀌었어요 + 바뀐 사람');
   await closeDlg(p);
-  // not yet published but link open: reopen -> share goes through publish again
-  await p.locator('button[data-fk=reopen]').click(); await p.locator('dialog[open] button', { hasText: '다시 받기' }).click();
-  ok(await until(async () => (await gs(p)).polls['2027-01'].status === 'open'), 'reopened');
-  ok((await p.locator('section.card h3', { hasText: '링크로 팀원에게 알리기' }).count()) === 0 && (await p.locator('button[data-fk=publish]').count()) === 0, 'not published: no 링크로 팀원에게 알리기 card');
-  await p.locator('button[data-fk=share]').click();
-  ok(await until(async () => { const d = await dlgText(p).catch(() => ''); return d.includes('배정을 올렸어요') || d.includes('그래도'); }), 'open link, not published: publish flow');
-  if ((await dlgText(p)).includes('그래도 올릴까요?')) await p.locator('dialog[open] button', { hasText: /^올리기$/ }).click();
-  ok(await until(async () => (await gs(p)).polls['2027-01'].status === 'confirmed' && (await dlgText(p).catch(() => '')).includes('배정을 올렸어요')), 'republished after reopen');
+  // 다시 받기는 없어요
+  ok((await p.locator('button[data-fk=reopen]').count()) === 0 && !(await main(p)).includes('답 다시 받기') && (await p.locator('section.card h3', { hasText: '배정 결과를 공유했어요.' }).count()) === 1, 'no reopen button; the card says 배정 결과를 공유했어요.');
   ok(p.errs.length === 0, 'no errors', p.errs);
 }
 await browser.close(); srv.close(); process.exit(summary() ? 1 : 0);

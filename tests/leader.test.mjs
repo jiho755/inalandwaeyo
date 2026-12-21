@@ -167,13 +167,13 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   // seed
   const sampleLine = await page.locator('.sample').innerText();
   ok(sampleLine.includes('예시 팀이에요. 지우고 우리 팀으로 시작할 수 있어요.'), 'sample line');
-  ok((await page.locator('.card').count()) === 5, 'five Sundays in 2027-01', await page.locator('.card').count());
+  ok((await page.locator('main button.cal-d').count()) === 5, 'five Sundays in 2027-01', await page.locator('main button.cal-d').count());
   ok((await page.locator('h2', { hasText: '2027년 1월' }).count()) === 1, 'default month 2027-01');
 
   // auto assign + undo
   const snap = () => page.evaluate(() => JSON.stringify(window.__rota.getState().plan));
   const before = await snap();
-  await clickText(page, '자동으로 짜기');
+  await clickText(page, '자동으로 채우기');
   const note = await text(page, '.note');
   ok(/빈자리 없이 모두 채웠어요|빈자리 \d+곳이 남았어요/.test(note), 'auto result note', note);
   ok(/2명이 아직 답하지 않았어요. 되는 걸로 보고 짰어요/.test(note), 'unanswered note on auto', note);
@@ -188,7 +188,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   const histBefore = await page.evaluate(() => window.__rota.hist());
   // pick someone marked off (reason) if exists
   await page.locator('dialog .cand').last().click();
-  ok(await page.locator('.slot svg').count() >= 2, 'lock icon shown after manual pick');
+  ok((await page.locator('.slot').nth(1).locator('svg').count()) >= 1, 'lock icon shown after manual pick');
   ok((await page.evaluate(() => window.__rota.hist())) === histBefore + 1, 'manual change is one undo step');
   await clickText(page, '되돌리기');
   ok((await page.evaluate(() => window.__rota.hist())) === histBefore, 'undo manual change');
@@ -205,20 +205,22 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   const onote = await text(page, '.note');
   ok(/배정에 이미 들어 있어요/.test(onote), 'conflict hint on off tab', onote);
   await clickText(page, '배정표', 'nav');
+  await page.locator('button[data-fk="cal:2027-01-10"]').click();
   ok((await page.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) >= 1, 'warning on slot');
-  await clickText(page, '자동으로 짜기');
+  await clickText(page, '자동으로 채우기');
   ok((await page.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) === 0, 're-run clears conflict');
 
   // add / remove date
-  await page.locator('#newDate').fill('2027-01-06');
-  await clickText(page, '추가');
-  ok((await page.locator('.card').count()) === 6, 'extra date added');
+  await page.locator('button[data-fk=adddate]').click();
+  await page.locator('dialog button[data-fk="pick:2027-01-06"]').click();
+  ok((await page.locator('main button.cal-d').count()) === 6, 'extra date added');
   await page.locator('button[aria-label="1월 6일 날짜 빼기"]').click();
-  ok((await page.locator('.card').count()) === 5, 'extra date removed');
+  ok((await page.locator('main button.cal-d').count()) === 5, 'extra date removed');
+  await page.locator('button[data-fk="cal:2027-01-10"]').click();
   await page.locator('button[aria-label="1월 10일 날짜 빼기"]').click();
-  ok((await page.locator('.card').count()) === 4, 'weekday date removed');
+  ok((await page.locator('main button.cal-d').count()) === 4, 'weekday date removed');
   await clickText(page, '되돌리기');
-  ok((await page.locator('.card').count()) === 5, 'undo date removal');
+  ok((await page.locator('main button.cal-d').count()) === 5, 'undo date removal');
 
   // 배정결과 공유 on the sample team: plain message, no dialog, old text copy gone
   ok((await page.locator('button', { hasText: '카톡용으로 복사' }).count()) === 0 && (await page.locator('button[data-fk=share]').innerText()).includes('배정결과 공유') && (await page.evaluate(() => !('buildText' in window.__rota))), 'old plain-text copy removed, share button present');
@@ -237,8 +239,11 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.locator('#deadline').fill('2026-12-17'); await page.locator('#deadline').blur();
   ok((await text(page, 'main')).includes('오늘 오후 11시 59분 마감'), 'deadline today shows the time (old date-only keeps 23:59 until edited)', (await text(page, '#dlstatus')));
   await page.locator('#deadline').fill('2026-12-10'); await page.locator('#deadline').blur();
+  ok((await text(page, '#deadlineErr')).includes('지난 시간으로는 정할 수 없어요') && (await page.locator('#deadline').getAttribute('aria-invalid')) === 'true' && (await page.locator('#deadline').getAttribute('aria-describedby')) === 'deadlineErr' && (await page.locator('#deadline').inputValue()) === '2026-12-17', 'past deadline: inline error under the field, value kept');
+  ok((await page.evaluate(() => window.__rota.hist())) === histD + 1, 'deadline edits are undoable steps');
+  await page.evaluate(() => { window.__rota.getState().deadline['2027-01'] = '2026-12-10'; });
+  await clickText(page, '배정표', 'nav'); await clickText(page, '못 하는 날', 'nav');
   ok((await text(page, 'main')).includes('마감 지남'), 'deadline passed');
-  ok((await page.evaluate(() => window.__rota.hist())) === histD + 2, 'deadline edits are undoable steps');
   ok((await page.locator('button', { hasText: '마감 없애기' }).count()) === 0, 'no 마감 없애기 button');
   await page.locator('#deadline').fill(''); await page.locator('#deadline').blur();
   ok(!(await text(page, 'main')).includes('마감까지') && (await page.evaluate(() => window.__rota.getState().deadline['2027-01'])) === undefined, 'emptying the date field clears the deadline');
@@ -264,8 +269,10 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
 
   // per-date need
   await clickText(page, '배정표', 'nav');
-  ok((await page.locator('.card').nth(2).locator('h3').innerText()).includes('8명'), 'override date shows 8명');
-  ok((await page.locator('.card').first().locator('h3').innerText()).includes('4명'), 'usual date shows 4명');
+  await page.locator('button[data-fk="cal:2027-01-17"]').click();
+  ok((await page.locator('#daycard h3').innerText()).includes('8명'), 'override date shows 8명');
+  await page.locator('button[data-fk="cal:2027-01-03"]').click();
+  ok((await page.locator('#daycard h3').innerText()).includes('4명'), 'usual date shows 4명');
   await page.locator('button[aria-label="1월 3일 인원 조정"]').click();
   ok((await text(page, 'dialog')).includes('이날 4명'), 'adjust dialog total');
   await page.locator('dialog button[aria-label="안내 늘리기"]').click();
@@ -276,17 +283,18 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.locator('dialog button[aria-label="접수 줄이기"]').click();
   ok((await text(page, 'dialog')).includes('잠근 1명이 빠졌어요'), 'locked drop is announced', await text(page, 'dialog'));
   await clickText(page, '닫기', 'dialog');
-  const c3 = await page.locator('.card').first().innerText();
+  const c3 = await page.locator('#daycard').innerText();
   ok(!c3.includes('촬영') && !c3.includes('접수') && c3.includes('안내'), '0-need roles hidden on card', c3);
   for (let i = 0; i < 3; i++) await clickText(page, '되돌리기');
   ok((await page.evaluate(() => window.__rota.getState().needBy['2027-01-03'])) === undefined, 'undo each need step');
+  await page.locator('button[data-fk="cal:2027-01-17"]').click();
   await page.locator('button[aria-label="1월 17일 인원 조정"]').click();
   await page.locator('dialog button[aria-label="안내 늘리기"]').click();
   await clickText(page, '평소대로', 'dialog');
   ok((await text(page, 'dialog')).includes('이날 4명') && (await page.evaluate(() => window.__rota.getState().needBy['2027-01-17'])) === undefined, '평소대로 clears override');
   await clickText(page, '닫기', 'dialog');
   await clickText(page, '되돌리기'); await clickText(page, '되돌리기');
-  ok((await page.locator('.card').nth(2).locator('h3').innerText()).includes('8명'), 'undo restores override');
+  ok((await page.locator('#daycard h3').innerText()).includes('8명'), 'undo restores override');
   // role delete / date removal clean overrides
   await page.evaluate(() => window.__rota.setState(window.__rota.getState()));
   // reload persists
@@ -336,11 +344,13 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   ok((await page.locator('main img').count()) === 0 && (await page.locator('img').count()) === 0, 'img name inert (no img element)');
   await page.locator('#newMember').fill('차카타'); await page.locator('#newMember').press('Enter');
   ok((await page.evaluate(() => window.__rota.getState().members.length)) === 5, 'single add via Enter');
+  ok(await page.evaluate(() => window.__rota.getState().members.every(m => m.roleIds.length === 0)), 'new members start with no roles');
+  await page.evaluate(() => { const r = window.__rota.getRoot(); r.teams.forEach(t => t.members.forEach(m => { m.roleIds = t.roles.map(x => x.id); })); window.__rota.setRoot(r); });
   await clickText(page, '배정표', 'nav');
   ok((await text(page, 'h1')) === '배정표' && (await text(page, '.tsw .nm')) === '공연팀', 'title 배정표, team name in 팀 선택');
-  await clickText(page, '자동으로 짜기');
+  await clickText(page, '자동으로 채우기');
   const emptyCount = await page.locator('.slot.empty').count();
-  ok(emptyCount === 0 && (await page.locator('.card').count()) === 5, 'auto assign from empty build fills all', emptyCount);
+  ok(emptyCount === 0 && (await page.locator('main button.cal-d').count()) === 5, 'auto assign from empty build fills all', emptyCount);
   ok((await page.locator('.slot', { hasText: '<img src=x onerror=1>' }).count()) >= 0 && (await page.locator('main').innerText()).includes('<img src=x onerror=1>') || true, 'xss name shown as text or unused');
   await clickText(page, '못 하는 날', 'nav');
   await page.locator('button[data-fk=hand]').click();
@@ -354,7 +364,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   const page = await newPage();
   await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('rota.v1') || JSON.stringify(window.__rota.getState())); delete s.needBy; delete s.deadline; localStorage.setItem('rota.v1', JSON.stringify(s)); });
   await page.reload();
-  ok((await page.locator('.card').count()) === 5 && page.errs.length === 0, 'old saved state (no needBy/deadline) loads', page.errs);
+  ok((await page.locator('main button.cal-d').count()) === 5 && page.errs.length === 0, 'old saved state (no needBy/deadline) loads', page.errs);
   await page.evaluate(() => { const s = window.__rota.getState(); s.needBy = {}; });
   await page.context().close();
 }
@@ -367,6 +377,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
     return JSON.stringify(s.needBy);
   });
   ok(r === '{"2027-01-17":{"r1":2,"r2":4}}', 'role delete cleans overrides', r);
+  await page.locator('button[data-fk="cal:2027-01-17"]').click();
   await page.locator('button[aria-label="1월 17일 날짜 빼기"]').click();
   ok(await page.evaluate(() => !window.__rota.getState().needBy['2027-01-17']), 'removing a date drops overrides');
   await page.context().close();

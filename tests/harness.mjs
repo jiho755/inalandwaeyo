@@ -28,7 +28,9 @@ export function makeStore() {
   const docs = new Map();           // path -> {data, version}
   const listeners = new Map();      // id -> {page, path}
   const store = { docs, writes: [], violations: [], failNext: null, nowMs: null, calls: 0, listeners };
-  let reqNow = null; const now = () => store.nowMs ?? reqNow ?? Date.now();
+  // 가짜 서버 시계: 실제 오늘이 아니라 시험 날짜(2026-12-17 12:00 KST)부터 흘러가요. 예시 마감(12/20)이 지나도 시험이 깨지지 않게요.
+  const t0 = Date.now(), clock = () => Date.UTC(2026, 11, 17, 3, 0, 0) + (Date.now() - t0);
+  let reqNow = null; const now = () => store.nowMs ?? reqNow ?? clock();
   const resolve = v => v && typeof v === 'object' ? ('$st' in v ? { $ts: now() } : Array.isArray(v) ? v.map(resolve) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)]))) : v;
   const hasOnly = (o, keys) => Object.keys(o).every(k => keys.includes(k));
   const hasAll = (o, keys) => keys.every(k => k in o);
@@ -79,7 +81,7 @@ export function makeStore() {
     }
     return false;
   }
-  function apply(ops, auth) { reqNow = Date.now(); try { return apply0(ops, auth); } finally { reqNow = null; } }
+  function apply(ops, auth) { reqNow = clock(); try { return apply0(ops, auth); } finally { reqNow = null; } }
   function apply0(ops, auth) {
     // 문서 규칙마다 poll()을 읽으므로 한 요청에서 10개를 넘기면 거절 (규칙 get() 호출 한도 보수적으로)
     if (ops.filter(o => o.path.includes('/responses/')).length > 10) return { error: 'resource-exhausted' };
@@ -174,7 +176,7 @@ export async function setGather(p, { start, end, place, days }) {
 }
 
 // 팀 추가 화면으로 팀 만들기 (reset=true: 예시 팀에서 '새로 시작'으로 들어가요)
-export async function createTeam(p, { name = '미디어팀', roles = [], members = [], reset = true } = {}) {
+export async function createTeam(p, { name = '미디어팀', roles = [], members = [], reset = true, allRoles = true } = {}) {
   const nav = t => p.locator('nav button', { hasText: t }).click();
   if (reset) { await nav('배정표'); await p.locator('main button', { hasText: '새로 시작' }).first().click(); await p.locator('dialog[open] button', { hasText: '새로 시작' }).click(); }
   else { await nav('팀 관리'); const b = p.locator('button[data-fk=pback]'); if (await b.count()) await b.click(); await p.locator('button[data-fk=teamadd]').click(); }
@@ -183,6 +185,7 @@ export async function createTeam(p, { name = '미디어팀', roles = [], members
   for (const m of members) { await p.locator('#ntMember').fill(m); await p.locator('#ntMember').press('Enter'); }
   await p.locator('button[data-fk=ntcreate]').click();
   await p.waitForSelector('#newMember');
+  if (allRoles) await p.evaluate(() => window.__rota.giveAllRoles());   // 새 팀원은 역할이 비어 시작해요. 시험은 기존처럼 모든 역할을 줘요
 }
 export async function addRole(p, name) {
   await p.locator('nav button', { hasText: '팀 관리' }).click();
