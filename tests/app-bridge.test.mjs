@@ -21,9 +21,17 @@ async function dev(o = {}) {
   if (id !== null) await d.ctx.route(base, r => r.fetch().then(res => res.text().then(t => r.fulfill({ response: res, body: t.replace(/const WEB_CLIENT_ID = '[^']*';/, "const WEB_CLIENT_ID = '" + id + "';") }))));
   const p = d.page; await p.goto(base); await p.waitForSelector('.sample'); return { store, p };
 }
-const log = p => p.evaluate(() => window.__nlog);
+const log = p => p.evaluate(() => window.__nlog.filter(x => x.op !== 'theme' && x.op !== 'biometric'));   // 시작할 때 나가는 theme, biometric(available)은 따로 봐요
+const allLog = p => p.evaluate(() => window.__nlog);
 const reply = (p, fn) => p.evaluate(f => { window.__nreply = new Function('d', 'return (' + f + ')(d)'); }, fn.toString());
 const note = p => p.locator('main').innerText();
+
+/* 0. 시작할 때: 화면 모드와 지문 사용 가능 여부 */
+{
+  const { p } = await dev({ clientId: true });
+  const l = await allLog(p);
+  ok(l.some(x => x.op === 'theme' && x.mode === 'system'), 'app start sends the theme mode', l);
+}
 
 /* 1. 로그인 */
 {

@@ -128,13 +128,100 @@ body{ word-break:keep-all; overflow-wrap:anywhere; }
 'use strict';
 const FIREBASE_CONFIG = { apiKey: 'AIzaSyB35CvsePk3-lMS9IXX_bRMWxJjHOnkh54', authDomain: 'service-rota-f45ef.firebaseapp.com', projectId: 'service-rota-f45ef', storageBucket: 'service-rota-f45ef.firebasestorage.app', messagingSenderId: '544560953810', appId: '1:544560953810:web:858a02f22e0b4adb1af00b' };
 const KEY = 'rotaMember.v1';
-const DOWS = ['일', '월', '화', '수', '목', '금', '토'];
-const DOWF = DOWS.map(x => x + '요일');
+const EN = /^en/i.test(navigator.language || '');
+if (EN) { document.documentElement.lang = 'en'; document.title = 'Mateunjari - Tell us your off days'; }
+const EN_DICT = window.__MEMBER_EN = {};
+function t(ko, p) {
+  let s = ko;
+  if (EN) { let v = EN_DICT[ko]; if (typeof v === 'function') v = v(p || {}); if (v != null) s = v; }
+  return p ? s.replace(/\{(\w+)\}/g, (m, k) => (k in p ? p[k] : m)) : s;
+}
+const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DOWS = EN ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['일', '월', '화', '수', '목', '금', '토'];
+const DOWF = EN ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] : DOWS.map(x => x + '요일');
+const mdText = (m, d) => EN ? MON_EN[m - 1] + ' ' + d : m + '월 ' + d + '일';
+Object.assign(EN_DICT, {
+  "아이폰 캘린더에 모두 넣기": "Add all to iPhone Calendar",
+  "폰 캘린더에 모두 넣기": "Add all to phone calendar",
+  "캘린더 파일 받기": "Get calendar file",
+  "받은 파일을 누르고 모두 추가를 골라 주세요.": "Tap the downloaded file and choose Add All.",
+  "받은 파일을 열고 삼성 캘린더를 골라 주세요. 다른 캘린더 앱도 돼요.": "Open the downloaded file and choose Samsung Calendar. Other calendar apps work too.",
+  "받은 파일을 캘린더 앱에서 열어 주세요.": "Open the downloaded file in your calendar app.",
+  "{md} {role} 맡은 날이에요.": "{role} duty on {md}.",
+  "내일 맡은 자리가 있어요.": "You have a duty tomorrow.",
+  "[{team}] {m}월 일정": p => '['+p.team+'] '+MONTH_EN[p.m-1]+' schedule',
+  "마감이 지났어요": "The deadline has passed",
+  "{when}까지 답해 주세요": "Please answer by {when}",
+  "오늘 마감이에요": "Due today",
+  "이름은 1자에서 20자까지 적어 주세요.": "Please enter a name of 1 to 20 characters.",
+  "명단이 바뀌었어요. 이름을 다시 골라 주세요. 고른 날은 그대로 있어요.": "The member list changed. Pick your name again. The days you chose are kept.",
+  "날짜가 바뀌었어요. 달력을 다시 확인하고 보내 주세요.": "The dates changed. Check the calendar again and send.",
+  "인터넷이 불안정해요. 고른 날은 그대로 있어요. 잠시 뒤에 다시 눌러 주세요.": "The connection is unstable. Your chosen days are kept. Try again in a moment.",
+  "보내지 못했어요. 고른 날은 그대로 있어요. 다시 눌러 주세요.": "Couldn't send. Your chosen days are kept. Tap again.",
+  "인터넷이 불안정해서 보내지 못했어요. 고른 날은 그대로 있어요. 연결을 확인하고 다시 눌러 주세요.": "The connection is unstable, so it wasn't sent. Your chosen days are kept. Check the connection and tap again.",
+  "보내지 못했어요. 고른 날은 그대로 있어요. 잠시 뒤에 다시 눌러 주세요.": "Couldn't send. Your chosen days are kept. Try again in a moment.",
+  "{m}월 달력": p => MONTH_EN[p.m-1]+' calendar',
+  "배정": "Duty",
+  "일정": "Event",
+  "안 돼요": "Can't",
+  "가능": "Can",
+  "배정이 나왔어요. 이름을 골라 내가 맡은 자리를 확인해 보세요.": "The schedule is out. Pick your name to see your duties.",
+  "{name} 님이 맞으신가요?": "Are you {name}?",
+  "네": "Yes",
+  "다른 사람이에요": "No, someone else",
+  "이름 찾기": "Find name",
+  "찾는 이름이 없어요. 아래에서 이름을 적어 주세요.": "We can't find that name. Enter your name below.",
+  "목록에 이름이 없어요": "My name isn't on the list",
+  "이름": "Name",
+  "내 이름": "My name",
+  "이름을 적어 주세요": "Enter your name",
+  "이 이름으로 하기": "Use this name",
+  "다시 보내기": "Send again",
+  "다 돼요": "All good",
+  "모두 안 돼요로 보내기": "Send as can't do any day",
+  "보내기": "Send",
+  "안 되는 날: {days}": "Can't make: {days}",
+  "아직 고른 날이 없어요": "No days chosen yet",
+  "이름 다시 고르기": "Pick your name again",
+  "{name} 님": "{name}",
+  "이 폰에는 보낸 답이 없어요. 다른 폰에서 보냈다면 다시 보내 주세요. 새 답으로 바뀌어요.": "Nothing was sent from this phone. If you sent it from another phone, send again. It will replace the old answer.",
+  "안 되는 날을 눌러 주세요.": "Tap the days you can't make it.",
+  "이 달에는 정해진 날짜가 없어요.": "No dates are set for this month.",
+  "답을 보냈어요": "Answer sent",
+  "보낸 내용": "What you sent",
+  "{when}까지 고칠 수 있어요.": "You can change it until {when}.",
+  "고치기": "Edit",
+  "마감이 지났어요. 바꿀 일이 있으면 팀장님께 말씀해 주세요.": "The deadline has passed. If you need to change something, tell your leader.",
+  "다른 사람 이름으로 답하기": "Answer as someone else",
+  "다른 사람 이름으로 보기": "View as someone else",
+  "링크를 복사했어요. Safari나 Chrome에 붙여 넣어 주세요.": "Copied the link. Paste it into Safari or Chrome.",
+  "이번 달은 맡은 자리가 없어요.": "You have no duties this month.",
+  "내가 맡은 자리 {n}번": p => p.n==1?'1 duty for me':'{n} duties for me',
+  "아이폰 캘린더에는 카톡 밖 브라우저에서 넣을 수 있어요. 누르면 내 일정이 바로 열려요.": "You can add events to the iPhone calendar from a browser outside KakaoTalk. Tap to open your schedule right away.",
+  "삼성 같은 폰 캘린더에는 카톡 밖 브라우저에서 넣을 수 있어요. 누르면 내 일정이 바로 열려요.": "You can add events to the phone calendar from a browser outside KakaoTalk. Tap to open your schedule right away.",
+  "캘린더에 넣기": "Add to calendar",
+  "링크 복사": "Copy link",
+  "링크": "Link",
+  "전체 배정 보기": "See the full schedule",
+  "파일을 저장하지 못했어요. Chrome이나 Safari에서 이 링크를 다시 열어 주세요.": "Couldn't save the file. Open this link again in Chrome or Safari.",
+  "다시 불러오기": "Load again",
+  "불러오는 중이에요": "Loading",
+  "링크를 열 수 없어요": "Can't open this link",
+  "주소가 끝까지 복사되지 않았을 수 있어요. 팀장님께 링크를 다시 받아 주세요.": "The address may not have been copied completely. Ask your leader for the link again.",
+  "지워진 링크예요": "This link was deleted",
+  "팀장님이 이 링크를 지웠어요. 새 링크가 필요하면 팀장님께 말씀해 주세요.": "Your leader deleted this link. If you need a new one, ask your leader.",
+  "인터넷에 연결되어 있지 않아요": "You're not connected to the internet",
+  "연결을 확인하고 다시 불러와 주세요.": "Check the connection and load again.",
+  "불러오지 못했어요": "Couldn't load",
+  "잠시 뒤에 다시 시도해 주세요.": "Please try again in a moment.",
+  "보내는 중이에요": "Sending",
+});
 const IN_KAKAO = /KAKAOTALK/i.test(navigator.userAgent || '');
 const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (/Macintosh/.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
 const IS_ANDROID = /Android/i.test(navigator.userAgent || '');
-const calLabel = () => IS_IOS ? '아이폰 캘린더에 모두 넣기' : IS_ANDROID ? '폰 캘린더에 모두 넣기' : '캘린더 파일 받기';
-const calHint = () => IS_IOS ? '받은 파일을 누르고 모두 추가를 골라 주세요.' : IS_ANDROID ? '받은 파일을 열고 삼성 캘린더를 골라 주세요. 다른 캘린더 앱도 돼요.' : '받은 파일을 캘린더 앱에서 열어 주세요.';
+const calLabel = () => IS_IOS ? t('아이폰 캘린더에 모두 넣기') : IS_ANDROID ? t('폰 캘린더에 모두 넣기') : t('캘린더 파일 받기');
+const calHint = () => IS_IOS ? t('받은 파일을 누르고 모두 추가를 골라 주세요.') : IS_ANDROID ? t('받은 파일을 열고 삼성 캘린더를 골라 주세요. 다른 캘린더 앱도 돼요.') : t('받은 파일을 캘린더 앱에서 열어 주세요.');
 
 /* ---------- local dates ---------- */
 const pad = n => String(n).padStart(2, '0');
@@ -146,10 +233,10 @@ const daysIn = (y, m) => new Date(y, m, 0).getDate();
 const todayStr = () => { const n = new Date(); return ymd(n.getFullYear(), n.getMonth() + 1, n.getDate()); };
 const dayDiff = (a, b) => { const x = parseD(a), y = parseD(b); return Math.round((Date.UTC(y.y, y.m - 1, y.d) - Date.UTC(x.y, x.m - 1, x.d)) / 864e5); };
 const kstToday = () => { const k = new Date(Date.now() + 9 * 3600 * 1000); return ymd(k.getUTCFullYear(), k.getUTCMonth() + 1, k.getUTCDate()); };
-const timeKo = t => { const hh = +t.slice(0, 2), mm = +t.slice(3, 5); return (hh < 12 ? '오전 ' : '오후 ') + (hh % 12 || 12) + '시' + (mm ? ' ' + mm + '분' : ''); };
-const shortD = s => { const p = parseD(s); return p.m + '/' + p.d + '(' + DOWS[dowOf(s)] + ')'; };
+const timeKo = tm => { const hh = +tm.slice(0, 2), mm = +tm.slice(3, 5); return EN ? (hh % 12 || 12) + (mm ? ':' + pad(mm) : '') + (hh < 12 ? ' AM' : ' PM') : (hh < 12 ? '오전 ' : '오후 ') + (hh % 12 || 12) + '시' + (mm ? ' ' + mm + '분' : ''); };
+const shortD = s => { const p = parseD(s); return EN ? MON_EN[p.m - 1] + ' ' + p.d + ' (' + DOWS[dowOf(s)] + ')' : p.m + '/' + p.d + '(' + DOWS[dowOf(s)] + ')'; };
 const dlShort = dl => shortD(dl.slice(0, 10)) + (dl.length > 10 ? ' ' + timeKo(dl.slice(11, 16)) : '');
-const longD = s => { const p = parseD(s); return p.m + '월 ' + p.d + '일 ' + DOWF[dowOf(s)]; };
+const longD = s => { const p = parseD(s); return EN ? DOWF[dowOf(s)] + ', ' + MON_EN[p.m - 1] + ' ' + p.d : p.m + '월 ' + p.d + '일 ' + DOWF[dowOf(s)]; };
 const compact = s => s.replace(/-/g, '');
 const nextDay = s => { const p = parseD(s); const d = new Date(p.y, p.m - 1, p.d + 1); return ymd(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 
@@ -253,8 +340,8 @@ function buildIcs(o) {
     else L.push('DTSTART;VALUE=DATE:' + compact(du.date), 'DTEND;VALUE=DATE:' + compact(nextDay(du.date)));
     L.push('SUMMARY:' + icsEsc(eventTitle(o.team, du.role)));
     if (o.place) L.push('LOCATION:' + icsEsc(o.place));
-    L.push('DESCRIPTION:' + icsEsc(p.m + '월 ' + p.d + '일 ' + du.role + ' 맡은 날이에요.'),
-      'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc('내일 맡은 자리가 있어요.'), 'END:VALARM', 'END:VEVENT');
+    L.push('DESCRIPTION:' + icsEsc(t('{md} {role} 맡은 날이에요.', { md: mdText(p.m, p.d), role: du.role })),
+      'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(t('내일 맡은 자리가 있어요.')), 'END:VALARM', 'END:VEVENT');
   });
   L.push('END:VCALENDAR');
   return L.flatMap(foldLine).join('\r\n') + '\r\n';
@@ -297,7 +384,7 @@ const meName = () => app.meId && member(app.meId) ? member(app.meId).name : app.
 const myAnswer = () => app.meId ? (mineFor(app.pollId).answers[app.meId] || null) : null;
 const isClosed = () => !!(app.data.closesAtMs && Date.now() >= app.data.closesAtMs);
 const monthNum = () => parseM(app.data.month).m;
-const titleText = () => '[' + app.data.team + '] ' + monthNum() + '월 일정';
+const titleText = () => t('[{team}] {m}월 일정', { team: app.data.team, m: monthNum() });
 function myDuties() {
   if (!app.meId) return [];
   const out = [], as = app.data.assignments || {};
@@ -310,9 +397,9 @@ function myDuties() {
 function deadlineText() {
   const dl = app.data.deadline;
   if (!dl) return { t: '', attn: false };
-  if (isClosed()) return { t: '마감이 지났어요', attn: true };
+  if (isClosed()) return { t: t('마감이 지났어요'), attn: true };
   const left = dayDiff(kstToday(), dl.slice(0, 10));
-  return { t: dlShort(dl) + '까지 답해 주세요' + (left === 0 ? ' · 오늘 마감이에요' : ''), attn: left === 0 };
+  return { t: t('{when}까지 답해 주세요', { when: dlShort(dl) }) + (left === 0 ? ' · ' + t('오늘 마감이에요') : ''), attn: left === 0 };
 }
 
 /* ---------- navigation ---------- */
@@ -330,7 +417,7 @@ function route() {
 function choose(id) { app.meId = id; app.pendingName = ''; rememberLast(app.pollId, id); route(); }
 function chooseNew(raw) {
   const name = raw.trim();
-  if (name.length < 1 || name.length > 20) { app.nameError = '이름은 1자에서 20자까지 적어 주세요.'; render(); return; }
+  if (name.length < 1 || name.length > 20) { app.nameError = t('이름은 1자에서 20자까지 적어 주세요.'); render(); return; }
   const ex = app.data.members.find(m => m.name === name);
   if (ex) { choose(ex.id); return; }
   const prev = Object.entries(mineFor(app.pollId).answers).find(([rid, a]) => rid.startsWith('new_') && a.name === name);
@@ -404,9 +491,9 @@ async function send() {
     if (e.code === 'permission-denied') {
       const r = await recheck(name);
       if (['gone', 'confirmed', 'closed'].includes(r)) return;
-      app.error = r === 'members' ? '명단이 바뀌었어요. 이름을 다시 골라 주세요. 고른 날은 그대로 있어요.' : r === 'dates' ? '날짜가 바뀌었어요. 달력을 다시 확인하고 보내 주세요.' : r === 'network' ? '인터넷이 불안정해요. 고른 날은 그대로 있어요. 잠시 뒤에 다시 눌러 주세요.' : '보내지 못했어요. 고른 날은 그대로 있어요. 다시 눌러 주세요.';
+      app.error = r === 'members' ? t('명단이 바뀌었어요. 이름을 다시 골라 주세요. 고른 날은 그대로 있어요.') : r === 'dates' ? t('날짜가 바뀌었어요. 달력을 다시 확인하고 보내 주세요.') : r === 'network' ? t('인터넷이 불안정해요. 고른 날은 그대로 있어요. 잠시 뒤에 다시 눌러 주세요.') : t('보내지 못했어요. 고른 날은 그대로 있어요. 다시 눌러 주세요.');
       app.failed = r !== 'members';
-    } else app.error = e.code === 'network' ? '인터넷이 불안정해서 보내지 못했어요. 고른 날은 그대로 있어요. 연결을 확인하고 다시 눌러 주세요.' : '보내지 못했어요. 고른 날은 그대로 있어요. 잠시 뒤에 다시 눌러 주세요.';
+    } else app.error = e.code === 'network' ? t('인터넷이 불안정해서 보내지 못했어요. 고른 날은 그대로 있어요. 연결을 확인하고 다시 눌러 주세요.') : t('보내지 못했어요. 고른 날은 그대로 있어요. 잠시 뒤에 다시 눌러 주세요.');
     render();
   }
 }
@@ -414,9 +501,9 @@ async function send() {
 /* ---------- calendar element ---------- */
 function buildCalendar(month, opt) {
   const model = calendarModel(month), p = parseM(month);
-  const t = h('table', { class: 'cal' });
-  t.append(h('caption', { class: 'sr', text: p.m + '월 달력' }));
-  t.append(h('thead', {}, h('tr', {}, DOWS.map((d, i) => h('th', { scope: 'col', class: i === 0 ? 'sun' : i === 6 ? 'sat' : '', abbr: DOWF[i], text: d })))));
+  const tbl = h('table', { class: 'cal' });
+  tbl.append(h('caption', { class: 'sr', text: t('{m}월 달력', { m: p.m }) }));
+  tbl.append(h('thead', {}, h('tr', {}, DOWS.map((d, i) => h('th', { scope: 'col', class: i === 0 ? 'sun' : i === 6 ? 'sat' : '', abbr: DOWF[i], text: d })))));
   const tb = h('tbody');
   model.weeks.forEach(w => tb.append(h('tr', {}, w.map((d, i) => {
     const cls = i === 0 ? 'sun' : i === 6 ? 'sat' : '';
@@ -431,19 +518,19 @@ function buildCalendar(month, opt) {
     }
     if (opt.mode === 'mine') {
       const duty = opt.mine.get(date);
-      if (duty) return h('td', { class: cls }, h('div', { class: 'day mine', 'data-date': date }, n, h('span', { class: 'l', text: '배정' }), h('span', { class: 'sr', text: ', ' + duty })));
-      if (isSvc) return h('td', { class: cls }, h('div', { class: 'day other', 'data-date': date }, n, h('span', { class: 'l', text: '일정' })));
+      if (duty) return h('td', { class: cls }, h('div', { class: 'day mine', 'data-date': date }, n, h('span', { class: 'l', text: t('배정') }), h('span', { class: 'sr', text: ', ' + duty })));
+      if (isSvc) return h('td', { class: cls }, h('div', { class: 'day other', 'data-date': date }, n, h('span', { class: 'l', text: t('일정') })));
     }
     return h('td', { class: cls }, h('div', { class: 'day', 'data-date': date }, n, h('span', { class: 'l' })));
   }))));
-  t.append(tb);
-  return t;
+  tbl.append(tb);
+  return tbl;
 }
 function paintDay(btn, date, on) {
   btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  btn.setAttribute('aria-label', longD(date) + (on ? ', 안 돼요' : ', 가능'));
+  btn.setAttribute('aria-label', longD(date) + (on ? ', ' + t('안 돼요') : ', ' + t('가능')));
   btn.replaceChildren(h('span', { class: 'n' }, on ? xIcon() : null, String(parseD(date).d)),
-    h('span', { class: 'l', text: on ? '안 돼요' : '가능' }));
+    h('span', { class: 'l', text: on ? t('안 돼요') : t('가능') }));
 }
 
 /* ---------- screens ---------- */
@@ -455,7 +542,7 @@ function msgScreen(title, text, btn) {
 function viewWho() {
   const d = app.data, root = h('div');
   const dl = deadlineText();
-  root.append(head(d.status === 'confirmed' ? '배정이 나왔어요. 이름을 골라 내가 맡은 자리를 확인해 보세요.' : dl.t, d.status !== 'confirmed' && dl.attn));
+  root.append(head(d.status === 'confirmed' ? t('배정이 나왔어요. 이름을 골라 내가 맡은 자리를 확인해 보세요.') : dl.t, d.status !== 'confirmed' && dl.attn));
   const last = mineFor(app.pollId).last;
   let rem = null;
   if (app.askRemember && last) {
@@ -463,48 +550,48 @@ function viewWho() {
     const nm = m ? m.name : a ? a.name : null;
     if (nm && (m || last.startsWith('new_'))) rem = { id: last, name: nm };
   }
-  if (rem) root.append(h('section', { class: 'card' }, h('h2', { text: rem.name + ' 님이 맞으신가요?' }),
-    h('div', { class: 'row' }, h('button', { class: 'btn fill', text: '네', onclick: () => { if (member(rem.id)) choose(rem.id); else { app.meId = rem.id; app.pendingName = rem.name; rememberLast(app.pollId, rem.id); route(); } } }), h('button', { class: 'btn', text: '다른 사람이에요', onclick: () => { app.askRemember = false; render(); } }))));
+  if (rem) root.append(h('section', { class: 'card' }, h('h2', { text: t('{name} 님이 맞으신가요?', { name: rem.name }) }),
+    h('div', { class: 'row' }, h('button', { class: 'btn fill', text: t('네'), onclick: () => { if (member(rem.id)) choose(rem.id); else { app.meId = rem.id; app.pendingName = rem.name; rememberLast(app.pollId, rem.id); route(); } } }), h('button', { class: 'btn', text: t('다른 사람이에요'), onclick: () => { app.askRemember = false; render(); } }))));
   if (!rem) {
-    const inp = h('input', { type: 'text', id: 'search', placeholder: '이름 찾기', 'aria-label': '이름 찾기', autocomplete: 'off', value: app.search });
+    const inp = h('input', { type: 'text', id: 'search', placeholder: t('이름 찾기'), 'aria-label': t('이름 찾기'), autocomplete: 'off', value: app.search });
     const list = h('div', { class: 'names' });
     const paint = () => {
       const q = app.search.trim();
       list.replaceChildren();
       const shown = d.members.filter(m => !q || m.name.includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
       shown.forEach(m => list.append(h('button', { type: 'button', class: 'nm', onclick: () => choose(m.id) }, h('span', { text: m.name }))));
-      if (!shown.length) list.append(h('p', { class: 'hint', style: 'grid-column:1/-1', text: '찾는 이름이 없어요. 아래에서 이름을 적어 주세요.' }));
+      if (!shown.length) list.append(h('p', { class: 'hint', style: 'grid-column:1/-1', text: t('찾는 이름이 없어요. 아래에서 이름을 적어 주세요.') }));
     };
     inp.addEventListener('input', () => { app.search = inp.value; paint(); });
     paint();
-    root.append(h('div', { style: 'margin-top:16px' }, h('label', { class: 'sr', for: 'search', text: '이름 찾기' }), inp), list);
+    root.append(h('div', { style: 'margin-top:16px' }, h('label', { class: 'sr', for: 'search', text: t('이름 찾기') }), inp), list);
     const add = h('section', { class: 'card' });
-    if (!app.addOpen) add.append(h('button', { class: 'btn wide', id: 'addopen', text: '목록에 이름이 없어요', onclick: () => { app.addOpen = true; app.nameError = ''; render(); setTimeout(() => { const i = $('newname'); if (i) i.focus(); }, 0); } }));
+    if (!app.addOpen) add.append(h('button', { class: 'btn wide', id: 'addopen', text: t('목록에 이름이 없어요'), onclick: () => { app.addOpen = true; app.nameError = ''; render(); setTimeout(() => { const i = $('newname'); if (i) i.focus(); }, 0); } }));
     else {
-      const ni = h('input', { type: 'text', id: 'newname', maxlength: '20', placeholder: '이름', 'aria-label': '내 이름', value: app.newName, autocomplete: 'off' });
+      const ni = h('input', { type: 'text', id: 'newname', maxlength: '20', placeholder: t('이름'), 'aria-label': t('내 이름'), value: app.newName, autocomplete: 'off' });
       ni.addEventListener('input', () => { app.newName = ni.value; });
       ni.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); chooseNew(ni.value); } });
-      add.append(h('label', { class: 'hint', for: 'newname', text: '이름을 적어 주세요' }), h('div', { style: 'margin-top:6px' }, ni),
+      add.append(h('label', { class: 'hint', for: 'newname', text: t('이름을 적어 주세요') }), h('div', { style: 'margin-top:6px' }, ni),
         app.nameError ? h('p', { class: 'err', role: 'alert', text: app.nameError }) : null,
-        h('button', { class: 'btn fill wide', style: 'margin-top:10px', id: 'newok', text: '이 이름으로 하기', onclick: () => chooseNew(ni.value) }));
+        h('button', { class: 'btn fill wide', style: 'margin-top:10px', id: 'newok', text: t('이 이름으로 하기'), onclick: () => chooseNew(ni.value) }));
     }
     root.append(add);
   }
   return root;
 }
 
-function pickLabel() { const n = app.off.size, all = app.data.dates.length; return app.failed ? '다시 보내기' : n === 0 ? '다 돼요' : n === all ? '모두 안 돼요로 보내기' : '보내기'; }
-function sumText() { const l = [...app.off].sort(); return l.length ? '안 되는 날: ' + l.map(shortD).join(', ') : '아직 고른 날이 없어요'; }
+function pickLabel() { const n = app.off.size, all = app.data.dates.length; return app.failed ? t('다시 보내기') : n === 0 ? t('다 돼요') : n === all ? t('모두 안 돼요로 보내기') : t('보내기'); }
+function sumText() { const l = [...app.off].sort(); return l.length ? t('안 되는 날: {days}', { days: l.map(shortD).join(', ') }) : t('아직 고른 날이 없어요'); }
 let paintBar = () => {};
 
 function viewPick() {
   const d = app.data, root = h('div');
   const dl = deadlineText();
-  root.append(h('button', { class: 'btn link', style: 'margin:-8px 0 4px -8px', text: '이름 다시 고르기', onclick: toWho }), head(null));
-  root.append(h('p', { class: 'sub', style: 'margin-top:2px', text: meName() + ' 님' + (dl.t ? ' · ' + dl.t : '') }));
-  if (member(app.meId) && !myAnswer()) root.append(h('p', { class: 'hint', id: 'notknown', style: 'margin-top:6px', text: '이 폰에는 보낸 답이 없어요. 다른 폰에서 보냈다면 다시 보내 주세요. 새 답으로 바뀌어요.' }));
-  root.append(h('p', { class: 'lead', text: '안 되는 날을 눌러 주세요.' }));
-  if (!d.dates.length) { root.append(h('p', { class: 'hint', style: 'margin-top:12px', text: '이 달에는 정해진 날짜가 없어요.' })); return root; }
+  root.append(h('button', { class: 'btn link', style: 'margin:-8px 0 4px -8px', text: t('이름 다시 고르기'), onclick: toWho }), head(null));
+  root.append(h('p', { class: 'sub', style: 'margin-top:2px', text: t('{name} 님', { name: meName() }) + (dl.t ? ' · ' + dl.t : '') }));
+  if (member(app.meId) && !myAnswer()) root.append(h('p', { class: 'hint', id: 'notknown', style: 'margin-top:6px', text: t('이 폰에는 보낸 답이 없어요. 다른 폰에서 보냈다면 다시 보내 주세요. 새 답으로 바뀌어요.') }));
+  root.append(h('p', { class: 'lead', text: t('안 되는 날을 눌러 주세요.') }));
+  if (!d.dates.length) { root.append(h('p', { class: 'hint', style: 'margin-top:12px', text: t('이 달에는 정해진 날짜가 없어요.') })); return root; }
   const sum = h('p', { class: 'sumline', id: 'sumline', 'aria-live': 'polite', text: sumText() });
   const cal = buildCalendar(d.month, {
     mode: 'pick', svc: new Set(d.dates),
@@ -524,21 +611,21 @@ function viewPick() {
 function viewDone() {
   const r = myAnswer(), root = h('div');
   const closed = isClosed();
-  root.append(h('header', {}, h('h1', { text: '답을 보냈어요' }), h('p', { class: 'sub', text: titleText() + ' · ' + meName() + ' 님' })));
+  root.append(h('header', {}, h('h1', { text: t('답을 보냈어요') }), h('p', { class: 'sub', text: titleText() + ' · ' + t('{name} 님', { name: meName() }) })));
   const off = r ? r.off.filter(x => app.data.dates.includes(x)) : [];
-  root.append(h('section', { class: 'card' }, h('h2', { text: '보낸 내용' }),
-    h('p', { style: 'margin-top:6px', text: off.length ? '안 되는 날: ' + off.map(shortD).join(', ') : '다 돼요' })));
+  root.append(h('section', { class: 'card' }, h('h2', { text: t('보낸 내용') }),
+    h('p', { style: 'margin-top:6px', text: off.length ? t('안 되는 날: {days}', { days: off.map(shortD).join(', ') }) : t('다 돼요') })));
   if (!closed) {
-    root.append(h('p', { class: 'hint', style: 'margin-top:12px', text: app.data.deadline ? dlShort(app.data.deadline) + '까지 고칠 수 있어요.' : '' }),
-      h('button', { class: 'btn fill big', style: 'margin-top:12px', text: '고치기', onclick: () => { app.off = new Set(off); app.error = ''; app.failed = false; app.screen = 'pick'; render(); window.scrollTo(0, 0); } }));
-  } else root.append(h('p', { class: 'err', text: '마감이 지났어요. 바꿀 일이 있으면 팀장님께 말씀해 주세요.' }));
-  root.append(h('button', { class: 'btn link', style: 'margin-top:12px', text: '다른 사람 이름으로 답하기', onclick: toWho }));
+    root.append(h('p', { class: 'hint', style: 'margin-top:12px', text: app.data.deadline ? t('{when}까지 고칠 수 있어요.', { when: dlShort(app.data.deadline) }) : '' }),
+      h('button', { class: 'btn fill big', style: 'margin-top:12px', text: t('고치기'), onclick: () => { app.off = new Set(off); app.error = ''; app.failed = false; app.screen = 'pick'; render(); window.scrollTo(0, 0); } }));
+  } else root.append(h('p', { class: 'err', text: t('마감이 지났어요. 바꿀 일이 있으면 팀장님께 말씀해 주세요.') }));
+  root.append(h('button', { class: 'btn link', style: 'margin-top:12px', text: t('다른 사람 이름으로 답하기'), onclick: toWho }));
   return root;
 }
 
 function viewClosed() {
-  return h('div', {}, head(meName() ? meName() + ' 님' : ''), h('p', { class: 'err', style: 'margin-top:16px', text: '마감이 지났어요. 바꿀 일이 있으면 팀장님께 말씀해 주세요.' }),
-    h('button', { class: 'btn link', style: 'margin-top:12px', text: '다른 사람 이름으로 보기', onclick: toWho }));
+  return h('div', {}, head(meName() ? t('{name} 님', { name: meName() }) : ''), h('p', { class: 'err', style: 'margin-top:16px', text: t('마감이 지났어요. 바꿀 일이 있으면 팀장님께 말씀해 주세요.') }),
+    h('button', { class: 'btn link', style: 'margin-top:12px', text: t('다른 사람 이름으로 보기'), onclick: toWho }));
 }
 
 function copyLink() {
@@ -546,27 +633,27 @@ function copyLink() {
   const show = () => { app.linkBox = true; render(); setTimeout(() => { const i = $('linkbox'); if (i) { i.focus(); i.select(); } }, 0); };
   try {
     if (!navigator.clipboard || !navigator.clipboard.writeText) { show(); return; }
-    navigator.clipboard.writeText(url).then(() => { app.notice = '링크를 복사했어요. Safari나 Chrome에 붙여 넣어 주세요.'; render(); }).catch(show);
+    navigator.clipboard.writeText(url).then(() => { app.notice = t('링크를 복사했어요. Safari나 Chrome에 붙여 넣어 주세요.'); render(); }).catch(show);
   } catch (e) { show(); }
 }
 function viewMine() {
   const d = app.data, root = h('div'), duties = myDuties();
-  root.append(h('button', { class: 'btn link', style: 'margin:-8px 0 4px -8px', text: '이름 다시 고르기', onclick: toWho }), head(meName() + ' 님'));
+  root.append(h('button', { class: 'btn link', style: 'margin:-8px 0 4px -8px', text: t('이름 다시 고르기'), onclick: toWho }), head(t('{name} 님', { name: meName() })));
   const mine = new Map(duties.map(x => [x.date, x.role]));
   root.append(buildCalendar(d.month, { mode: 'mine', svc: new Set(d.dates), mine }));
-  if (!duties.length) root.append(h('p', { class: 'card', text: '이번 달은 맡은 자리가 없어요.' }));
+  if (!duties.length) root.append(h('p', { class: 'card', text: t('이번 달은 맡은 자리가 없어요.') }));
   else {
-    const card = h('section', { class: 'card' }, h('h2', { text: '내가 맡은 자리 ' + duties.length + '번' }));
+    const card = h('section', { class: 'card' }, h('h2', { text: t('내가 맡은 자리 {n}번', { n: duties.length }) }));
     duties.forEach(du => {
       const meta = [d.time ? d.time.start + '–' + d.time.end : '', d.place].filter(Boolean).join(' · ');
       card.append(h('div', { class: 'duty' }, h('div', { class: 'd', text: longD(du.date) + ' · ' + du.role }), meta ? h('div', { class: 'm', text: meta }) : null));
     });
     root.append(card);
     if (IN_KAKAO) {
-      root.append(h('div', { class: 'card', id: 'kakaonote' }, h('p', { text: (IS_IOS ? '아이폰' : '삼성 같은 폰') + ' 캘린더에는 카톡 밖 브라우저에서 넣을 수 있어요. 누르면 내 일정이 바로 열려요.' }),
-        h('a', { class: 'btn fill wide', style: 'margin-top:10px', id: 'openext', href: externalUrl(), text: '캘린더에 넣기' }),
-        h('button', { class: 'btn wide', style: 'margin-top:10px', id: 'copylink', text: '링크 복사', onclick: copyLink }),
-        app.linkBox ? h('input', { type: 'text', id: 'linkbox', readonly: true, value: location.href, 'aria-label': '링크', style: 'margin-top:8px' }) : null,
+      root.append(h('div', { class: 'card', id: 'kakaonote' }, h('p', { text: IS_IOS ? t('아이폰 캘린더에는 카톡 밖 브라우저에서 넣을 수 있어요. 누르면 내 일정이 바로 열려요.') : t('삼성 같은 폰 캘린더에는 카톡 밖 브라우저에서 넣을 수 있어요. 누르면 내 일정이 바로 열려요.') }),
+        h('a', { class: 'btn fill wide', style: 'margin-top:10px', id: 'openext', href: externalUrl(), text: t('캘린더에 넣기') }),
+        h('button', { class: 'btn wide', style: 'margin-top:10px', id: 'copylink', text: t('링크 복사'), onclick: copyLink }),
+        app.linkBox ? h('input', { type: 'text', id: 'linkbox', readonly: true, value: location.href, 'aria-label': t('링크'), style: 'margin-top:8px' }) : null,
         app.notice ? h('p', { class: 'hint', role: 'status', style: 'margin-top:8px', text: app.notice }) : null));
     } else {
       root.append(h('button', { class: 'btn fill big', id: 'icsbtn', style: 'margin-top:16px', text: calLabel(), onclick: saveIcs }), h('p', { class: 'hint', style: 'margin-top:8px', text: calHint() }));
@@ -581,7 +668,7 @@ function viewMine() {
     byRole.forEach((list, role) => dd.append(h('p', {}, role + ' ', list.map((a, i) => h('span', { class: a.memberId === app.meId ? 'me' : '' }, (i ? ', ' : '') + a.name)))));
     all.append(dd);
   });
-  root.append(h('details', {}, h('summary', { text: '전체 배정 보기' }), all));
+  root.append(h('details', {}, h('summary', { text: t('전체 배정 보기') }), all));
   return root;
 }
 function saveIcs() {
@@ -589,25 +676,25 @@ function saveIcs() {
   try {
     const d = app.data;
     saveFile('mateunjari-' + d.month + '.ics', buildIcs({ team: d.team, memberId: app.meId, duties: myDuties(), time: d.time, place: d.place }), 'text/calendar');
-  } catch (e) { app.saveErr = '파일을 저장하지 못했어요. Chrome이나 Safari에서 이 링크를 다시 열어 주세요.'; render(); }
+  } catch (e) { app.saveErr = t('파일을 저장하지 못했어요. Chrome이나 Safari에서 이 링크를 다시 열어 주세요.'); render(); }
 }
 
 function render() {
   const main = $('main'), bar = $('bar'), sy = window.scrollY;
   bar.replaceChildren();
   paintBar = () => {};
-  const retry = h('button', { class: 'btn fill', style: 'margin-top:16px', text: '다시 불러오기', onclick: boot });
+  const retry = h('button', { class: 'btn fill', style: 'margin-top:16px', text: t('다시 불러오기'), onclick: boot });
   const S = app.screen;
-  if (S === 'loading') { main.replaceChildren(h('p', { class: 'hint', style: 'padding:40px 0;text-align:center', role: 'status', text: '불러오는 중이에요' })); return; }
-  if (S === 'invalid') { main.replaceChildren(msgScreen('링크를 열 수 없어요', '주소가 끝까지 복사되지 않았을 수 있어요. 팀장님께 링크를 다시 받아 주세요.')); return; }
-  if (S === 'gone') { main.replaceChildren(msgScreen('지워진 링크예요', '팀장님이 이 링크를 지웠어요. 새 링크가 필요하면 팀장님께 말씀해 주세요.')); return; }
-  if (S === 'offline') { main.replaceChildren(msgScreen('인터넷에 연결되어 있지 않아요', '연결을 확인하고 다시 불러와 주세요.', retry)); return; }
-  if (S === 'loadfail') { main.replaceChildren(msgScreen('불러오지 못했어요', '잠시 뒤에 다시 시도해 주세요.', retry)); return; }
+  if (S === 'loading') { main.replaceChildren(h('p', { class: 'hint', style: 'padding:40px 0;text-align:center', role: 'status', text: t('불러오는 중이에요') })); return; }
+  if (S === 'invalid') { main.replaceChildren(msgScreen(t('링크를 열 수 없어요'), t('주소가 끝까지 복사되지 않았을 수 있어요. 팀장님께 링크를 다시 받아 주세요.'))); return; }
+  if (S === 'gone') { main.replaceChildren(msgScreen(t('지워진 링크예요'), t('팀장님이 이 링크를 지웠어요. 새 링크가 필요하면 팀장님께 말씀해 주세요.'))); return; }
+  if (S === 'offline') { main.replaceChildren(msgScreen(t('인터넷에 연결되어 있지 않아요'), t('연결을 확인하고 다시 불러와 주세요.'), retry)); return; }
+  if (S === 'loadfail') { main.replaceChildren(msgScreen(t('불러오지 못했어요'), t('잠시 뒤에 다시 시도해 주세요.'), retry)); return; }
   const v = S === 'who' ? viewWho() : S === 'pick' ? viewPick() : S === 'done' ? viewDone() : S === 'closed' ? viewClosed() : viewMine();
   main.replaceChildren(v);
   if (S === 'pick' && app.data.dates.length) {
     const btn = h('button', { type: 'button', class: 'btn fill big', id: 'sendbtn', onclick: send });
-    paintBar = () => { btn.disabled = app.sending; btn.textContent = app.sending ? '보내는 중이에요' : pickLabel(); };
+    paintBar = () => { btn.disabled = app.sending; btn.textContent = app.sending ? t('보내는 중이에요') : pickLabel(); };
     paintBar(); bar.append(btn);
   }
   window.scrollTo(0, sy);

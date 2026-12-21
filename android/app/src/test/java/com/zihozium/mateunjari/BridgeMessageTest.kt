@@ -16,6 +16,10 @@ class BridgeMessageTest {
         assertEquals(BridgeRequest.SignOut("n2"), ok("""{"id":"n2","op":"signOut"}"""))
         assertEquals(BridgeRequest.Copy("n3", "안녕\n하세요"), ok("""{"id":"n3","op":"copy","text":"안녕\n하세요"}"""))
         assertEquals(BridgeRequest.Share("n4", "글"), ok("""{"id":"n4","op":"share","text":"글"}"""))
+        assertEquals(BridgeRequest.Biometric("n5", "available", "", ""), ok("""{"id":"n5","op":"biometric","action":"available"}"""))
+        assertEquals(BridgeRequest.Biometric("n6", "auth", "앱 잠금 해제", "비밀번호로 열기"),
+            ok("""{"id":"n6","op":"biometric","action":"auth","title":"앱 잠금 해제","cancel":"비밀번호로 열기"}"""))
+        assertEquals(BridgeRequest.Theme("n7", "dark"), ok("""{"id":"n7","op":"theme","mode":"dark"}"""))
     }
 
     @Test fun extraFieldsAreIgnored() {
@@ -41,6 +45,10 @@ class BridgeMessageTest {
         assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"copy"}"""))
         assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"copy","text":""}"""))
         assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"share","text":5}"""))
+        assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"biometric"}"""))
+        assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"biometric","action":"enroll"}"""))
+        assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"theme","mode":"blue"}"""))
+        assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"theme"}"""))
     }
 
     @Test fun rejectsHugeInput() {
@@ -54,6 +62,8 @@ class BridgeMessageTest {
         assertEquals("n1", a.getString("id")); assertTrue(a.getBoolean("ok")); assertEquals("tok", a.getString("idToken"))
         val b = JSONObject(BridgeMessage.okReply("n2"))
         assertTrue(b.getBoolean("ok")); assertFalse(b.has("idToken"))
+        val d = JSONObject(BridgeMessage.okReply("n4", available = true))
+        assertTrue(d.getBoolean("ok")); assertTrue(d.getBoolean("available"))
         val c = JSONObject(BridgeMessage.failReply("n3", "cancelled"))
         assertFalse(c.getBoolean("ok")); assertEquals("cancelled", c.getString("code")); assertNull(c.opt("idToken"))
     }

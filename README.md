@@ -9,8 +9,10 @@ GitHub Pages로 올리고, 저장과 답 받기는 Firebase(Firestore, 구글 �
 ## 폴더 구조
 
 ```
-index.html          팀장 앱 (로그인 없이도 이 폰에서 쓸 수 있어요). 탭 4개: 배정표(배정결과 공유) / 못 하는 날(모이는 날, 링크로 답 받기) / 팀 관리(팀 추가 화면, 역할, 팀원) / 설정(계정만)
-r/index.html        팀원 페이지 (로그인 없음, 검색에 안 나오게 noindex)
+index.html          팀장 앱 (로그인 없이도 이 폰에서 쓸 수 있어요). 탭 4개: 배정표(배정결과 공유) / 못 하는 날(모이는 날, 링크로 답 받기) / 팀 관리(팀 추가 화면, 역할, 팀원) / 설정(계정, 화면, 일반, 보안, 정보)
+en.js               팀장 앱 영어 사전 (키 = 한국어 문장). 새 문장을 넣으면 여기에도 영어를 적어요. 시험이 빠진 키를 찾아내요
+privacy.html, terms.html, delete-account.html   개인정보처리방침, 이용약관, 계정 삭제 안내 (한국어, ?lang=en 이면 영어). 시행일 2026년 12월 21일
+r/index.html        팀원 페이지 (로그인 없음, 검색에 안 나오게 noindex). 폰 언어가 영어면 영어로 보여요
 vendor/             Firebase를 묶은 파일 (빌드 결과, 같이 올려요)
 android/            팀장용 안드로이드 앱 (웹뷰로 위 index.html을 열어요)
 .github/workflows/  android.yml: 시험 앱(APK)을 GitHub에서 만들어요
@@ -52,7 +54,7 @@ npm run build
 
 ## 안드로이드 앱 (팀장용)
 
-`android/`는 Kotlin 웹뷰 앱이에요. 화면은 그대로 https://jiho755.github.io/mateunjari/ 를 열고, 앱이 하는 일은 구글 로그인(Credential Manager), 복사, 공유하기, 뒤로 가기뿐이에요. 팀원 페이지(`/r/`)는 앱 안에서 열지 않고 브라우저로 보내요. 웹 쪽 연결은 `index.html`의 `MateunjariNative`(앱 안에서만 생겨요)이고, 브라우저에서는 달라지는 게 없어요.
+`android/`는 Kotlin 웹뷰 앱이에요. 화면은 그대로 https://jiho755.github.io/mateunjari/ 를 열고, 앱이 하는 일은 구글 로그인(Credential Manager), 복사, 공유하기, 뒤로 가기, 지문·얼굴 확인(`biometric`, androidx.biometric), 상태 표시줄 색(`theme`)뿐이에요. 앱 버전은 1.1.0(versionCode 2)이에요. 웹은 예전 앱에서도 돌아가요(지문 항목만 숨겨져요). 팀원 페이지(`/r/`)는 앱 안에서 열지 않고 브라우저로 보내요. 웹 쪽 연결은 `index.html`의 `MateunjariNative`(앱 안에서만 생겨요)이고, 브라우저에서는 달라지는 게 없어요.
 
 - 만들기: 내 컴퓨터에는 안 깔아도 돼요. `android/`를 바꿔 올리면 GitHub Actions(`android.yml`)가 APK를 만들어 Artifacts의 `mateunjari-test-apk`에 올려요. 직접 하려면 Android SDK와 Gradle 8.14.3으로 `cd android && gradle assembleDebug lintDebug testDebugUnitTest`.
 - 시험 앱: `com.zihozium.mateunjari.test`, 이름 "맡은자리 시험". `android/test.keystore`(비밀번호 mateunjari-test, 별칭 test)로 서명해요. 시험 전용 키라서 저장소에 올려 뒀고, 배포에는 쓰지 않아요. 이 키의 SHA-1을 Firebase의 시험 앱에 등록해야 구글 로그인이 돼요.
@@ -76,6 +78,7 @@ node tests/teams3.test.mjs          # 임시 멤버, 두 기기 충돌(v2), 360p
 node tests/offtab.test.mjs         # 못 하는 날 탭: 링크로만 받기, 재촉 문구, 직접 고치기
 node tests/teamscreen-share.test.mjs # 팀 추가 화면, 역할, 모든 날에 적용, 링크 창/줄, 배정결과 공유
 node tests/app-bridge.test.mjs      # 안드로이드 앱 연결(가짜 MateunjariNative): 로그인, 복사, 공유, 뒤로 가기, 브라우저는 그대로
+node tests/part10.test.mjs         # 설정 2차: 화면 모드, 글자 크기(아주 크게), 시작 화면, 영어 전체 훑기(한글 누출 검사), 앱 잠금, 계정 삭제, 정보 페이지, 팀원 페이지 영어(스크린샷 shots10)
 node tests/part9.test.mjs          # 임시 멤버 후보, 복사/토스트, 달력, 칸 아래 오류, 포커스 가운데 맞춤, 역할 기본값(스크린샷 shots9)
 node tests/gather-deadline.test.mjs # 모이는 날, 답장 마감 날짜+시간(정확한 분, KST 아닌 기기), 저장 토스트
 ```
@@ -86,3 +89,11 @@ node tests/gather-deadline.test.mjs # 모이는 날, 답장 마감 날짜+시간
 1. 팀장 앱에서 구글 로그인, 팀 만들기, 링크 만들기
 2. 다른 폰에서 링크를 열어 답하기, 팀장 화면에 바로 나타나는지
 3. 배정결과 공유(배정 확정) 후 팀원 화면에서 내가 맡은 자리와 달력 넣기
+
+## 설정, 언어, 앱 잠금
+
+- 기기마다 따로 저장해요(`rota.prefs.v1`: 화면 모드, 글자 크기, 시작 화면, 언어). 서버로는 보내지 않아요. `index.html` 머리의 작은 스크립트가 화면 모드와 글자 크기를 먼저 정해서 깜빡이지 않아요.
+- 문장은 `T('한국어 문장')`으로 감싸고, 영어는 `en.js`에 같은 한국어 문장을 키로 적어요. `{이름}` 자리표시는 그대로 두고, 단복수가 달라지는 곳은 함수 값으로 적어요. 사용자가 입력한 이름, 팀, 역할은 번역하지 않아요.
+- 앱 잠금: 숫자 4자리를 소금 친 PBKDF2-SHA256(10만 번)으로만 저장해요(`rota.lock.v1`). 5번 틀리면 30초 기다려요. 앱을 열 때와 1분 넘게 다른 화면에 있다가 돌아올 때 잠겨요. 이용약관/개인정보처리방침 페이지로 넘어갔다 돌아올 때는 15분 동안 다시 잠그지 않아요.
+- 계정 삭제: 내 링크와 받은 답 → 팀 자료(`leaders/{uid}`) → 구글 로그인 계정 순서로 지워요. 오래 로그인해 있었으면 구글 로그인을 한 번 더 해요. 중간에 멈추면 남은 것을 알려 주고 다시 시도할 수 있어요. 규칙 변경은 필요 없어요.
+- 웹 쪽 버전 표시(`WEB_VERSION`)는 `index.html`에서 바꿔요.

@@ -23,6 +23,10 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -219,7 +223,75 @@ class MainActivity : AppCompatActivity() {
                 is BridgeRequest.Share -> reply.postMessage(
                     if (shareText(r.text)) BridgeMessage.okReply(r.id) else BridgeMessage.failReply(r.id, "error")
                 )
+                is BridgeRequest.Biometric -> handleBiometric(r, reply)
+                is BridgeRequest.Theme -> {
+                    applyTheme(r.mode)
+                    reply.postMessage(BridgeMessage.okReply(r.id))
+                }
             }
+        }
+    }
+
+    private fun biometricAuthenticators(): Int =
+        BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK
+
+    private fun biometricAvailable(): Boolean = try {
+        BiometricManager.from(this).canAuthenticate(biometricAuthenticators()) == BiometricManager.BIOMETRIC_SUCCESS
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun handleBiometric(r: BridgeRequest.Biometric, reply: JavaScriptReplyProxy) {
+        if (r.action == "available") {
+            reply.postMessage(BridgeMessage.okReply(r.id, available = biometricAvailable()))
+            return
+        }
+        if (!biometricAvailable()) {
+            reply.postMessage(BridgeMessage.failReply(r.id, "unavailable"))
+            return
+        }
+        try {
+            val executor = ContextCompat.getMainExecutor(this)
+            val prompt = BiometricPrompt(this, executor, object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    reply.postMessage(BridgeMessage.okReply(r.id))
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    val code = when (errorCode) {
+                        BiometricPrompt.ERROR_USER_CANCELED,
+                        BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+                        BiometricPrompt.ERROR_CANCELED -> "cancelled"
+                        BiometricPrompt.ERROR_LOCKOUT,
+                        BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> "lockout"
+                        else -> "error"
+                    }
+                    reply.postMessage(BridgeMessage.failReply(r.id, code))
+                }
+            })
+            val info = BiometricPrompt.PromptInfo.Builder()
+                .setTitle(r.title.ifEmpty { getString(R.string.app_name) })
+                .setNegativeButtonText(r.cancel.ifEmpty { getString(R.string.biometric_cancel) })
+                .setAllowedAuthenticators(biometricAuthenticators())
+                .build()
+            prompt.authenticate(info)
+        } catch (e: Exception) {
+            reply.postMessage(BridgeMessage.failReply(r.id, "error"))
+        }
+    }
+
+    /** 앱의 화면 모드에 맞춰 상태 표시줄·내비게이션 막대의 아이콘 색을 정해요. */
+    private fun applyTheme(mode: String) {
+        val dark = when (mode) {
+            "dark" -> true
+            "light" -> false
+            else -> (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
+        runOnUiThread {
+            val c = WindowCompat.getInsetsController(window, window.decorView)
+            c.isAppearanceLightStatusBars = !dark
+            c.isAppearanceLightNavigationBars = !dark
         }
     }
 

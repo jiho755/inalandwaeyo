@@ -10,6 +10,12 @@ sealed class BridgeRequest {
     data class SignOut(override val id: String) : BridgeRequest()
     data class Copy(override val id: String, val text: String) : BridgeRequest()
     data class Share(override val id: String, val text: String) : BridgeRequest()
+
+    /** 지문·얼굴 확인. action 은 "available"(쓸 수 있는지 묻기) 또는 "auth"(확인 창 띄우기). */
+    data class Biometric(override val id: String, val action: String, val title: String, val cancel: String) : BridgeRequest()
+
+    /** 상태 표시줄 글자색을 앱 화면 모드에 맞춰요. mode 는 system, light, dark. */
+    data class Theme(override val id: String, val mode: String) : BridgeRequest()
 }
 
 sealed class ParseResult {
@@ -22,6 +28,7 @@ sealed class ParseResult {
 object BridgeMessage {
     const val MAX_TEXT = 100_000
     const val MAX_RAW = 200_000
+    const val MAX_LABEL = 100
     private val idRe = Regex("^[A-Za-z0-9_-]{1,64}$")
     private val clientIdRe = Regex("^[A-Za-z0-9._-]{1,200}$")
 
@@ -46,13 +53,27 @@ object BridgeMessage {
                 if (t == null || t.isEmpty() || t.length > MAX_TEXT) ParseResult.Invalid(id)
                 else ParseResult.Ok(if (op == "copy") BridgeRequest.Copy(id, t) else BridgeRequest.Share(id, t))
             }
+            "biometric" -> {
+                val a = o.opt("action") as? String
+                if (a != "available" && a != "auth") ParseResult.Invalid(id)
+                else {
+                    val title = (o.opt("title") as? String)?.take(MAX_LABEL).orEmpty()
+                    val cancel = (o.opt("cancel") as? String)?.take(MAX_LABEL).orEmpty()
+                    ParseResult.Ok(BridgeRequest.Biometric(id, a, title, cancel))
+                }
+            }
+            "theme" -> {
+                val m = o.opt("mode") as? String
+                if (m == "system" || m == "light" || m == "dark") ParseResult.Ok(BridgeRequest.Theme(id, m)) else ParseResult.Invalid(id)
+            }
             else -> ParseResult.Invalid(id)
         }
     }
 
-    fun okReply(id: String, idToken: String? = null): String {
+    fun okReply(id: String, idToken: String? = null, available: Boolean? = null): String {
         val o = JSONObject().put("id", id).put("ok", true)
         if (idToken != null) o.put("idToken", idToken)
+        if (available != null) o.put("available", available)
         return o.toString()
     }
 

@@ -38,6 +38,30 @@
     serverTimestamp: () => SERVER,
     doc: (db, ...p) => ({ path: p.join('/') }),
     collection: (db, ...p) => ({ path: p.join('/'), isCol: true }),
+    query: (col, ...c) => ({ path: col.path, isCol: true, where: c }),
+    where: (f, op, v) => ({ f, op, v }),
+    // 계정 삭제 시험: window.__needReauth 이면 먼저 다시 로그인을 요구해요. __deleteUserFail 로 한 번 실패시켜요.
+    async deleteUser(u) {
+      window.__deleteCalls = (window.__deleteCalls || 0) + 1;
+      if (window.__fbOffline) throw new FirebaseError('auth/network-request-failed');
+      if (window.__deleteUserFail) { const e = window.__deleteUserFail; window.__deleteUserFail = null; throw new FirebaseError(e); }
+      if (window.__needReauth) throw new FirebaseError('auth/requires-recent-login');
+      window.__deletedUsers = (window.__deletedUsers || []).concat(u.uid);
+      current = null; try { localStorage.removeItem('__fbUser'); } catch (e) { /* */ }
+      notify();
+    },
+    async reauthenticateWithPopup() {
+      window.__reauthCalls = (window.__reauthCalls || 0) + 1;
+      const n = window.__nextReauth; window.__nextReauth = null;
+      if (!n) throw new FirebaseError('auth/popup-closed-by-user');
+      window.__needReauth = false;
+    },
+    async reauthenticateWithCredential(u, c) {
+      window.__reauthCalls = (window.__reauthCalls || 0) + 1;
+      const n = window.__credUser;
+      if (!n || !c || c.idToken !== n.token) throw new FirebaseError('auth/invalid-credential');
+      window.__needReauth = false;
+    },
     onAuthStateChanged: (a, cb) => { users.push(cb); setTimeout(() => cb(current), 0); return () => { const i = users.indexOf(cb); if (i >= 0) users.splice(i, 1); }; },
     async signInWithPopup() {
       const n = window.__nextSignIn; window.__nextSignIn = null;
@@ -52,7 +76,7 @@
     async getDoc(ref) { const v = await rpc('get', { path: ref.path }); return snapOf(ref.path, v); },
     async setDoc(ref, data) { await rpc('write', { ops: [{ op: 'set', path: ref.path, data: enc(data) }] }); },
     async deleteDoc(ref) { await rpc('write', { ops: [{ op: 'delete', path: ref.path }] }); },
-    async getDocs(col) { const l = await rpc('list', { path: col.path }); return { docs: l.map(d => snapOf(d.path, { data: d.data })) }; },
+    async getDocs(col) { const l = await rpc(col.where ? 'query' : 'list', { path: col.path, where: col.where }); return { docs: l.map(d => snapOf(d.path, { data: d.data })) }; },
     writeBatch() { const ops = []; return { delete(ref) { ops.push({ op: 'delete', path: ref.path }); }, set(ref, d) { ops.push({ op: 'set', path: ref.path, data: enc(d) }); }, commit: () => rpc('write', { ops }) }; },
     async runTransaction(db, fn) {
       for (let i = 0; i < 5; i++) {

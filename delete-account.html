@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>계정 삭제 안내 - 맡은자리 / Delete account</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<script>
+(function(){try{var p=JSON.parse(localStorage.getItem('rota.prefs.v1')||'{}');var d=document.documentElement;if(p.theme==='light'||p.theme==='dark')d.setAttribute('data-theme',p.theme);if(/(^|[?&])lang=en/.test(location.search))d.lang='en';}catch(e){if(/(^|[?&])lang=en/.test(location.search))document.documentElement.lang='en';}})();
+</script>
+<style>
+:root{ color-scheme: light dark; --bg:light-dark(#fffdfc,#1a1418); --text:light-dark(#2b1b26,#f5ecf1); --muted:light-dark(#6a5864,#c5b4be); --plum:light-dark(#5b2a4e,#e6bddb); --line:light-dark(#e6dae1,#463843); }
+:root[data-theme=light]{ color-scheme: light; }
+:root[data-theme=dark]{ color-scheme: dark; }
+*{ box-sizing:border-box; }
+body{ margin:0; background:var(--bg); color:var(--text); font:16px/1.7 "IBM Plex Sans KR",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-text-size-adjust:100%; }
+main{ max-width:42rem; margin:0 auto; padding:16px 20px 56px; overflow-wrap:anywhere; }
+a{ color:var(--plum); }
+.back{ display:inline-flex; align-items:center; min-height:44px; font-weight:600; text-decoration:none; }
+h1{ font-size:1.5rem; line-height:1.35; margin:8px 0 4px; }
+h2{ font-size:1.1rem; margin:28px 0 6px; color:var(--plum); }
+p,li{ margin:6px 0; }
+ul,ol{ padding-left:1.3em; }
+.foot{ margin-top:36px; padding-top:14px; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem; }
+html[lang=en] .ko, html:not([lang=en]) .en-only{ display:none; }
+html:not([lang=en]) .en{ display:block; }
+hr.sep{ border:0; border-top:1px solid var(--line); margin:40px 0; }
+html[lang=en] hr.sep{ display:none; }
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="./" id="back"><span class="ko">← 맡은자리로 돌아가기</span><span class="en-only">← Back to Mateunjari</span></a>
+
+<section class="ko" lang="ko">
+<h1>계정 삭제 안내</h1>
+<p>맡은자리의 구글 로그인 계정과 그 계정에 저장된 자료를 지우는 방법이에요.</p>
+<h2>앱에서 직접 삭제하기</h2>
+<ol>
+<li>맡은자리 앱을 열고 로그인해요.</li>
+<li>아래 탭에서 설정을 눌러요.</li>
+<li>계정 &gt; 계정 삭제를 누르고, 안내를 읽은 뒤 "삭제"를 입력해 삭제해요.</li>
+</ol>
+<h2>지워지는 자료</h2>
+<ul>
+<li>팀, 팀원, 역할, 배정표, 못 하는 날 기록</li>
+<li>만든 링크 전부와 팀원이 링크로 보낸 답</li>
+<li>이 앱의 구글 로그인 계정(Firebase 사용자)</li>
+<li>이 폰에 있는 이 계정의 자료</li>
+</ul>
+<p>삭제하면 되돌릴 수 없어요. 별도로 남겨 두는 자료는 없어요.</p>
+<h2>메일로 삭제 요청하기</h2>
+<p>앱을 쓸 수 없다면 로그인에 쓴 구글 계정의 이메일 주소로 <a href="mailto:zihocoffice@gmail.com">zihocoffice@gmail.com</a>에 삭제를 요청해 주세요. 본인 확인 뒤 영업일 기준 7일 안에 지우고 알려 드려요.</p>
+<h2>팀원이신가요?</h2>
+<p>링크로 보낸 답을 지우고 싶으면 팀장에게 요청하거나 위 메일 주소로 알려 주세요.</p>
+<p>자세한 내용은 <a href="privacy.html">개인정보처리방침</a>을 봐 주세요.</p>
+<p class="foot">시행일 2026년 12월 21일</p>
+</section>
+<hr class="sep">
+<section class="en" lang="en">
+<h1>How to delete your account</h1>
+<p>How to delete your Mateunjari sign-in (Google) account and the data saved with it.</p>
+<h2>Delete it in the app</h2>
+<ol>
+<li>Open the Mateunjari app and sign in.</li>
+<li>Tap Settings in the bottom tabs.</li>
+<li>Tap Account &gt; Delete account, read the notice, and type DELETE to confirm.</li>
+</ol>
+<h2>What is deleted</h2>
+<ul>
+<li>Teams, members, roles, schedules, and off-day records</li>
+<li>All links you made and the answers members sent through them</li>
+<li>This app's Google sign-in account (Firebase user)</li>
+<li>This account's data on this phone</li>
+</ul>
+<p>Deletion can't be undone. We keep no separate copy.</p>
+<h2>Ask by email</h2>
+<p>If you can't use the app, email <a href="mailto:zihocoffice@gmail.com">zihocoffice@gmail.com</a> from the Google account's email address and ask for deletion. After verifying it's you, we delete the data within 7 business days and let you know.</p>
+<h2>Are you a member?</h2>
+<p>To remove an answer you sent through a link, ask the leader or email the address above.</p>
+<p>See the <a href="privacy.html?lang=en">Privacy Policy</a> for details.</p>
+<p class="foot">Effective December 21, 2026</p>
+</section>
+
+</main>
+<script>
+window.__appBack = function(){ if (history.length > 1) history.back(); else location.href = './'; return true; };
+</script>
+</body>
+</html>

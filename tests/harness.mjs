@@ -120,6 +120,11 @@ export function makeStore() {
     switch (op) {
       case 'get': { if (!check('get', a.path, auth)) return { error: 'permission-denied' }; const v = docs.get(a.path); return { value: v ? { data: v.data, version: v.version } : null }; }
       case 'list': { if (!check('list', a.path.split('/').length === 2 ? a.path : a.path + '/x', auth)) { const seg = a.path.split('/'); if (seg[2] === 'responses') { if (!check('list', a.path + '/x', auth)) return { error: 'permission-denied' }; } else return { error: 'permission-denied' }; } return { value: listDocs(a.path) }; }
+      case 'query': {   // polls 목록: owner == 내 uid 인 것만 (규칙: allow list if mine)
+        const w = a.where && a.where[0];
+        if (a.path !== 'polls' || !w || w.f !== 'owner' || w.op !== '==' || !auth || auth.provider !== 'google.com' || w.v !== auth.uid) return { error: 'permission-denied' };
+        return { value: listDocs('polls').filter(d => d.data.owner === auth.uid) };
+      }
       case 'write': { const r = apply(a.ops, auth); return r.error ? r : { value: null }; }
       case 'commit': {
         for (const rd of a.reads) { const v = docs.get(rd.path); if ((v ? v.version : 0) !== rd.version) return { value: { retry: true } }; }
@@ -140,8 +145,8 @@ export function makeStore() {
 
 /* ---------- 기기(브라우저 컨텍스트) 하나 ---------- */
 const FAKE = fs.readFileSync(new URL('./fakesdk.js', import.meta.url), 'utf8');
-export async function device(browser, store, { w = 360, h = 800, date = new Date(2026, 11, 17, 12), user = null, sdk = true, ua, colorScheme, tz, clock = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale: 'ko-KR', timezoneId: tz, acceptDownloads: true, userAgent: ua, colorScheme, permissions: [] });
+export async function device(browser, store, { w = 360, h = 800, date = new Date(2026, 11, 17, 12), user = null, sdk = true, ua, colorScheme, tz, clock = false, locale = 'ko-KR' } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale, timezoneId: tz, acceptDownloads: true, userAgent: ua, colorScheme, permissions: [] });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   if (sdk) {
     await ctx.exposeBinding('__fbCall', (source, op, a) => store.handle(source, op, a));
