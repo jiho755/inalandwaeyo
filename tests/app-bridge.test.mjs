@@ -73,7 +73,7 @@ for (const [code, text] of [['cancelled', '로그인을 취소했어요'], ['no-
 /* 2. 복사와 공유 */
 {
   const { p } = await dev({ user: U, clientId: true });
-  await createTeam(p, { name: '앱팀', roles: ['자막'], members: ['김서연', '이도윤'] }); await tab(p, '못 하는 날');
+  await createTeam(p, { name: '앱팀', roles: ['자막'], members: ['김서연', '이도윤'] }); await tab(p, '일정 조율');
   await p.locator('button[data-fk=mklink]').click();
   ok(await until(async () => (await dlgText(p).catch(() => '')).includes('링크를 만들었어요')), 'share dialog opens');
   const names = await p.locator('dialog[open] .dlg-acts button').allInnerTexts();
@@ -101,7 +101,7 @@ for (const [code, text] of [['cancelled', '로그인을 취소했어요'], ['no-
   const tabName = () => p.evaluate(() => window.__rota.ui ? window.__rota.ui.tab : null);
   ok((await back()) === false, 'plan tab, nothing open -> false');
   await tab(p, '설정'); ok((await back()) === true && (await p.locator('nav button[aria-current=page], nav button.on').first().innerText()).includes('배정표'), 'settings -> plan tab', await p.locator('nav').innerText());
-  await tab(p, '못 하는 날'); ok((await back()) === true && (await back()) === false, 'off tab -> plan, then false');
+  await tab(p, '일정 조율'); ok((await back()) === true && (await back()) === false, 'off tab -> plan, then false');
   await tab(p, '팀 관리'); await p.locator('button[data-fk^="tcard:"]').first().click(); await p.waitForSelector('button[data-fk=pback]');
   ok((await back()) === true && (await p.locator('button[data-fk=pback]').count()) === 0 && (await p.locator('nav button', { hasText: '팀 관리' }).count()) === 1, 'team screen -> team list');
   ok((await back()) === true && (await back()) === false, 'team list -> plan -> false');

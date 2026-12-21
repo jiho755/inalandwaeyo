@@ -9,7 +9,7 @@ GitHub Pages로 올리고, 저장과 답 받기는 Firebase(Firestore, 구글 �
 ## 폴더 구조
 
 ```
-index.html          팀장 앱 (로그인 없이도 이 폰에서 쓸 수 있어요). 탭 4개: 배정표(배정결과 공유) / 못 하는 날(모이는 날, 링크로 답 받기) / 팀 관리(팀 추가 화면, 역할, 팀원) / 설정(계정, 화면, 일반, 보안, 정보)
+index.html          팀장 앱 (로그인 없이도 이 폰에서 쓸 수 있어요). 탭 4개: 배정표(배정결과 공유) / 일정 조율(모이는 날, 링크로 답 받기) / 팀 관리(팀 추가 화면, 역할, 팀원) / 설정(계정, 화면, 일반, 보안, 정보)
 en.js               팀장 앱 영어 사전 (키 = 한국어 문장). 새 문장을 넣으면 여기에도 영어를 적어요. 시험이 빠진 키를 찾아내요
 privacy.html, terms.html, delete-account.html   개인정보처리방침, 이용약관, 계정 삭제 안내 (한국어, ?lang=en 이면 영어). 시행일 2026년 12월 21일
 r/index.html        팀원 페이지 (로그인 없음, 검색에 안 나오게 noindex). 폰 언어가 영어면 영어로 보여요
@@ -75,7 +75,7 @@ node tests/shots.test.mjs           # 화면 크기, 글자 크기, 스크린샷
 node tests/teams.test.mjs           # 옮기기(로컬/클라우드+링크), 다른 팀 화면일 때 답 도착, 팀 지우기, 클라우드 쓰기 없음
 node tests/teams2.test.mjs          # 같은 날 다른 팀, 같은 사람 묻기, 이름 겹침/바꾸기, 지우기와 되돌리기
 node tests/teams3.test.mjs          # 임시 멤버, 두 기기 충돌(v2), 360px, 스크린샷(shots3)
-node tests/offtab.test.mjs         # 못 하는 날 탭: 링크로만 받기, 재촉 문구, 직접 고치기
+node tests/offtab.test.mjs         # 일정 조율 탭: 링크로만 받기, 재촉 문구, 직접 고치기
 node tests/teamscreen-share.test.mjs # 팀 추가 화면, 역할, 모든 날에 적용, 링크 창/줄, 배정결과 공유
 node tests/app-bridge.test.mjs      # 안드로이드 앱 연결(가짜 MateunjariNative): 로그인, 복사, 공유, 뒤로 가기, 브라우저는 그대로
 node tests/part10.test.mjs         # 설정 2차: 화면 모드, 글자 크기(아주 크게), 시작 화면, 영어 전체 훑기(한글 누출 검사), 앱 잠금, 계정 삭제, 정보 페이지, 팀원 페이지 영어(스크린샷 shots10)

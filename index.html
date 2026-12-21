@@ -1207,7 +1207,7 @@ function viewPlan() {
   }
   const sel = pickedDay(st, dates);
   const free = ui.pday && !dates.includes(ui.pday) && monthOf(ui.pday) === st.month ? ui.pday : null;   // 모이는 날이 아닌데 눌러 본 날
-  if (!dates.length) root.append(h('div', { class: 'empty-state' }, h('p', { text: T('이 달에는 정한 날짜가 없어요. 달력에서 날을 눌러 추가하거나 못 하는 날 탭에서 요일을 골라 주세요.') })));
+  if (!dates.length) root.append(h('div', { class: 'empty-state' }, h('p', { text: T('이 달에는 정한 날짜가 없어요. 달력에서 날을 눌러 추가하거나 일정 조율 탭에서 요일을 골라 주세요.') })));
   {
     root.append(calGrid(st.month, d => {
       const n = +d.slice(8);
@@ -1239,7 +1239,7 @@ function viewPlan() {
   return root;
 }
 
-/* ---------- 못 하는 날 ---------- */
+/* ---------- 일정 조율 (못 하는 날 받기) ---------- */
 function toggleOff(mem, d) {
   const was = isOff(state, mem.id, d);
   commit(s => {
@@ -1263,7 +1263,7 @@ function allOk(mem) {
 }
 function viewOff() {
   const st = state, dates = monthDates(st, st.month), root = h('div');
-  root.append(header(T('못 하는 날')), teamPick(), monthNav());
+  root.append(header(T('일정 조율')), teamPick(), monthNav());
   root.append(gatherSection());
   if (!st.members.length) { root.append(h('div', { class: 'empty-state' }, h('p', { text: T('팀원이 아직 없어요.') }), h('button', { class: 'btn ghost', text: T('팀 관리로 가기'), onclick: () => { ui.peopleTeam = state.id; go('people'); } }))); return root; }
   if (!st.members.some(m => m.id === ui.sel)) ui.sel = (st.members.find(m => !isAnswered(st, m.id, st.month)) || st.members[0]).id;
@@ -1324,7 +1324,7 @@ function viewSettings() {
   refreshBio();
   const themeLabel = v => ({ system: T('시스템 설정 따르기'), light: T('라이트'), dark: T('다크') })[v];
   const fontLabel = v => ({ s: T('작게'), m: T('보통'), l: T('크게'), x: T('아주 크게') })[v];
-  const startLabel = v => v === 'off' ? T('못 하는 날') : T('배정표');
+  const startLabel = v => v === 'off' ? T('일정 조율') : T('배정표');
   const langLabel = v => v === 'en' ? 'English' : '한국어';
   root.append(settingsGroup(T('화면'), [
     srow(T('화면 모드'), themeLabel(prefs.theme), { fk: 's-theme', chev: true, onclick: () => openChoose(T('화면 모드'), THEMES.map(v => ({ v, label: themeLabel(v) })), prefs.theme, v => setPref('theme', v), 'opt:') }),
@@ -2911,7 +2911,7 @@ function askTempForSlot(date, role, idx) {
 
 /* ---------- shell ---------- */
 const TABS = ['plan', 'off', 'people', 'settings'];
-const tabLabels = () => ({ plan: T('배정표'), off: T('못 하는 날'), people: T('팀 관리'), settings: T('설정') });
+const tabLabels = () => ({ plan: T('배정표'), off: T('일정 조율'), people: T('팀 관리'), settings: T('설정') });
 const tabEls = TABS.map(k => {
   const b = h('button', { class: 'tab', 'data-tab': k, onclick: () => leaveNew(() => go(k)) }, icon(k), h('span'));
   $('tabs').append(b); return b;

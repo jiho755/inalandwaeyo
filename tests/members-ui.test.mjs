@@ -84,7 +84,7 @@ ok(await p.locator('.mrow').evaluateAll(e => e.every(x => x.scrollWidth <= x.cli
 await p.screenshot({ path: SHOT + 'long40-360.png' });
 // 못 하는 날, 설정(역할 8개, 30명)
 await openTeam(p, 30, 8);
-await tab(p, '못 하는 날'); const og = await p.evaluate(() => { const m = document.querySelector('main'); return { h: m.scrollHeight, chips: document.querySelectorAll('.mc, .chip.mc').length }; });
+await tab(p, '일정 조율'); const og = await p.evaluate(() => { const m = document.querySelector('main'); return { h: m.scrollHeight, chips: document.querySelectorAll('.mc, .chip.mc').length }; });
 await p.screenshot({ path: SHOT + 'off-30-360.png', fullPage: true });
 await tab(p, '설정'); const sh = await p.evaluate(() => document.querySelector('main').scrollHeight);
 await p.screenshot({ path: SHOT + 'settings-8roles-360.png', fullPage: true });

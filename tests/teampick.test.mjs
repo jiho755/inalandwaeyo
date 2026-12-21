@@ -7,7 +7,7 @@ for (const [w, scheme] of [[360, 'light'], [320, 'dark']]) {
   await p.goto(base); await p.waitForSelector('.tsw');
   const nav = t => p.locator('nav button', { hasText: t }).click();
   const wide = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  for (const [t, title] of [['배정표', '배정표'], ['못 하는 날', '못 하는 날']]) {
+  for (const [t, title] of [['배정표', '배정표'], ['일정 조율', '일정 조율']]) {
     await nav(t);
     ok((await p.locator('h1').first().innerText()) === title, w + ' title ' + title);
     const same = await p.evaluate(() => { const hs = [...document.querySelectorAll('main .sec h2')], a = hs.find(x => x.textContent === '팀 선택'), b = document.createElement('h2'); a.parentNode.append(b); const r = getComputedStyle(a).fontSize === getComputedStyle(b).fontSize; b.remove(); return r && a.parentNode.querySelector('.tsw').offsetHeight >= 44; });

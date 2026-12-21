@@ -19,7 +19,7 @@ const lp = L.page;
 await lp.goto(base);
 await lp.waitForSelector('.sample');
 await stubClip(lp);
-await tab(lp, '못 하는 날');
+await tab(lp, '일정 조율');
 ok((await lp.locator('main').innerText()).includes('예시 팀에서는 링크를 만들 수 없어요') && await lp.locator('button[data-fk=mklink]').isDisabled(), 'sample team cannot make a link (clear line)');
 await tab(lp, '설정');
 ok((await lp.locator('main').innerText()).includes('구글로 로그인'), 'account section with sign-in button');
@@ -37,7 +37,7 @@ const rev1 = store.get('leaders/u1').rev;
 
 /* ===== 3. 시간·장소 설정, 마감, 링크 만들기 ===== */
 await setGather(lp, { start: '09:00', end: '12:00', place: '2층 회의실' });
-await tab(lp, '못 하는 날');
+await tab(lp, '일정 조율');
 await lp.locator('#deadline').fill('2026-12-20');
 await click(lp, '링크 만들기'); await closeDlg(lp);
 ok(await until(async () => !!(await gs(lp)).polls['2027-01']), 'poll created in state', await lp.locator('main').innerText());
@@ -85,7 +85,7 @@ const busy = Object.entries(planned.plan).filter(([d, e]) => Object.values(e).so
 ok(!busy.includes(dateBtns[1]) && !busy.includes(dateBtns[2]), 'auto assign avoids the answered days', busy);
 
 /* ===== 6. 되돌리기와 들어온 답 ===== */
-await tab(lp, '못 하는 날');
+await tab(lp, '일정 조율');
 const m2id = st0.members.find(m => m.name === '이도윤').id, m3id = st0.members.find(m => m.name === '박지우').id;
 await lp.locator('button[data-fk="hand"]').click(); await lp.locator('.chip.mc', { hasText: '박지우' }).click(); await lp.locator(`button.dbtn[data-fk="off:${dateBtns[0]}"]`).click();
 ok(((await gs(lp)).off[m3id] || []).includes(dateBtns[0]), 'manual edit by leader');
@@ -94,11 +94,11 @@ await m2.goto(link); await m2.waitForSelector('.nm'); await m2.locator('.nm', { 
 await m2.locator(`[data-date="${dateBtns[3]}"]`).click(); await m2.click('#sendbtn'); await m2.waitForSelector('h1:has-text("답을 보냈어요")');
 ok(await until(async () => ((await gs(lp)).off[m2id] || []).includes(dateBtns[3])), 'second response arrives');
 const seenBefore = JSON.stringify((await gs(lp)).seen);
-await tab(lp, '배정표'); await lp.locator('button[data-fk="undo"]').click(); await tab(lp, '못 하는 날');
+await tab(lp, '배정표'); await lp.locator('button[data-fk="undo"]').click(); await tab(lp, '일정 조율');
 let sU = await gs(lp);
 ok(!(sU.off[m3id] || []).includes(dateBtns[0]) && (sU.off[m2id] || []).includes(dateBtns[3]) && JSON.stringify(sU.off[mid]) === JSON.stringify([dateBtns[1], dateBtns[2]]), 'undo reverts my edit but keeps incoming answers');
 ok(JSON.stringify(sU.seen) === seenBefore, 'undo does not touch seen');
-await tab(lp, '배정표'); await lp.locator('button[data-fk="undo"]').click(); await tab(lp, '못 하는 날');
+await tab(lp, '배정표'); await lp.locator('button[data-fk="undo"]').click(); await tab(lp, '일정 조율');
 sU = await gs(lp);
 ok((sU.off[m2id] || []).includes(dateBtns[3]) && (sU.off[mid] || []).length === 2, 'undoing everything still keeps incoming answers');
 await sleep(400);
@@ -124,7 +124,7 @@ ok((await m3.locator('#notknown').count()) === 0, 'no "unknown here" line for a 
 await m3.locator(`[data-date="${dateBtns[4]}"]`).click(); await m3.click('#sendbtn'); await m3.waitForSelector('h1:has-text("답을 보냈어요")');
 const newKeys = [...store.docs.keys()].filter(k => /\/responses\/new_[A-Za-z0-9]{20}$/.test(k));
 ok(newKeys.length === 1, 'new_ response id has 20 chars', newKeys);
-await tab(lp, '못 하는 날');
+await tab(lp, '일정 조율');
 ok(await until(async () => (await lp.locator('main').innerText()).includes('목록에 없는 이름')), 'pending list shows');
 // 같은 기기에서 고치기 -> 같은 new_ 문서
 await m3.getByRole('button', { name: '고치기' }).click(); await m3.locator(`[data-date="${dateBtns[3]}"]`).click(); await m3.click('#sendbtn'); await m3.waitForSelector('h1:has-text("답을 보냈어요")');
@@ -143,7 +143,7 @@ await until(async () => (await lp.locator('button[data-fk^="pign:"]').count()) =
 await lp.locator('button[data-fk^="puse:"]').click(); await lp.locator('dialog[open] .cand', { hasText: '조은우' }).click();
 const jid = (await gs(lp)).members.find(m => m.name === '조은우').id;
 ok(JSON.stringify((await gs(lp)).off[jid]) === JSON.stringify([dateBtns[0]]), 'used as an existing member answer');
-await tab(lp, '배정표'); await lp.locator('button[data-fk="undo"]').click(); await tab(lp, '못 하는 날');
+await tab(lp, '배정표'); await lp.locator('button[data-fk="undo"]').click(); await tab(lp, '일정 조율');
 ok((await lp.locator('button[data-fk^="pign:"]').count()) === 1, 'undo brings the pending entry back (not lost)');
 await lp.locator('button[data-fk^="pign:"]').click();
 ok((await lp.locator('button[data-fk^="pign:"]').count()) === 0, 'ignore removes it');
@@ -255,7 +255,7 @@ await M5.page.evaluate(() => { window.__fbOffline = false; }); await M5.page.get
 ok(await until(async () => (await M5.page.locator('.nm').count()) > 5), 'member retry loads');
 
 /* ===== 14. 링크 지우기 ===== */
-await tab(lp, '못 하는 날'); await click(lp, '링크 지우기'); await lp.waitForSelector('dialog[open]'); await click(lp, '링크 지우기', 'dialog[open]');
+await tab(lp, '일정 조율'); await click(lp, '링크 지우기'); await lp.waitForSelector('dialog[open]'); await click(lp, '링크 지우기', 'dialog[open]');
 ok(await until(() => store.get('polls/' + pid) === undefined), 'poll deleted');
 ok([...store.docs.keys()].filter(k => k.startsWith('polls/' + pid)).length === 0, 'responses deleted first');
 ok(!(await gs(lp)).polls['2027-01'], 'state cleaned');
@@ -301,7 +301,7 @@ await lp3.close();
 /* ===== 17. 링크 만들기는 로그인이 필요 ===== */
 const L4 = await device(browser, store); const lp4 = L4.page;
 await lp4.goto(base); await lp4.waitForSelector('.sample'); await createTeam(lp4, { name: '링크팀', roles: ['접수'], members: ['가나', '다라'] });
-await tab(lp4, '못 하는 날'); await click(lp4, '링크 만들기');
+await tab(lp4, '일정 조율'); await click(lp4, '링크 만들기');
 ok((await lp4.locator('dialog[open]').innerText()).includes('로그인이 필요해요'), 'link needs login -> sends to sign-in');
 await lp4.close();
 

@@ -52,7 +52,7 @@ const FAKE_BIO = () => {
   ok(saved.theme === 'dark' && saved.font === 'x' && saved.start === 'off', 'prefs saved', saved);
   await p.reload(); await p.waitForSelector('main'); await sleep(150);
   ok(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark' && await p.evaluate(() => document.documentElement.dataset.font) === 'x', 'theme and font survive reload');
-  ok((await p.locator('nav button[aria-current=page], nav button.on').first().innerText()).includes('못 하는 날'), 'start screen = 못 하는 날 after reload');
+  ok((await p.locator('nav button[aria-current=page], nav button.on').first().innerText()).includes('일정 조율'), 'start screen = 못 하는 날 after reload');
   // 다시 시스템으로
   await tab(p, '설정'); await pick(p, 's-theme', 'system');
   ok(await p.evaluate(() => !document.documentElement.dataset.theme || document.documentElement.dataset.theme === 'system'), 'system theme clears data-theme');
@@ -74,7 +74,7 @@ const FAKE_BIO = () => {
   const { p } = await dev({ user: U });
   await createTeam(p, { name: '운영', roles: ['접수', '안내'], members: ['김서연', '이도윤', '박지우', '최민준', '정하늘'] });
   await tab(p, '설정'); await pick(p, 's-font', 'x');
-  for (const [label, name] of [['배정표', 'plan'], ['못 하는 날', 'off'], ['팀 관리', 'people'], ['설정', 'settings']]) {
+  for (const [label, name] of [['배정표', 'plan'], ['일정 조율', 'off'], ['팀 관리', 'people'], ['설정', 'settings']]) {
     await tab(p, label); await sleep(120);
     ok(await overflowX(p) <= 0, 'no horizontal scroll at 360 / extra large: ' + label, await overflowX(p));
   }
@@ -115,7 +115,7 @@ async function hangulScan(p, where, allowed = []) {
   await tab(p, '설정'); await pick(p, 's-lang', 'en'); await p.waitForFunction(() => !document.getElementById('toast').textContent, null, { timeout: 8000 });
   ok(await p.evaluate(() => document.documentElement.lang) === 'en', 'html lang=en');
   const nav = await p.locator('nav').innerText();
-  ok(/Schedule/.test(nav) && /Off days/.test(nav) && /Teams/.test(nav) && /Settings/.test(nav), 'tab bar in English', nav);
+  ok(/Schedule/.test(nav) && /Availability/.test(nav) && /Teams/.test(nav) && /Settings/.test(nav), 'tab bar in English', nav);
   const A = ['한국어'];
   await hangulScan(p, 'settings', A);
   // 각 설정 선택창
@@ -135,7 +135,7 @@ async function hangulScan(p, where, allowed = []) {
   const adj = p.locator('button[data-fk^="adj"]'); if (await adj.count()) { await adj.first().click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'adjust dialog', A); await closeDlg(p); }
   await p.locator('button[data-fk=share]').click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'share dialog', A); await closeDlg(p);
   await p.screenshot({ path: SHOT + 'plan-en.png' });
-  await tab(p, 'Off days'); await sleep(120); await hangulScan(p, 'off days', A);
+  await tab(p, 'Availability'); await sleep(120); await hangulScan(p, 'off days', A);
   const first = p.locator('button[data-fk^="who:"]'); if (await first.count()) { await first.first().click(); await sleep(100); await hangulScan(p, 'off days member', A); }
   await tab(p, 'Teams'); await sleep(120); await hangulScan(p, 'teams', A);
   if (!(await p.locator('button[data-fk=pback]').count())) await p.locator('button[data-fk^="tcard:"]').first().click(); await sleep(120); await hangulScan(p, 'team members', A);

@@ -8,7 +8,7 @@ const store = makeStore();
 const gs = p => p.evaluate(() => window.__rota.getState());
 const tab = (p, t) => p.locator('nav button', { hasText: t }).click();
 const main = p => p.locator('main').innerText();
-const undoFromPlan = async (p, reopen) => { await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click(); await tab(p, '못 하는 날'); if (reopen) await p.locator('button[data-fk=hand]').click(); };
+const undoFromPlan = async (p, reopen) => { await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click(); await tab(p, '일정 조율'); if (reopen) await p.locator('button[data-fk=hand]').click(); };
 const NAMES = ['김서연', '이도윤', '박지우', '최민준', '정하은', '강현우', '윤서아', '조은우'];
 const stubClip = p => p.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); });
 const shot = async (p, n) => { await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + n + '.png', fullPage: true }); };
@@ -21,7 +21,7 @@ await until(async () => (await main(lp)).includes('leader@example.com'));
 await createTeam(lp, { name: '운영팀', roles: ['접수'], members: NAMES });
 
 /* 1. 링크 없음: 숫자 줄은 답이 하나라도 있을 때만 */
-await tab(lp, '못 하는 날');
+await tab(lp, '일정 조율');
 let t = await main(lp);
 ok(!/명 중 \d+명 답했어요/.test(t) && !/\bnull\b/.test(t), 'no link and no answer: no count line');
 ok(t.indexOf('링크로 답 받기') >= 0 && t.indexOf('링크로 답 받기') < t.indexOf('팀장이 직접 고치기') && t.indexOf('팀장이 직접 고치기') < t.indexOf('날짜별로 못 하는 사람'), 'order: link, leader correction, per-date');
@@ -42,7 +42,7 @@ ok((await lp.locator('button[data-fk=undo-off]').count()) === 0 && !/되돌리�
 await shot(lp, 'a-nolink-light');
 await undoFromPlan(lp, true);
 ok(!/명 중 \d+명 답했어요/.test(await main(lp)) && (await lp.locator('.chip.mc').count()) === 8, 'undo (from 배정표) works');
-await tab(lp, '배정표'); await tab(lp, '못 하는 날');
+await tab(lp, '배정표'); await tab(lp, '일정 조율');
 ok((await lp.locator('.chip.mc').count()) === 0, 'collapsed again after leaving the tab');
 
 /* 2. 링크 열림 + 안 한 사람 */
@@ -67,7 +67,7 @@ ok(!/[가-힣]+: \d/.test(nz) && !/\d+일/.test(nz.split('\n')[2]), 'no name: da
 const nt = async (date) => lp.evaluate(d => { const s = window.__rota.getState(); return d; }, date);
 // deadline variants via nudgeText
 for (const [dl, want] of [['2026-12-17', '오늘 오후 9시까지예요'], ['2026-12-10', '마감이 지났어요']]) {
-  if (dl === '2026-12-10') { await lp.evaluate(() => { window.__rota.getState().deadline['2027-01'] = '2026-12-10'; }); await tab(lp, '배정표'); await tab(lp, '못 하는 날'); }
+  if (dl === '2026-12-10') { await lp.evaluate(() => { window.__rota.getState().deadline['2027-01'] = '2026-12-10'; }); await tab(lp, '배정표'); await tab(lp, '일정 조율'); }
   else { await lp.locator('#deadline').fill(dl); await lp.locator('#deadline').blur(); }
   const open = await lp.locator('button[data-fk=nudge]').count();
   const txt = await lp.evaluate(() => window.__rota.nudgeText());
@@ -94,7 +94,7 @@ await lp.locator('button[data-fk=share]').click();
 const dlg = await lp.locator('dialog[open] button', { hasText: '공유하기' }).count(); if (dlg) await lp.locator('dialog[open] button', { hasText: '공유하기' }).click();
 await until(async () => (await gs(lp)).polls['2027-01'].status === 'confirmed');
 if (await lp.locator('dialog[open]').count()) { console.log('DLG', (await lp.locator('dialog[open]').innerText()).slice(0,200).replace(/\n/g,' | ')); await lp.keyboard.press('Escape'); }
-await tab(lp, '못 하는 날');
+await tab(lp, '일정 조율');
 t = await main(lp);
 ok(t.includes('배정 결과를 공유했어요') && (await lp.locator('button[data-fk=nudge]').count()) === 0, 'confirmed: no nudge');
 await shot(lp, 'd-confirmed-light');
@@ -103,7 +103,7 @@ ok(lp.errs.length === 0, 'no console errors', lp.errs);
 /* 4. 어두운 화면 */
 const D = await device(browser, store, { colorScheme: 'dark', user: { uid: 'u1', email: 'leader@example.com' } }); const dp = D.page;
 await dp.goto(base); await until(async () => (await dp.locator('.tsw .nm').innerText().catch(() => '')) === '운영팀', 12000); await sleep(500);
-await tab(dp, '못 하는 날'); await dp.locator('button[data-fk=hand]').click(); await sleep(300);
+await tab(dp, '일정 조율'); await dp.locator('button[data-fk=hand]').click(); await sleep(300);
 await shot(dp, 'e-dark');
 const sw = await dp.evaluate(() => document.documentElement.scrollWidth); ok(sw <= 360, 'no horizontal scroll at 360', sw);
 srv.close(); await browser.close(); process.exit(summary() ? 1 : 0);
