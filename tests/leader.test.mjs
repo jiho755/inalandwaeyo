@@ -173,7 +173,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   // auto assign + undo
   const snap = () => page.evaluate(() => JSON.stringify(window.__rota.getState().plan));
   const before = await snap();
-  await clickText(page, '자동으로 채우기');
+  await page.evaluate(() => window.__rota.runAuto());
   const note = await text(page, '.note');
   ok(/빈자리 없이 모두 채웠어요|빈자리 \d+곳이 남았어요/.test(note), 'auto result note', note);
   ok(/2명이 아직 답하지 않았어요. 되는 걸로 보고 짰어요/.test(note), 'unanswered note on auto', note);
@@ -207,7 +207,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await clickText(page, '배정표', 'nav');
   await page.locator('button[data-fk="cal:2027-01-10"]').click();
   ok((await page.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) >= 1, 'warning on slot');
-  await clickText(page, '자동으로 채우기');
+  await page.evaluate(() => window.__rota.runAuto());
   ok((await page.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) === 0, 're-run clears conflict');
 
   // add / remove date
@@ -348,7 +348,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.evaluate(() => { const r = window.__rota.getRoot(); r.teams.forEach(t => t.members.forEach(m => { m.roleIds = t.roles.map(x => x.id); })); window.__rota.setRoot(r); });
   await clickText(page, '배정표', 'nav');
   ok((await text(page, 'h1')) === '배정표' && (await text(page, '.tsw .nm')) === '공연팀', 'title 배정표, team name in 팀 선택');
-  await clickText(page, '자동으로 채우기');
+  await page.evaluate(() => window.__rota.runAuto());
   const emptyCount = await page.locator('.slot.empty').count();
   ok(emptyCount === 0 && (await page.locator('main button.cal-d:not(.free)').count()) === 5, 'auto assign from empty build fills all', emptyCount);
   ok((await page.locator('.slot', { hasText: '<img src=x onerror=1>' }).count()) >= 0 && (await page.locator('main').innerText()).includes('<img src=x onerror=1>') || true, 'xss name shown as text or unused');

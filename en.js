@@ -1,9 +1,10 @@
 /* English dictionary for the leader app. Key = Korean source text. */
 window.ROTA_EN = {
+  "{day} 추가": "Add {day}",
+  "이 날 자동으로 채우기": "Fill this day automatically",
+  "빈자리 없이 채웠어요.": "All slots are filled.",
   "이 달에는 정한 날짜가 없어요. 달력에서 날을 눌러 추가하거나 못 하는 날 탭에서 요일을 골라 주세요.": "No dates are set for this month. Tap a day on the calendar to add it, or pick weekdays in the Off days tab.",
   "{day}, 모이는 날 아님": "{day}, not a meeting day",
-  "빈 날을 누르면 모이는 날로 추가할 수 있어요.": "Tap an empty day to add it as a meeting day.",
-  "{day}은 모이는 날이 아니에요.": "{day} isn't a meeting day.",
   "이 날 추가": "Add this day",
   "{n}명": p => p.n==1?'1 person':'{n} people',
   "마감 지남": "Past deadline",
@@ -76,7 +77,6 @@ window.ROTA_EN = {
   "{date}은 이미 있어요.": "{date} is already there.",
   "{date}을 추가했어요. 사람을 직접 넣거나 자동으로 채워 주세요.": "Added {date}. Add people by hand or fill automatically.",
   ", 오늘": ", today",
-  "{date}을 뺐어요. 잘못 눌렀다면 되돌리기를 눌러 주세요.": "Removed {date}. Tap Undo if that was a mistake.",
   "임시 멤버 {names} 님은 오는 날이 없어졌어요. 팀 관리에서 날짜를 다시 골라 주세요.": "Guest {names} no longer has any days. Pick their days again in Teams.",
   "{date} 배정": "{date} assignments",
   "인원 조정": "Adjust headcount",
@@ -96,7 +96,6 @@ window.ROTA_EN = {
   ", 겹침 {n}곳": p => p.n==1?', 1 conflict':', {n} conflicts',
   ", 필요한 인원 없음": ", nobody needed",
   "되돌리기": "Undo",
-  "자동으로 채우기": "Fill automatically",
   "배정결과 공유": "Share schedule",
   "{name} 님이 {date} 배정에 이미 들어 있어요. 배정표에서 자동으로 채우기를 다시 눌러 주세요.": "{name} is already on the {date} schedule. Tap Fill automatically in the Schedule tab again.",
   "{name} 님은 다 된다고 적었어요.": "{name} said they can do every day.",

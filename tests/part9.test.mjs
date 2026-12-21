@@ -30,7 +30,7 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
 {
   const { p, store } = await dev({ user: U });
   await createTeam(p, { name: '회귀팀', roles: ['접수'], members: NAMES }); await tab(p, '배정표');
-  await p.locator('button[data-fk=auto]').click(); await doShare(p);
+  await p.evaluate(() => window.__rota.runAuto()); await doShare(p);
   const pid = (await gs(p)).polls['2027-01'].id; await p.locator('dialog[open] button', { hasText: '닫기' }).click();
   ok(store.get('polls/' + pid).status === 'confirmed', 'month shared (confirmed)');
   await openTeam(p);
@@ -64,7 +64,7 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   ok(await until(async () => (await p.evaluate(() => window.__rota.sync.status)) === 'saved'), 'saved status');
   await sleep(1900);
   ok((await toastText(p)) === '', 'no toast for creating or autosave');
-  await p.locator('button[data-fk=auto]').click(); await sleep(2200);
+  await p.evaluate(() => window.__rota.runAuto()); await sleep(2200);
   ok((await toastText(p)) === '' && (await p.locator('#toast').innerText()) === '', 'no toast after an edit and its autosave (2.2 s)');
   await p.locator('button[data-fk=share]').click();
   if ((await dlgText(p)).includes('그래도')) await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click();
@@ -106,7 +106,7 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
 {
   const { p, store } = await dev({ user: U });
   await createTeam(p, { name: '문구팀', roles: ['접수'], members: NAMES }); await tab(p, '배정표');
-  await p.locator('button[data-fk=auto]').click(); await doShare(p); await p.locator('dialog[open] button', { hasText: '닫기' }).click();
+  await p.evaluate(() => window.__rota.runAuto()); await doShare(p); await p.locator('dialog[open] button', { hasText: '닫기' }).click();
   const m = await main(p);
   ok(m.includes('배정 결과를 공유했어요.') && !m.includes('올렸') && !m.includes('답 다시 받기') && (await p.locator('button[data-fk=reopen]').count()) === 0, '배정표: 배정 결과를 공유했어요., no reopen button');
   ok(m.includes('공유한 배정과 같아요') && (await p.locator('button[data-fk=republish]').count()) === 0, 'unchanged: no republish button');
@@ -123,10 +123,10 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   const { p } = await dev({ w: 360 });
   await createTeam(p, { name: '달력팀', roles: ['접수'], members: NAMES }); await tab(p, '배정표');
   ok((await p.locator('input[type=date]').count()) === 0 && (await p.locator('button[data-fk=adddate]').count()) === 0, 'no native date input and no bottom add section');
-  ok((await p.locator('main button.cal-d').count()) === 31 && (await main(p)).includes('빈 날을 누르면 모이는 날로 추가할 수 있어요.'), 'every day of the month is tappable; hint under the calendar');
+  ok((await p.locator('main button.cal-d').count()) === 31, 'every day of the month is tappable');
   ok((await p.locator(sel('2027-01-14')).getAttribute('aria-label')) === '1월 14일 목요일, 모이는 날 아님', 'free day aria-label');
   await p.locator(sel('2027-01-14')).click();
-  ok((await p.locator(sel('2027-01-14')).getAttribute('aria-pressed')) === 'true' && (await p.locator('#daycard').innerText()).includes('1월 14일 목요일은 모이는 날이 아니에요.') && (await p.locator('button[data-fk=addday]').innerText()) === '이 날 추가', 'free day shows the compact card with the primary button');
+  ok((await p.locator(sel('2027-01-14')).getAttribute('aria-pressed')) === 'true' && !(await p.locator('#daycard').innerText()).includes('모이는 날이 아니에요') && (await p.locator('button[data-fk=addday]').getAttribute('aria-label')) === '1월 14일 목요일 추가' && (await p.locator('button[data-fk=addday]').innerText()) === '이 날 추가', 'free day shows the compact card with the primary button');
   await p.screenshot({ path: SHOT.replace('shots9', 'shots10') + 'add-day.png' });
   const hb = (await gs(p)).hist ? 0 : 0;
   await p.locator('button[data-fk=addday]').click();
@@ -141,6 +141,24 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   ok((await p.locator(sel('2027-01-03')).getAttribute('aria-label')).includes('모이는 날 아님'), 'removed weekday becomes a free day');
   await p.locator(sel('2027-01-03')).click(); await p.locator('button[data-fk=addday]').click();
   ok(!((await gs(p)).removed['2027-01'] || []).includes('2027-01-03') && ((await gs(p)).extra['2027-01'] || []).length === 0, 're-adding a removed weekday clears the removal');
+  // 안내 문구 없음, 도구줄에는 되돌리기만
+  ok(!(await main(p)).includes('빈 날을 누르면') && (await p.locator('.tabrow button').count()) === 1 && (await p.locator('button[data-fk=auto]').count()) === 0, 'no hint under the calendar; toolbar has only 되돌리기');
+  // 이 날 추가 직후: 그 날 카드에 자동 채우기 버튼
+  await p.locator(sel('2027-01-14')).click(); await p.locator('button[data-fk=addday]').click();
+  ok((await p.locator('#daycard button[data-fk=dayauto]').innerText()).includes('이 날 자동으로 채우기'), 'after adding a day the card offers 이 날 자동으로 채우기');
+  await p.screenshot({ path: SHOT.replace('shots9', 'shots10') + 'add-day2.png' });
+  const other = await p.evaluate(() => JSON.stringify(window.__rota.getState().plan['2027-01-03'] || {}));
+  await p.locator('button[data-fk=dayauto]').click();
+  const g1 = await gs(p), plan14 = g1.plan['2027-01-14'] || {};
+  ok(Object.values(plan14).flat().filter(x => x.m).length >= 1 && JSON.stringify(g1.plan['2027-01-03'] || {}) === other, 'fills only the selected day');
+  ok((await main(p)).includes('빈자리 없이 채웠어요.') && (await p.locator('button[data-fk=dayauto]').count()) === 0, 'result note for the day; button hidden when no empty slot');
+  await p.locator('button[data-fk=undo]').click();
+  ok(!Object.values((await gs(p)).plan['2027-01-14'] || {}).flat().some(x => x.m), 'one undo reverts the day fill');
+  // 날짜 빼기: 안내 문구 없음
+  await p.locator('button[data-fk="rm:2027-01-14"]').click();
+  ok(!/뺐어요|되돌리기를 눌러/.test(await p.locator('p.note').innerText()), 'removing a date shows no note');
+  await p.locator('button[data-fk=undo]').click();
+  ok(((await gs(p)).extra['2027-01'] || []).includes('2027-01-14'), 'undo after removing still works');
   // 키보드
   await p.locator(sel('2027-01-20')).focus(); await p.keyboard.press('Enter');
   ok((await p.locator('button[data-fk=addday]').count()) === 1, 'keyboard: Enter on a free day opens the card');
@@ -254,7 +272,7 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   ok((await p.locator('#daycard h3').innerText()).includes('1월 17일') && (await p.locator(sel('2027-01-17')).getAttribute('aria-pressed')) === 'true' && (await p.locator(sel('2027-01-03')).getAttribute('aria-pressed')) === 'false', 'tapping a day selects it and shows its detail');
   await p.locator('button.slot').first().click(); await p.locator('dialog[open] .cand').first().click();
   ok((await p.locator(sel('2027-01-17')).getAttribute('aria-pressed')) === 'true', 'selection is remembered after editing');
-  await p.locator('button[data-fk=auto]').click();
+  await p.evaluate(() => window.__rota.runAuto());
   t = await p.locator(sel('2027-01-17')).innerText(); const t3 = await p.locator(sel('2027-01-03')).innerText();
   ok(/✓/.test(t3) || /빈\d/.test(t3), 'cell status after auto', [t, t3]);
   ok((await p.locator(sel('2027-01-17')).getAttribute('aria-pressed')) === 'true', 'selection survives the auto fill');
@@ -268,16 +286,17 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   await p.locator('button[aria-label="이전 달"]').click();
   ok((await p.locator('.cal-d.today').count()) === 1 && (await p.locator('.cal-d.today .n').innerText()) === '17', 'today ring on 12/17');
   await p.locator('button[aria-label="다음 달"]').click();
-  // 자동은 보조: 작고 눈에 덜 띔
-  const bt = await p.evaluate(() => { const a = document.querySelector('button[data-fk=auto]').getBoundingClientRect(), s = document.querySelector('button[data-fk=share]').getBoundingClientRect(); return { aw: a.width, ah: a.height, sw: s.width, sh: s.height, ac: document.querySelector('button[data-fk=auto]').className, sc: document.querySelector('button[data-fk=share]').className, at: document.querySelector('button[data-fk=auto]').textContent }; });
-  ok(bt.at === '자동으로 채우기' && /ghost/.test(bt.ac) && !/primary|fill/.test(bt.ac) && bt.aw < bt.sw * 0.6 && bt.ah < bt.sh && /primary/.test(bt.sc), 'auto fill is a small secondary button; share is the main one', bt);
+  // 자동은 보조: 작고 눈에 덜 띔 (비어 있는 날 카드 안)
+  await p.locator(sel('2027-01-14')).click(); if (await p.locator('button[data-fk=addday]').count()) await p.locator('button[data-fk=addday]').click();
+  const bt = await p.evaluate(() => { const a = document.querySelector('button[data-fk=dayauto]').getBoundingClientRect(), s = document.querySelector('button[data-fk=share]').getBoundingClientRect(); return { aw: a.width, ah: a.height, sw: s.width, sh: s.height, ac: document.querySelector('button[data-fk=dayauto]').className, sc: document.querySelector('button[data-fk=share]').className, at: document.querySelector('button[data-fk=dayauto]').textContent }; });
+  ok(bt.at === '이 날 자동으로 채우기' && /ghost/.test(bt.ac) && !/primary|fill/.test(bt.ac) && bt.aw < bt.sw * 0.6 && bt.ah < bt.sh && /primary/.test(bt.sc), 'auto fill is a small secondary button; share is the main one', bt);
   await p.locator(sel('2027-01-03')).click(); await sleep(1800); await p.screenshot({ path: SHOT + 'plan-360-light.png', fullPage: true });
   await p.keyboard.press('Tab');
   ok(p.errs.length === 0, 'no errors (10-11)', p.errs);
 }
 {
   const { p } = await dev({ w: 360, h: 800, colorScheme: 'dark' });
-  await createTeam(p, { name: '달력팀', roles: ['접수', '안내'], members: NAMES }); await tab(p, '배정표'); await p.locator('button[data-fk=auto]').click();
+  await createTeam(p, { name: '달력팀', roles: ['접수', '안내'], members: NAMES }); await tab(p, '배정표'); await p.evaluate(() => window.__rota.runAuto());
   await sleep(1800); await p.screenshot({ path: SHOT + 'plan-360-dark.png', fullPage: true });
 }
 // 키보드 조작

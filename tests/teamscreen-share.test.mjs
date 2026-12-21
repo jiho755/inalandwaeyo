@@ -28,7 +28,7 @@ for (const w of [320, 360]) {
   for (const t of ['배정표', '못 하는 날', '팀 관리', '설정']) { await tab(p, t); all += await main(p) + '\n'; }
   await tab(p, '배정표');
   ok(!all.includes('날짜 더하기') && !/더하기/.test(all) && !/팀원 탭|팀원 목록/.test(all), 'labels: no 더하기, no 팀원 탭');
-  ok((await p.locator('button[data-fk=adddate]').count()) === 0 && (await p.locator('input[type=date]').count()) === 0 && all.includes('빈 날을 누르면'), 'date add: no bottom section; hint under the calendar');
+  ok((await p.locator('button[data-fk=adddate]').count()) === 0 && (await p.locator('input[type=date]').count()) === 0 && !all.includes('빈 날을 누르면'), 'date add: no bottom section, no hint');
   await tab(p, '팀 관리'); await p.locator('button[data-fk="tcard:t_media"]').click();
   ok((await p.locator('button[data-fk=addmember]').innerText()) === '추가' && (await p.locator('button[data-fk=bulkopen]').innerText()) === '여러 명 한꺼번에', '팀 관리: 추가 button and 여러 명 한꺼번에');
   await p.locator('button[data-fk=bulkopen]').click();
@@ -187,7 +187,7 @@ for (const w of [320, 360]) {
 }
 { // (2) 로그인 필요 -> 로그인 후 이어서
   const store = makeStore(); const { p } = await dev({ store });
-  await createTeam(p, { name: '공유팀', roles: ['자막'], members: NAMES }); await tab(p, '배정표'); await p.locator('button[data-fk=auto]').click();
+  await createTeam(p, { name: '공유팀', roles: ['자막'], members: NAMES }); await tab(p, '배정표'); await p.evaluate(() => window.__rota.runAuto());
   await p.locator('button[data-fk=share]').click();
   ok((await dlgText(p)).includes('로그인이 필요해요') && store.calls === 0, 'not signed in: existing login prompt');
   await p.evaluate(() => { window.__nextSignIn = { uid: 'u1', email: 'leader@example.com' }; });
@@ -203,7 +203,7 @@ for (const w of [320, 360]) {
   await p.locator('button[data-fk=share]').click();
   ok((await dlgText(p)).includes('그래도 공유할까요?') && (await gs(p)).polls['2027-01'] === undefined, 'no link + vacancies: existing confirm first, nothing created yet');
   await closeDlg(p);
-  await p.locator('button[data-fk=auto]').click();
+  await p.evaluate(() => window.__rota.runAuto());
   // failure: backend refuses
   store.failNext = 'permission-denied'; await p.locator('button[data-fk=share]').click();
   ok(await until(async () => (await main(p)).includes('배정 결과를 공유하지 못했어요')) && (await gs(p)).polls['2027-01'] === undefined && !(await gs(p)).published['2027-01'], 'failure: message, no half-created link or publish');

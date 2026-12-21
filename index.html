@@ -1046,6 +1046,22 @@ function runAuto() {
   ui.attn = empty > 0 || un > 0;
   render();
 }
+// 고른 날 하나만 자동으로 채워요. 다른 날은 지금 그대로 고정해 두고 계산해서, 이달 횟수 공평하게 보기와 규칙은 같아요.
+function runDayAuto(d) {
+  const st = state;
+  if (!monthDates(st, st.month).includes(d)) return;
+  let empty = 0;
+  commit(s => {
+    const tmp = JSON.parse(JSON.stringify(s));
+    monthDates(tmp, tmp.month).forEach(d2 => { if (d2 !== d) tmp.roles.forEach(r => { const a = ensureSlots(tmp, d2, r); a.forEach(x => { if (x.m != null) x.lock = true; }); }); });
+    const out = autoAssign(tmp, tmp.month);
+    if (out[d]) s.plan[d] = out[d];
+    s.roles.forEach(r => getSlots(s, d, r).forEach(x => { if (x.m == null) empty++; }));
+  }, { quiet: true });
+  ui.note = empty ? T('빈자리 {n}곳이 남았어요.', { n: empty }) : T('빈자리 없이 채웠어요.');
+  ui.attn = empty > 0;
+  render();
+}
 function askReset() {
   confirmDlg(T('새로 시작할까요?'), T('예시 팀 대신 우리 팀을 만들어요. 팀 만들기를 누르기 전에는 아무것도 지워지지 않아요.'), T('새로 시작'), () => openNewTeam(true));
 }
@@ -1142,7 +1158,7 @@ function removeDate(d) {
     if (s.weekdays.includes(dowOf(d))) s.removed[key] = (s.removed[key] || []).concat(d);
     delete s.plan[d]; delete s.needBy[d];
   }, { quiet: true });
-  ui.note = T('{date}을 뺐어요. 잘못 눌렀다면 되돌리기를 눌러 주세요.', { date: labelD(d) }) + (lostTemps.length ? ' ' + T('임시 멤버 {names} 님은 오는 날이 없어졌어요. 팀 관리에서 날짜를 다시 골라 주세요.', { names: lostTemps.join(', ') }) : ''); ui.attn = lostTemps.length > 0; render();
+  ui.note = lostTemps.length ? T('임시 멤버 {names} 님은 오는 날이 없어졌어요. 팀 관리에서 날짜를 다시 골라 주세요.', { names: lostTemps.join(', ') }) : ''; ui.attn = lostTemps.length > 0; render();
 }
 
 function dayStats(st, d) {
@@ -1174,6 +1190,7 @@ function dayCard(st, d) {
     });
     card.append(h('div', { class: 'role' }, h('div', { class: 'rn', text: r.name }), slots));
   });
+  if (shown.some(r => getSlots(st, d, r).some(x => x.m == null))) card.append(h('button', { class: 'btn ghost sm', style: 'margin-top:10px', fk: 'dayauto', onclick: () => runDayAuto(d) }, icon('run', 'sm'), T('이 날 자동으로 채우기')));
   return card;
 }
 function viewPlan() {
@@ -1200,17 +1217,14 @@ function viewPlan() {
       return h('button', { class: calCls(d), fk: 'cal:' + d, 'aria-pressed': d === sel ? 'true' : 'false', 'aria-label': lab, 'aria-controls': 'daycard', onclick: () => { ui.pday = d; render(); } },
         h('span', { class: 'n', text: n }), h('span', { class: 's' + (bad ? ' vac' : ''), text: txt }));
     }));
-    root.append(h('p', { class: 'hint', style: 'margin:6px 0 0', text: T('빈 날을 누르면 모이는 날로 추가할 수 있어요.') }));
     if (free) {
       const day = labelD(free) + ' ' + dowLong(dowOf(free));
       root.append(h('section', { class: 'card dtl freecard', id: 'daycard', 'aria-live': 'polite' },
-        h('p', { text: T('{day}은 모이는 날이 아니에요.', { day }) }),
-        h('button', { class: 'btn primary', style: 'margin-top:10px', fk: 'addday', text: T('이 날 추가'), onclick: () => addDate(free) })));
+        h('button', { class: 'btn primary', fk: 'addday', text: T('이 날 추가'), 'aria-label': T('{day} 추가', { day }), onclick: () => addDate(free) })));
     } else if (sel) root.append(dayCard(st, sel));
   }
   root.append(h('div', { class: 'tabrow' },
-    h('button', { class: 'btn ghost sm', fk: 'undo', disabled: hist.length ? null : true, onclick: () => undo('plan') }, icon('undo', 'sm'), T('되돌리기')),
-    h('button', { class: 'btn ghost sm', fk: 'auto', onclick: runAuto }, icon('run', 'sm'), T('자동으로 채우기'))));
+    h('button', { class: 'btn ghost sm', fk: 'undo', disabled: hist.length ? null : true, onclick: () => undo('plan') }, icon('undo', 'sm'), T('되돌리기'))));
   root.append(h('p', { class: 'note' + (ui.attn && ui.note ? ' attn' : ''), role: 'status', 'aria-live': 'polite', text: ui.note }));
   root.append(h('button', { class: 'btn primary', style: 'margin-top:12px', fk: 'share', disabled: live.busy ? true : null, onclick: shareResult }, icon('share'), T('배정결과 공유')));
   root.append(planPollBar());
@@ -2903,7 +2917,7 @@ function render() {
 
 window.__rota = {
   prefs, setLang, setPref, missingKeys, T, WEB_VERSION, showLock: () => showLock(), lockInfo: () => ({ on: lockOn(), locked, rec: lockRec ? { it: lockRec.it, bio: lockRec.bio, fails: lockRec.fails, until: lockRec.until } : null }), del,
-  centerDelta, centerField, openSlot, openNeed, addDate, ferr, toast,
+  runAuto, runDayAuto, centerDelta, centerField, openSlot, openNeed, addDate, ferr, toast,
   giveAllRoles: () => { state.members.forEach(m => { m.roleIds = state.roles.map(r => r.id); }); save(); render(); },   // 시험용: 지금 팀의 모든 팀원에게 모든 역할
   autoAssign, monthDates, normalize, getSlots, nudgeText, shareResult,
   getState: () => state,

@@ -79,7 +79,7 @@ ok((await gs(lp)).answerInfo['2027-01'][mid].edited === true && !(await lp.locat
 ok(store.docs.size > 0 && [...store.docs.keys()].filter(k => k.includes('/responses/')).length === 1, 'edit replaced the same response doc');
 
 /* ===== 5. 자동 배정이 답을 피함 ===== */
-await tab(lp, '배정표'); await click(lp, '자동으로 채우기');
+await tab(lp, '배정표'); await lp.evaluate(() => window.__rota.runAuto());
 const planned = await gs(lp);
 const busy = Object.entries(planned.plan).filter(([d, e]) => Object.values(e).some(a => a.some(s => s.m === mid))).map(([d]) => d);
 ok(!busy.includes(dateBtns[1]) && !busy.includes(dateBtns[2]), 'auto assign avoids the answered days', busy);
@@ -105,7 +105,7 @@ await sleep(400);
 ok((await gs(lp)).seen[pid][m2id] === store.get(`polls/${pid}/responses/${m2id}`).at.$ts, 'no reapply loop (seen equals server time)');
 
 /* ===== 7. 이미 배정된 사람이 못 하는 날로 바뀜 -> 충돌 표시 ===== */
-await tab(lp, '배정표'); await click(lp, '자동으로 채우기');
+await tab(lp, '배정표'); await lp.evaluate(() => window.__rota.runAuto());
 const pl2 = await gs(lp);
 const assignedOn = Object.entries(pl2.plan).flatMap(([d, e]) => Object.values(e).flatMap(a => a.filter(s => s.m).map(s => [d, s.m])));
 const [cd, cm] = assignedOn.find(([d, m]) => m !== mid && m !== m2id);
@@ -114,7 +114,7 @@ await m1.getByRole('button', { name: '다른 사람 이름으로 답하기' }).c
 await m1.locator('.nm', { hasText: mname }).click(); await m1.waitForSelector('table.cal'); await m1.locator(`[data-date="${cd}"]`).click(); await m1.click('#sendbtn'); await m1.waitForSelector('h1:has-text("답을 보냈어요")');
 ok(await until(async () => (await lp.locator('main').innerText()).includes('겹치는 자리가 1곳 있어요')), 'conflict count at top of 배정표');
 ok((await lp.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) === 1, 'warning on slot');
-await click(lp, '자동으로 채우기');
+await lp.evaluate(() => window.__rota.runAuto());
 ok(!(await lp.locator('main').innerText()).includes('겹치는 자리'), 're-run clears conflict');
 
 /* ===== 8. 목록에 없는 이름 ===== */
@@ -149,7 +149,7 @@ await lp.locator('button[data-fk^="pign:"]').click();
 ok((await lp.locator('button[data-fk^="pign:"]').count()) === 0, 'ignore removes it');
 
 /* ===== 9. 배정 확정 -> 팀원이 내 날짜를 본다 ===== */
-await tab(lp, '배정표'); await click(lp, '자동으로 채우기');
+await tab(lp, '배정표'); await lp.evaluate(() => window.__rota.runAuto());
 await lp.locator('button[data-fk=share]').click();
 await lp.waitForSelector('dialog[open]'); const vac1 = (await lp.locator('dialog[open]').innerText()).includes('그래도 공유할까요?');
 await lp.waitForSelector('dialog[open]:has-text("배정 결과를 공유해요")');

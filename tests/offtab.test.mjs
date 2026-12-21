@@ -89,7 +89,7 @@ ok(/8명 중 8명 답했어요/.test(t) && t.includes('모두 답했어요') && 
 await lp.locator('button[data-fk=hand]').click(); await shot(lp, 'c-all-light');
 
 /* 3. 확정 */
-await tab(lp, '배정표'); await lp.locator('main button', { hasText: '자동으로 채우기' }).first().click();
+await tab(lp, '배정표'); await lp.evaluate(() => window.__rota.runAuto());
 await lp.locator('button[data-fk=share]').click();
 const dlg = await lp.locator('dialog[open] button', { hasText: '공유하기' }).count(); if (dlg) await lp.locator('dialog[open] button', { hasText: '공유하기' }).click();
 await until(async () => (await gs(lp)).polls['2027-01'].status === 'confirmed');
