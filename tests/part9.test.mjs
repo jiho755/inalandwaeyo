@@ -115,6 +115,7 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   ok((await p.getByRole('button', { name: '답 다시 받기' }).count()) === 0, 'no reopen anywhere');
   // 바뀌면 문구와 버튼
   await tab(p, '배정표'); await p.locator('button.slot').first().click(); const c = p.locator('dialog[open] .cand[aria-pressed=false]'); await c.first().click();
+  ok(await p.evaluate(() => { const b = document.querySelector('button[data-fk=republish]'), c = b.closest('.card'), h = c.querySelector('h3'); return h.textContent === '공유한 배정과 달라요' && !c.textContent.includes('배정 결과를 공유했어요') && Math.abs(c.getBoundingClientRect().right - b.getBoundingClientRect().right) < 24; }), 'changed: title 공유한 배정과 달라요, no 공유했어요 line, button right-aligned');
   ok((await main(p)).includes('공유한 배정과 달라요') && (await p.locator('button[data-fk=republish]').innerText()) === '바뀐 배정 다시 공유', '변경: 공유한 배정과 달라요 + 바뀐 배정 다시 공유');
 }
 
@@ -142,10 +143,11 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   await p.locator(sel('2027-01-03')).click(); await p.locator('button[data-fk=addday]').click();
   ok(!((await gs(p)).removed['2027-01'] || []).includes('2027-01-03') && ((await gs(p)).extra['2027-01'] || []).length === 0, 're-adding a removed weekday clears the removal');
   // 안내 문구 없음, 도구줄에는 되돌리기만
-  ok(!(await main(p)).includes('빈 날을 누르면') && (await p.locator('.tabrow button').count()) === 1 && (await p.locator('button[data-fk=auto]').count()) === 0, 'no hint under the calendar; toolbar has only 되돌리기');
+  ok(!(await main(p)).includes('빈 날을 누르면') && (await p.locator('.tabrow button:not([data-fk=dayauto])').count()) === 1 && (await p.locator('button[data-fk=auto]').count()) === 0, 'no hint under the calendar; toolbar has 되돌리기 (and 이 날 자동으로 채우기 only for the chosen day), no month-wide auto');
   // 이 날 추가 직후: 그 날 카드에 자동 채우기 버튼
   await p.locator(sel('2027-01-14')).click(); await p.locator('button[data-fk=addday]').click();
-  ok((await p.locator('#daycard button[data-fk=dayauto]').innerText()).includes('이 날 자동으로 채우기'), 'after adding a day the card offers 이 날 자동으로 채우기');
+  ok((await p.locator('#daycard button[data-fk=dayauto]').count()) === 0 && (await p.locator('.tabrow button[data-fk=dayauto]').innerText()).includes('이 날 자동으로 채우기'), 'after adding a day 이 날 자동으로 채우기 sits in the undo row');
+  ok(await p.evaluate(() => { const u = document.querySelector('.tabrow [data-fk=undo]').getBoundingClientRect(), a = document.querySelector('.tabrow [data-fk=dayauto]').getBoundingClientRect(); return a.left >= u.right - 1 && Math.abs(a.top - u.top) < 4; }), '이 날 자동으로 채우기 is to the right of 되돌리기');
   await p.screenshot({ path: SHOT.replace('shots9', 'shots10') + 'add-day2.png' });
   const other = await p.evaluate(() => JSON.stringify(window.__rota.getState().plan['2027-01-03'] || {}));
   await p.locator('button[data-fk=dayauto]').click();

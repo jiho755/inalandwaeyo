@@ -345,6 +345,7 @@ window.ROTA_EN = {
   "안 한 사람에게 보낼 문구 복사": "Copy text for people who haven't answered",
   "못 하는 날과 겹치는 자리가 {n}곳 있어요. 직접 바꾸거나 자동으로 채우기를 다시 눌러 주세요.": p => p.n==1?'There is 1 slot that conflicts with off days. Change it by hand or tap Fill automatically again.':'There are {n} slots that conflict with off days. Change them by hand or tap Fill automatically again.',
   "배정 결과를 공유했어요.": "Shared the schedule.",
+  "공유한 배정과 달라요": "Differs from the shared schedule",
   "공유한 배정과 달라요. 바뀐 사람: {names}": "Differs from the shared schedule. Changed: {names}",
   "공유한 배정과 같아요.": "Same as the shared schedule.",
   "바뀐 배정 다시 공유": "Share the changed schedule again",

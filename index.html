@@ -1190,7 +1190,6 @@ function dayCard(st, d) {
     });
     card.append(h('div', { class: 'role' }, h('div', { class: 'rn', text: r.name }), slots));
   });
-  if (shown.some(r => getSlots(st, d, r).some(x => x.m == null))) card.append(h('button', { class: 'btn ghost sm', style: 'margin-top:10px;margin-left:auto;display:flex', fk: 'dayauto', onclick: () => runDayAuto(d) }, icon('run', 'sm'), T('이 날 자동으로 채우기')));
   return card;
 }
 function viewPlan() {
@@ -1224,7 +1223,10 @@ function viewPlan() {
     } else if (sel) root.append(dayCard(st, sel));
   }
   root.append(h('div', { class: 'tabrow' },
-    h('button', { class: 'btn ghost sm', fk: 'undo', disabled: hist.length ? null : true, onclick: () => undo('plan') }, icon('undo', 'sm'), T('되돌리기'))));
+    h('button', { class: 'btn ghost sm', fk: 'undo', disabled: hist.length ? null : true, onclick: () => undo('plan') }, icon('undo', 'sm'), T('되돌리기')),
+    // 고른 날에 빈자리가 있을 때만 되돌리기 오른쪽에 보여요
+    sel && dates.includes(sel) && st.roles.some(r => needFor(st, sel, r) > 0 && getSlots(st, sel, r).some(x => x.m == null))
+      ? h('button', { class: 'btn ghost sm', fk: 'dayauto', onclick: () => runDayAuto(sel) }, icon('run', 'sm'), T('이 날 자동으로 채우기')) : null));
   root.append(h('p', { class: 'note' + (ui.attn && ui.note ? ' attn' : ''), role: 'status', 'aria-live': 'polite', text: ui.note }));
   root.append(h('button', { class: 'btn primary', style: 'margin-top:12px', fk: 'share', disabled: live.busy ? true : null, onclick: shareResult }, icon('share'), T('배정결과 공유')));
   root.append(planPollBar());
@@ -2472,9 +2474,9 @@ function planPollBar() {
   if (!p || p.status !== 'confirmed') return wrap;
   const ch = isChanged(month);
   wrap.append(h('section', { class: 'card' },
-    h('h3', { text: T('배정 결과를 공유했어요.') }),
-    h('p', { class: 'hint' + (ch ? ' attn' : ''), text: ch ? T('공유한 배정과 달라요. 바뀐 사람: {names}', { names: changedPeople(month).join(', ') }) : T('공유한 배정과 같아요.') }),
-    ch ? h('div', { class: 'row' }, h('button', { class: 'btn fill', fk: 'republish', disabled: live.busy ? true : null, text: T('바뀐 배정 다시 공유'), onclick: () => askPublish() })) : null));
+    h('h3', { text: ch ? T('공유한 배정과 달라요') : T('배정 결과를 공유했어요.') }),
+    h('p', { class: 'hint' + (ch ? ' attn' : ''), text: ch ? T('바뀐 사람: {names}', { names: changedPeople(month).join(', ') }) : T('공유한 배정과 같아요.') }),
+    ch ? h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'btn fill', fk: 'republish', disabled: live.busy ? true : null, text: T('바뀐 배정 다시 공유'), onclick: () => askPublish() })) : null));
   return wrap;
 }
 
