@@ -53,7 +53,7 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
 {
   const page = await mpage();
   ok((await txt(page, 'h1')) === '[운영팀] 1월 일정', 'heading');
-  ok((await txt(page, 'header .sub')).includes('12/20(일)까지 답해 주세요'), 'deadline line');
+  ok((await txt(page, 'header .sub')).includes('12월 20일') && (await txt(page, 'header .sub')).includes('까지 답해 주세요') && (await page.locator('header .sub .dow').innerText()) === '일', 'deadline line (date + weekday badge)');
   ok((await page.locator('.nm').count()) === 20, '20 names');
   const mainTxt = await page.locator('main').innerText();
   ok(!mainTxt.includes('답했어요') && !/\d+명/.test(mainTxt), 'no who-answered, no counts');
@@ -71,20 +71,20 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   ok((await txt(page, '#sumline')) === '아직 고른 날이 없어요' && (await txt(page, '#sendbtn')) === '다 돼요', 'non-service day inert; button says 다 돼요');
   const b10 = page.locator('[data-date="2027-01-10"]');
   await b10.click(); ok((await b10.getAttribute('aria-pressed')) === 'true' && (await b10.innerText()).includes('안 돼요'), 'toggle on + label');
-  ok((await txt(page, '#sumline')).includes('1/10(일)') && (await txt(page, '#sendbtn')) === '보내기', 'summary + 보내기');
+  ok((await txt(page, '#sumline')).includes('1월 10일') && (await page.locator('#sumline .dow.sun').count()) > 0 && (await txt(page, '#sendbtn')) === '보내기', 'summary + 보내기');
   await b10.click(); ok((await b10.getAttribute('aria-pressed')) === 'false', 'toggle undo');
   await b10.focus(); await page.keyboard.press('Tab');
   ok(await page.evaluate(() => document.activeElement.dataset.date) === '2027-01-17', 'Tab moves between service dates only');
   await page.keyboard.press('Space'); ok((await page.locator('[data-date="2027-01-17"]').getAttribute('aria-pressed')) === 'true', 'Space toggles');
   await page.screenshot({ path: SHOT + 'm-2-pick.png' });
   await page.click('#sendbtn'); await page.waitForSelector('h1:has-text("답을 보냈어요")');
-  ok((await page.locator('main').innerText()).includes('1/17(일)'), 'done shows what was sent');
+  ok((await page.locator('main').innerText()).includes('1월 17일'), 'done shows what was sent');
   await page.screenshot({ path: SHOT + 'm-3-done.png' });
   ok(store.get('polls/' + PID + '/responses/m0').off.join() === '2027-01-17', 'stored');
   // device memory
   await page.reload(); await page.waitForSelector('h1');
   ok((await page.locator('main').innerText()).includes('김서연 님이 맞으신가요?'), 'device remembers the name after reload'); await page.getByRole('button', { name: '네' }).click();
-  ok((await page.locator('main').innerText()).includes('1/17(일)'), 'and shows own answer', (await page.locator('main').innerText()).slice(0, 200));
+  ok((await page.locator('main').innerText()).includes('1월 17일'), 'and shows own answer', (await page.locator('main').innerText()).slice(0, 200));
   await page.getByRole('button', { name: '고치기' }).click();
   ok((await page.locator('[data-date="2027-01-17"]').getAttribute('aria-pressed')) === 'true', 'edit prefilled');
   await page.locator('[data-date="2027-01-17"]').click(); await page.locator('[data-date="2027-01-24"]').click(); await page.click('#sendbtn'); await page.waitForSelector('h1:has-text("답을 보냈어요")');
@@ -116,7 +116,7 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   const page = await mpage(id);
   await page.locator('.nm', { hasText: '김서연' }).click(); await page.waitForSelector('.day.mine');
   ok((await page.locator('.day.mine').count()) === 2 && (await page.locator('.duty').count()) === 2, 'my dates marked, duty list');
-  ok((await page.locator('.duty .d').first().innerText()) === '1월 3일 일요일 · 접수, 촬영', 'same-day roles merged, date label', await page.locator('.duty .d').first().innerText());
+  ok((await page.locator('.duty .d').first().innerText()) === '1월 3일일 · 접수, 촬영' && (await page.locator('.duty .d .dow.sun').first().innerText()) === '일', 'same-day roles merged, date label with weekday badge', await page.locator('.duty .d').first().innerText());
   ok((await page.locator('.duty a').count()) === 0 && !(await page.locator('main').innerText()).includes('구글'), 'no google calendar button');
   await overflow(page, 'confirmed');
   await page.screenshot({ path: SHOT + 'm-4-mine.png' });

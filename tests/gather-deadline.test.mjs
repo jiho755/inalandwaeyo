@@ -143,7 +143,7 @@ async function leader(opts = {}) {
   const link = await p.locator('#linkbox').innerText(), pid = (await gs(p)).polls['2027-01'].id;
   const mk = async () => { const d = await device(browser, store, { clock: true, date: new Date(KST(2026, 12, 17, 12, 0)) }); await d.page.goto(link); await d.page.waitForSelector('.nm'); return d.page; };
   const m = await mk();
-  ok((await main(m)).includes('12/17(목) 오후 12시 1분까지 답해 주세요'), 'member sees the time', (await main(m)).slice(0, 120));
+  ok((await main(m)).includes('12월 17일목 오후 12시 1분까지 답해 주세요'), 'member sees the time', (await main(m)).slice(0, 120));
   await m.locator('.nm', { hasText: '김서연' }).click(); await m.waitForSelector('table.cal');
   await m.clock.runFor(59 * 1000);
   ok((await m.locator('#sendbtn').count()) === 1, 'still open at 12:00:59');
@@ -176,7 +176,7 @@ async function leader(opts = {}) {
   const link = await p.locator('#linkbox').innerText();
   const d = await device(browser, store, { tz: 'America/Los_Angeles', date: new Date(noon) }); await d.page.goto(link); await d.page.waitForSelector('.nm');
   const mt = await main(d.page);
-  ok(mt.includes('12/17(목) 오후 9시까지 답해 주세요') && mt.includes('오늘 마감이에요'), 'member in LA: KST wording and 오늘 마감', mt.slice(0, 140));
+  ok(mt.includes('12월 17일목 오후 9시까지 답해 주세요') && mt.includes('오늘 마감이에요'), 'member in LA: KST wording and 오늘 마감', mt.slice(0, 140));
 }
 
 /* ===== 6. 토스트: 저절로 저장될 때는 없고, 눈에 보이는 결과가 없는 눌림에만 ===== */

@@ -95,6 +95,10 @@ button.day.svc[aria-pressed=true] .n, button.day.svc[aria-pressed=true] .l{ colo
 .day.other{ background:var(--soft); }
 .day.other .l{ color:var(--muted); }
 .cal td:not(.sun):not(.sat) .day.svc:not([aria-pressed=true]) .n{ color:var(--text); }
+.dlab{ white-space:nowrap; }
+.dlab .sun{ color:var(--sun); }
+.dow{ display:inline-block; font-size:13px; font-weight:500; color:var(--plum); background:var(--plum-soft); border-radius:8px; padding:0 8px; margin-left:4px; line-height:22px; }
+.dow.sun{ color:var(--sun); }
 .sumline{ margin-top:8px; font-weight:500; min-height:24px; }
 .bar{ position:sticky; bottom:0; z-index:5; background:var(--bg); border-top:1px solid var(--line); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
 .bar:empty{ display:none; }
@@ -236,6 +240,12 @@ const kstToday = () => { const k = new Date(Date.now() + 9 * 3600 * 1000); retur
 const timeKo = tm => { const hh = +tm.slice(0, 2), mm = +tm.slice(3, 5); return EN ? (hh % 12 || 12) + (mm ? ':' + pad(mm) : '') + (hh < 12 ? ' AM' : ' PM') : (hh < 12 ? '오전 ' : '오후 ') + (hh % 12 || 12) + '시' + (mm ? ' ' + mm + '분' : ''); };
 const shortD = s => { const p = parseD(s); return EN ? MON_EN[p.m - 1] + ' ' + p.d + ' (' + DOWS[dowOf(s)] + ')' : p.m + '/' + p.d + '(' + DOWS[dowOf(s)] + ')'; };
 const dlShort = dl => shortD(dl.slice(0, 10)) + (dl.length > 10 ? ' ' + timeKo(dl.slice(11, 16)) : '');
+// 화면에 보이는 날짜는 리더 앱과 같은 '2월 7일 [일]' 모양: 날짜 글자 + 요일 배지 (일요일은 빨간색)
+const dateEl = s => { const su = dowOf(s) === 0 ? 'sun' : ''; const p = parseD(s); return h('span', { class: 'dlab' }, h('span', { class: su, text: mdText(p.m, p.d) }), h('span', { class: 'dow ' + su, text: DOWS[dowOf(s)] })); };
+const dlEl = dl => [dateEl(dl.slice(0, 10)), dl.length > 10 ? ' ' + timeKo(dl.slice(11, 16)) : ''];
+// 번역된 문장 안의 {자리}에 날짜 요소를 끼워 넣어요
+const withEls = (str, els) => { const a = str.split('\u0000'); return a.flatMap((x, i) => i < a.length - 1 ? [x, ...[].concat(els[i])] : [x]); };
+const dateList = list => list.flatMap((d, i) => i ? [', ', dateEl(d)] : [dateEl(d)]);
 const longD = s => { const p = parseD(s); return EN ? DOWF[dowOf(s)] + ', ' + MON_EN[p.m - 1] + ' ' + p.d : p.m + '월 ' + p.d + '일 ' + DOWF[dowOf(s)]; };
 const compact = s => s.replace(/-/g, '');
 const nextDay = s => { const p = parseD(s); const d = new Date(p.y, p.m - 1, p.d + 1); return ymd(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
@@ -396,10 +406,10 @@ function myDuties() {
 }
 function deadlineText() {
   const dl = app.data.deadline;
-  if (!dl) return { t: '', attn: false };
-  if (isClosed()) return { t: t('마감이 지났어요'), attn: true };
+  if (!dl) return { t: [], attn: false };
+  if (isClosed()) return { t: [t('마감이 지났어요')], attn: true };
   const left = dayDiff(kstToday(), dl.slice(0, 10));
-  return { t: t('{when}까지 답해 주세요', { when: dlShort(dl) }) + (left === 0 ? ' · ' + t('오늘 마감이에요') : ''), attn: left === 0 };
+  return { t: withEls(t('{when}까지 답해 주세요', { when: '\u0000' }), [dlEl(dl)]).concat(left === 0 ? [' · ' + t('오늘 마감이에요')] : []), attn: left === 0 };
 }
 
 /* ---------- navigation ---------- */
@@ -534,7 +544,7 @@ function paintDay(btn, date, on) {
 }
 
 /* ---------- screens ---------- */
-function head(sub, attn) { return h('header', {}, h('h1', { text: titleText() }), sub ? h('p', { class: 'sub' + (attn ? ' attn' : ''), text: sub }) : null); }
+function head(sub, attn) { return h('header', {}, h('h1', { text: titleText() }), sub && sub.length ? h('p', { class: 'sub' + (attn ? ' attn' : '') }, ...[].concat(sub)) : null); }
 function msgScreen(title, text, btn) {
   return h('div', {}, h('h1', { text: title }), h('p', { class: 'sub', style: 'margin-top:8px', text: text }), btn || null);
 }
@@ -581,18 +591,18 @@ function viewWho() {
 }
 
 function pickLabel() { const n = app.off.size, all = app.data.dates.length; return app.failed ? t('다시 보내기') : n === 0 ? t('다 돼요') : n === all ? t('모두 안 돼요로 보내기') : t('보내기'); }
-function sumText() { const l = [...app.off].sort(); return l.length ? t('안 되는 날: {days}', { days: l.map(shortD).join(', ') }) : t('아직 고른 날이 없어요'); }
+function sumText() { const l = [...app.off].sort(); return l.length ? withEls(t('안 되는 날: {days}', { days: '\u0000' }), [dateList(l)]) : [t('아직 고른 날이 없어요')]; }
 let paintBar = () => {};
 
 function viewPick() {
   const d = app.data, root = h('div');
   const dl = deadlineText();
   root.append(h('button', { class: 'btn link', style: 'margin:-8px 0 4px -8px', text: t('이름 다시 고르기'), onclick: toWho }), head(null));
-  root.append(h('p', { class: 'sub', style: 'margin-top:2px', text: t('{name} 님', { name: meName() }) + (dl.t ? ' · ' + dl.t : '') }));
+  root.append(h('p', { class: 'sub', style: 'margin-top:2px' }, t('{name} 님', { name: meName() }), ...(dl.t.length ? [' · ', ...dl.t] : [])));
   if (member(app.meId) && !myAnswer()) root.append(h('p', { class: 'hint', id: 'notknown', style: 'margin-top:6px', text: t('이 폰에는 보낸 답이 없어요. 다른 폰에서 보냈다면 다시 보내 주세요. 새 답으로 바뀌어요.') }));
   root.append(h('p', { class: 'lead', text: t('안 되는 날을 눌러 주세요.') }));
   if (!d.dates.length) { root.append(h('p', { class: 'hint', style: 'margin-top:12px', text: t('이 달에는 정해진 날짜가 없어요.') })); return root; }
-  const sum = h('p', { class: 'sumline', id: 'sumline', 'aria-live': 'polite', text: sumText() });
+  const sum = h('p', { class: 'sumline', id: 'sumline', 'aria-live': 'polite' }, ...sumText());
   const cal = buildCalendar(d.month, {
     mode: 'pick', svc: new Set(d.dates),
     paint: (btn, date) => paintDay(btn, date, app.off.has(date)),
@@ -600,7 +610,7 @@ function viewPick() {
       if (app.sending) return;
       if (app.off.has(date)) app.off.delete(date); else app.off.add(date);
       paintDay(btn, date, app.off.has(date));
-      sum.textContent = sumText(); paintBar();
+      sum.replaceChildren(...sumText()); paintBar();
     }
   });
   root.append(cal, sum);
@@ -614,9 +624,9 @@ function viewDone() {
   root.append(h('header', {}, h('h1', { text: t('답을 보냈어요') }), h('p', { class: 'sub', text: titleText() + ' · ' + t('{name} 님', { name: meName() }) })));
   const off = r ? r.off.filter(x => app.data.dates.includes(x)) : [];
   root.append(h('section', { class: 'card' }, h('h2', { text: t('보낸 내용') }),
-    h('p', { style: 'margin-top:6px', text: off.length ? t('안 되는 날: {days}', { days: off.map(shortD).join(', ') }) : t('다 돼요') })));
+    h('p', { style: 'margin-top:6px' }, ...(off.length ? withEls(t('안 되는 날: {days}', { days: '\u0000' }), [dateList(off)]) : [t('다 돼요')]))));
   if (!closed) {
-    root.append(h('p', { class: 'hint', style: 'margin-top:12px', text: app.data.deadline ? t('{when}까지 고칠 수 있어요.', { when: dlShort(app.data.deadline) }) : '' }),
+    root.append(h('p', { class: 'hint', style: 'margin-top:12px' }, ...(app.data.deadline ? withEls(t('{when}까지 고칠 수 있어요.', { when: '\u0000' }), [dlEl(app.data.deadline)]) : [])),
       h('button', { class: 'btn fill big', style: 'margin-top:12px', text: t('고치기'), onclick: () => { app.off = new Set(off); app.error = ''; app.failed = false; app.screen = 'pick'; render(); window.scrollTo(0, 0); } }));
   } else root.append(h('p', { class: 'err', text: t('마감이 지났어요. 바꿀 일이 있으면 팀장님께 말씀해 주세요.') }));
   root.append(h('button', { class: 'btn link', style: 'margin-top:12px', text: t('다른 사람 이름으로 답하기'), onclick: toWho }));
@@ -646,7 +656,7 @@ function viewMine() {
     const card = h('section', { class: 'card' }, h('h2', { text: t('내가 맡은 자리 {n}번', { n: duties.length }) }));
     duties.forEach(du => {
       const meta = [d.time ? d.time.start + '–' + d.time.end : '', d.place].filter(Boolean).join(' · ');
-      card.append(h('div', { class: 'duty' }, h('div', { class: 'd', text: longD(du.date) + ' · ' + du.role }), meta ? h('div', { class: 'm', text: meta }) : null));
+      card.append(h('div', { class: 'duty' }, h('div', { class: 'd' }, dateEl(du.date), ' · ' + du.role), meta ? h('div', { class: 'm', text: meta }) : null));
     });
     root.append(card);
     if (IN_KAKAO) {
@@ -664,7 +674,7 @@ function viewMine() {
   Object.keys(d.assignments || {}).sort().forEach(date => {
     const byRole = new Map();
     (d.assignments[date] || []).forEach(a => { if (!byRole.has(a.role)) byRole.set(a.role, []); byRole.get(a.role).push(a); });
-    const dd = h('div', { class: 'dd' }, h('h3', { text: longD(date) }));
+    const dd = h('div', { class: 'dd' }, h('h3', {}, dateEl(date)));
     byRole.forEach((list, role) => dd.append(h('p', {}, role + ' ', list.map((a, i) => h('span', { class: a.memberId === app.meId ? 'me' : '' }, (i ? ', ' : '') + a.name)))));
     all.append(dd);
   });

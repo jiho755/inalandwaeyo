@@ -56,7 +56,7 @@ ok(share === `[운영팀] 1월에 안 되는 날을 알려 주세요\n12/20(일)
 const M1 = await device(browser, store);
 const m1 = M1.page;
 await m1.goto(link); await m1.waitForSelector('.nm');
-ok((await m1.locator('main').innerText()).includes('12/20(일) 오후 9시까지 답해 주세요'), 'member sees deadline');
+ok((await m1.locator('main').innerText()).includes('12월 20일일 오후 9시까지 답해 주세요'), 'member sees deadline');
 ok(!(await m1.locator('main').innerText()).includes('답했어요') && !(await m1.locator('main').innerText()).includes('명이'), 'member page shows no who-answered / counts');
 await m1.locator('.nm', { hasText: '김서연' }).click(); await m1.waitForSelector('table.cal');
 const dateBtns = await m1.locator('button.svc').evaluateAll(b => b.map(x => x.dataset.date));
