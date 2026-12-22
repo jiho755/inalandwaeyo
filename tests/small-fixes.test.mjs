@@ -1,4 +1,4 @@
-import { chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { chromium, startServer, makeStore, device, ok, summary, createTeam, closeDlg } from './harness.mjs';
 const { srv, base } = await startServer();
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const d = await device(browser, makeStore(), { w: 360, h: 800 }), p = d.page;
@@ -10,6 +10,9 @@ const rot = () => p.locator('button[data-fk=gather] svg').evaluate(e => getCompu
 await p.locator('button[data-fk=gather]').click(); await p.waitForTimeout(300);
 const closed = await rot(); await p.locator('button[data-fk=gather]').click(); await p.waitForTimeout(300); const open = await rot();
 ok(closed === 'none' && open !== 'none', 'arrow down when folded, up when open', closed + ' / ' + open);
+const hrot = () => p.locator('button[data-fk=hand] svg').evaluate(e => getComputedStyle(e).transform);
+const h0 = await hrot(); await p.locator('button[data-fk=hand]').click(); await p.waitForTimeout(300); const h1 = await hrot(); await p.locator('button[data-fk=hand]').click(); await p.waitForTimeout(300);
+ok(h0 === 'none' && h1 !== 'none' && (await p.locator('button[data-fk=hand]').innerText()) === '설정' && (await p.locator('button[data-fk=gather]').innerText()) === '설정' && !(await p.locator('.disc').count()), 'both toggles are 설정 buttons with a turning chevron', h0 + ' / ' + h1);
 ok((await p.locator('main').innerText()).includes('고른 요일이 매주 모이는 날이 돼요.'), 'weekly text');
 ok((await p.locator('main').innerText()).includes('정해진 날이 아닌 경우 배정표 달력에서'), 'single-date guide in 일정 조율');
 await p.screenshot({ path: '/tmp/g.png' });
@@ -29,12 +32,17 @@ ok(await color(p.locator('.sumrow .d .sun')) === red && await color(p.locator('.
 await nav(p, '배정표');
 const g = await p.evaluate(() => { const c = document.querySelector('#daycard'), b = c.querySelector('[data-fk^="need:"]').getBoundingClientRect(); return [b.top - c.getBoundingClientRect().top - 1, c.querySelector('.role').getBoundingClientRect().top - b.bottom]; });
 ok(Math.abs(g[0] - g[1]) <= 0.5, '인원 조정 spacing equal', g);
+const pads = await p.evaluate(() => { const c = document.querySelector('#daycard'), r = c.getBoundingClientRect(), b = [...c.querySelectorAll('h3 > span, button, .rn, .slot')].map(e => e.getBoundingClientRect()); return [Math.min(...b.map(x => x.top)) - r.top - 1, r.right - 1 - Math.max(...b.map(x => x.right)), r.bottom - 1 - Math.max(...b.map(x => x.bottom)), Math.min(...b.map(x => x.left)) - r.left - 1]; });
+ok(pads.every(v => Math.abs(v - 12) <= 0.5), 'day card: same inner space on all four sides', pads);
 ok(await color(p.locator('#daycard h3 span.sun')) === red, 'Sunday red in day card');
 // 팀 관리
 await nav(p, '팀 관리');
-ok(await p.locator('.tcard .hint', { hasText: /^역할 / }).first().evaluate(e => getComputedStyle(e).fontWeight) === '700', 'role line bold on team card');
+ok((await p.locator('.tcard').first().locator('.tc-roles .dow').allInnerTexts()).join() === '접수,안내,촬영' && !/역할 /.test(await p.locator('.tcard').first().innerText()), 'roles shown as badges, no 역할 prefix');
+const tl = await p.evaluate(() => { const s = document.querySelector('.top .sub').getBoundingClientRect(), c = document.querySelector('.tcard').getBoundingClientRect(); return [c.top - s.bottom, c.left - s.left]; });
+ok(tl[0] <= 4.5 && Math.abs(tl[1]) <= 0.5, 'team count line close to the cards, same left edge', tl);
 await p.locator('button[data-fk^="tcard:"]').first().click();
 ok((await p.locator('main h2', { hasText: /^(팀 이름|역할 배정)$/ }).count()) === 2, '팀 이름 and 역할 배정 are h2');
+ok(await p.locator('main h2', { hasText: '역할 배정' }).evaluate(e => getComputedStyle(e).marginTop) === '8px', '역할 배정 heading 8px lower');
 ok((await p.locator('button[data-fk=teamdel]').innerText()) === '팀 삭제' && !(await main()).includes('새로 추가한 사람은'), '팀 삭제, hint gone');
 await p.locator('#newRole').fill('새역할'); await p.locator('#newRole').press('Enter');
 ok(!(await main()).includes('할 수 있는 사람이 아직 없어요'), 'no lack-of-person line');
@@ -106,4 +114,37 @@ await p.locator('button[data-fk^="medit:"]').first().click(); await p.waitForTim
 const mg = await p.evaluate(() => { const f = [...document.querySelectorAll('.dlg-in .fld')]; const a = f[0], b = f[1]; return [a.nextElementSibling.getBoundingClientRect().top - a.getBoundingClientRect().bottom, b.nextElementSibling.getBoundingClientRect().top - b.getBoundingClientRect().bottom, b.getBoundingClientRect().top - document.querySelector('#editName').getBoundingClientRect().bottom]; });
 ok(mg[0] <= 7 && mg[1] <= 7 && mg[2] >= 19, 'member dialog: labels close to their fields', mg);
 await p.keyboard.press('Escape');
+// 팀원 추가 안내는 팀 상세에서만, 링크를 만든 뒤 추가한 팀원 안내, 삭제 문구, 확정 공유 글
+{
+  const st = makeStore(), x = await device(browser, st, { w: 360, h: 800, user: { uid: 'u1', email: 'a@b.c' } }), q = x.page;
+  await q.goto(base); await q.waitForSelector('.tsw');
+  await createTeam(q, { name: '안내팀', roles: ['접수'], members: ['가람', '나래'] });
+  const add = async n => { await q.locator('#newMember').fill(n); await q.locator('button[data-fk=addmember]').click(); };
+  const body = () => q.locator('main').innerText();
+  for (const [n, how] of [['다온', 'back'], ['라온', 'hw']]) {
+    await add(n); ok((await body()).includes(n + ' 님을 추가했어요'), 'added note on the team screen');
+    if (how === 'back') await q.locator('button[data-fk=pback]').click(); else await q.evaluate(() => window.__appBack());
+    ok(!(await body()).includes('추가했어요') && await q.locator('.tcard').count() > 0, 'note not carried to the team list (' + how + ')');
+    await q.locator('.tcard', { hasText: '안내팀' }).click();
+    ok(!(await body()).includes('추가했어요'), 'and gone when coming back');
+  }
+  await nav(q, '일정 조율'); await q.locator('button[data-fk=mklink]').click(); await q.waitForSelector('dialog[open]'); await closeDlg(q);
+  ok(!(await q.locator('#relink').count()), 'no relink hint right after making the link');
+  await nav(q, '팀 관리'); if (!(await q.locator('#newMember').count())) await q.locator('.tcard', { hasText: '안내팀' }).click();
+  await add('마루'); await nav(q, '일정 조율');
+  ok((await q.locator('#relink').innerText()).includes('추가한 팀원도 이 링크에서 답할 수 있어요'), 'relink hint after adding a member');
+  await q.reload(); await q.waitForSelector('.tsw'); await nav(q, '일정 조율');
+  ok(await q.locator('#relink').count() === 1, 'relink hint survives reload');
+  await q.locator('button[data-fk=dellink]').click(); await q.locator('dialog[open] .btn.fill').click();
+  await q.locator('button[data-fk=mklink]').click(); await q.waitForSelector('dialog[open]'); await closeDlg(q);
+  ok(!(await q.locator('#relink').count()), 'hint gone after remaking the link');
+  const share = await q.evaluate(() => { const R = window.__rota, s = R.getState(); s.polls[s.month].status = 'confirmed'; return R.pollShareText(s.month); });
+  ok(share.includes('링크에서 내 날짜를 확인하고 달력에 안되는 날을 체크해주세요.'), 'confirmed link share text', share);
+  await nav(q, '팀 관리'); if (!(await q.locator('button[data-fk=teamdel]').count())) await q.locator('.tcard', { hasText: '안내팀' }).click();
+  await q.locator('button[data-fk=teamdel]').click();
+  const dt = await q.locator('dialog[open]').innerText();
+  ok(!dt.includes('되돌리기') && dt.includes('지울까요?'), 'team delete text without undo sentence', dt);
+  ok(q.errs.length === 0, 'no errors', q.errs);
+  await x.ctx.close();
+}
 summary(); await browser.close(); srv.close();

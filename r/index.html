@@ -2,15 +2,15 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>맡은자리 - 날짜 답하기</title>
+<title>맡은자리</title>
 <meta name="claude:search" content="A short page a member of any group opens from a link to say which days they cannot take. You pick your name, tap the days you cannot do on a real month calendar, and send. After the leader confirms the assignment you see your own duties and can add them to the phone's own calendar. Plain white ground, deep plum, large calendar cells.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../icon-180.png">
 <meta name="robots" content="noindex">
 <meta property="og:type" content="website">
-<meta property="og:title" content="맡은자리 - 날짜 답하기">
-<meta property="og:description" content="안 되는 날을 달력에서 눌러 보내 주세요. 로그인 없이 바로 답할 수 있어요.">
+<meta property="og:title" content="맡은자리">
+<meta property="og:description" content="안 되는 날을 고르고 배정 결과를 확인해요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
@@ -107,13 +107,11 @@ button.day.svc[aria-pressed=true] .n, button.day.svc[aria-pressed=true] .l{ colo
 .duty:first-of-type{ border-top:0; }
 .duty .d{ font-weight:600; }
 .duty .m{ font-size:14px; color:var(--muted); }
-details{ margin-top:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
-summary{ min-height:48px; padding:10px 14px; cursor:pointer; font-weight:600; display:flex; align-items:center; }
-.all{ padding:0 14px 12px; }
-.all .dd{ padding:8px 0; border-top:1px solid var(--line); }
-.all .dd h3{ font-size:15px; font-weight:600; }
-.all .dd p{ font-size:15px; }
-.all .me{ font-weight:700; color:var(--plum); }
+button.day.mine, button.day.other{ cursor:pointer; }
+button.day.other{ border-color:var(--line); }
+button.day.mine[aria-pressed=true], button.day.other[aria-pressed=true]{ border:3px solid var(--text); }
+#dayinfo p{ font-size:15px; margin-top:6px; }
+#dayinfo .me{ font-weight:700; color:var(--plum); }
 .sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 @media (prefers-reduced-motion: no-preference){
   .btn,.day,.nm{ transition:background-color .15s, border-color .15s, color .15s; }
@@ -159,7 +157,6 @@ Object.assign(EN_DICT, {
   "마감이 지났어요": "The deadline has passed",
   "{when}까지 답해 주세요": "Please answer by {when}",
   "오늘 마감이에요": "Due today",
-  "이름은 1자에서 20자까지 적어 주세요.": "Please enter a name of 1 to 20 characters.",
   "명단이 바뀌었어요. 이름을 다시 골라 주세요. 고른 날은 그대로 있어요.": "The member list changed. Pick your name again. The days you chose are kept.",
   "날짜가 바뀌었어요. 달력을 다시 확인하고 보내 주세요.": "The dates changed. Check the calendar again and send.",
   "인터넷이 불안정해요. 고른 날은 그대로 있어요. 잠시 뒤에 다시 눌러 주세요.": "The connection is unstable. Your chosen days are kept. Try again in a moment.",
@@ -176,12 +173,6 @@ Object.assign(EN_DICT, {
   "네": "Yes",
   "다른 사람이에요": "No, someone else",
   "이름 찾기": "Find name",
-  "찾는 이름이 없어요. 아래에서 이름을 적어 주세요.": "We can't find that name. Enter your name below.",
-  "목록에 이름이 없어요": "My name isn't on the list",
-  "이름": "Name",
-  "내 이름": "My name",
-  "이름을 적어 주세요": "Enter your name",
-  "이 이름으로 하기": "Use this name",
   "다시 보내기": "Send again",
   "다 돼요": "All good",
   "모두 안 돼요로 보내기": "Send as can't do any day",
@@ -200,15 +191,11 @@ Object.assign(EN_DICT, {
   "마감이 지났어요. 바꿀 일이 있으면 팀장님께 말씀해 주세요.": "The deadline has passed. If you need to change something, tell your leader.",
   "다른 사람 이름으로 답하기": "Answer as someone else",
   "다른 사람 이름으로 보기": "View as someone else",
-  "링크를 복사했어요. Safari나 Chrome에 붙여 넣어 주세요.": "Copied the link. Paste it into Safari or Chrome.",
   "이번 달은 맡은 자리가 없어요.": "You have no duties this month.",
   "내가 맡은 자리 {n}번": p => p.n==1?'1 duty for me':'{n} duties for me',
-  "아이폰 캘린더에는 카톡 밖 브라우저에서 넣을 수 있어요. 누르면 내 일정이 바로 열려요.": "You can add events to the iPhone calendar from a browser outside KakaoTalk. Tap to open your schedule right away.",
-  "삼성 같은 폰 캘린더에는 카톡 밖 브라우저에서 넣을 수 있어요. 누르면 내 일정이 바로 열려요.": "You can add events to the phone calendar from a browser outside KakaoTalk. Tap to open your schedule right away.",
+  "배정결과를 캘린더 앱에 저장할 수 있어요.": "You can save your schedule to your calendar app.",
+  "찾는 이름이 없어요. 팀장님께 말씀해 주세요.": "We can't find that name. Please tell your leader.",
   "캘린더에 넣기": "Add to calendar",
-  "링크 복사": "Copy link",
-  "링크": "Link",
-  "전체 배정 보기": "See the full schedule",
   "파일을 저장하지 못했어요. Chrome이나 Safari에서 이 링크를 다시 열어 주세요.": "Couldn't save the file. Open this link again in Chrome or Safari.",
   "다시 불러오기": "Load again",
   "불러오는 중이에요": "Loading",
@@ -302,7 +289,6 @@ function randomAlnum(n) {
   }
   return out;
 }
-const newRid = () => 'new_' + randomAlnum(20);
 
 /* ---------- device memory (own answers per poll) ---------- */
 function readMine() { try { const t = localStorage.getItem(KEY); const o = t && JSON.parse(t); return o && typeof o === 'object' && o.polls ? o : { polls: {} }; } catch (e) { return { polls: {} }; } }
@@ -366,7 +352,7 @@ function saveFile(name, text, mime) {
 }
 
 /* ---------- app state ---------- */
-const app = { pollId: null, data: null, screen: 'loading', meId: null, pendingName: '', off: new Set(), sending: false, failed: false, error: '', search: '', addOpen: false, newName: '', nameError: '', askRemember: true, saveErr: '', linkBox: false, notice: '' };
+const app = { pollId: null, data: null, screen: 'loading', meId: null, day: '', off: new Set(), sending: false, failed: false, error: '', search: '', askRemember: true, saveErr: '' };
 
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids) {
@@ -391,7 +377,7 @@ function xIcon() {
 }
 
 const member = id => app.data.members.find(m => m.id === id);
-const meName = () => app.meId && member(app.meId) ? member(app.meId).name : app.pendingName;
+const meName = () => app.meId && member(app.meId) ? member(app.meId).name : '';
 const myAnswer = () => app.meId ? (mineFor(app.pollId).answers[app.meId] || null) : null;
 const isClosed = () => !!(app.data.closesAtMs && Date.now() >= app.data.closesAtMs);
 const monthNum = () => parseM(app.data.month).m;
@@ -422,26 +408,18 @@ function route() {
   else {
     app.off = new Set(); app.screen = 'pick';
   }
-  app.error = ''; app.failed = false; app.saveErr = ''; app.linkBox = false; app.notice = '';
+  app.error = ''; app.failed = false; app.saveErr = '';
   render(); window.scrollTo(0, 0);
 }
-function choose(id) { app.meId = id; app.pendingName = ''; rememberLast(app.pollId, id); route(); }
-function chooseNew(raw) {
-  const name = raw.trim();
-  if (name.length < 1 || name.length > 20) { app.nameError = t('이름은 1자에서 20자까지 적어 주세요.'); render(); return; }
-  const ex = app.data.members.find(m => m.name === name);
-  if (ex) { choose(ex.id); return; }
-  const prev = Object.entries(mineFor(app.pollId).answers).find(([rid, a]) => rid.startsWith('new_') && a.name === name);
-  app.meId = prev ? prev[0] : newRid(); app.pendingName = name; route();
-}
-function toWho() { app.screen = 'who'; app.meId = null; app.pendingName = ''; app.askRemember = false; app.search = ''; app.addOpen = false; app.nameError = ''; render(); window.scrollTo(0, 0); }
+function choose(id) { app.meId = id; rememberLast(app.pollId, id); route(); }
+function toWho() { app.screen = 'who'; app.meId = null; app.day = ''; app.askRemember = false; app.search = ''; render(); window.scrollTo(0, 0); }
 
 // #링크번호, 카톡에서 브라우저로 넘어올 때만 #링크번호.팀원id
 function fromHash() { const m = /^#([A-Za-z0-9]{20,40})(?:\.([A-Za-z0-9_-]{1,40}))?$/.exec(location.hash || ''); return m ? { pid: m[1], mid: m[2] || null } : { pid: null, mid: null }; }
 const externalUrl = () => 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href.split('#')[0] + '#' + app.pollId + '.' + app.meId);
 async function boot() {
   const hs = fromHash();
-  app.pollId = hs.pid; app.data = null; app.meId = null; app.pendingName = '';
+  app.pollId = hs.pid; app.data = null; app.meId = null; app.day = '';
   if (!app.pollId) { app.screen = 'invalid'; render(); return; }
   app.screen = 'loading'; render();
   const pid = app.pollId;
@@ -482,8 +460,8 @@ async function recheck(sentName) {
   const set = new Set(d.dates);
   app.off = new Set([...app.off].filter(x => set.has(x)));
   const rid = app.meId;
-  if (!rid.startsWith('new_') && !d.members.some(m => m.id === rid)) return 'members';
-  if (!rid.startsWith('new_') && member(rid).name !== sentName) return 'members';
+  if (!d.members.some(m => m.id === rid)) return 'members';
+  if (member(rid).name !== sentName) return 'members';
   if (JSON.stringify(before.dates) !== JSON.stringify(d.dates)) return 'dates';
   // nothing else explains the refusal: the server clock says it closed (this phone's clock may be behind)
   if (d.closesAtMs) { app.screen = 'closed'; render(); return 'closed'; }
@@ -529,8 +507,10 @@ function buildCalendar(month, opt) {
     }
     if (opt.mode === 'mine') {
       const duty = opt.mine.get(date);
-      if (duty) return h('td', { class: cls }, h('div', { class: 'day mine', 'data-date': date }, n, h('span', { class: 'l', text: t('배정') }), h('span', { class: 'sr', text: ', ' + duty })));
-      if (isSvc) return h('td', { class: cls }, h('div', { class: 'day other', 'data-date': date }, n, h('span', { class: 'l', text: t('일정') })));
+      const inner = duty ? [n, h('span', { class: 'l', text: t('배정') }), h('span', { class: 'sr', text: ', ' + duty })] : [n, h('span', { class: 'l', text: t('일정') })];
+      const c = 'day ' + (duty ? 'mine' : 'other');
+      if (opt.assigned.has(date)) return h('td', { class: cls }, h('button', { type: 'button', class: c, 'data-date': date, 'aria-pressed': date === opt.selected ? 'true' : 'false', 'aria-controls': 'dayinfo', onclick: () => opt.onPick(date) }, inner));
+      if (duty || isSvc) return h('td', { class: cls }, h('div', { class: c, 'data-date': date }, inner));
     }
     return h('td', { class: cls }, h('div', { class: 'day', 'data-date': date }, n, h('span', { class: 'l' })));
   }))));
@@ -557,12 +537,11 @@ function viewWho() {
   const last = mineFor(app.pollId).last;
   let rem = null;
   if (app.askRemember && last) {
-    const a = mineFor(app.pollId).answers[last], m = member(last);
-    const nm = m ? m.name : a ? a.name : null;
-    if (nm && (m || last.startsWith('new_'))) rem = { id: last, name: nm };
+    const m = member(last);
+    if (m) rem = { id: last, name: m.name };
   }
   if (rem) root.append(h('section', { class: 'card' }, h('h2', { text: t('{name} 님이 맞으신가요?', { name: rem.name }) }),
-    h('div', { class: 'row' }, h('button', { class: 'btn fill', text: t('네'), onclick: () => { if (member(rem.id)) choose(rem.id); else { app.meId = rem.id; app.pendingName = rem.name; rememberLast(app.pollId, rem.id); route(); } } }), h('button', { class: 'btn', text: t('다른 사람이에요'), onclick: () => { app.askRemember = false; render(); } }))));
+    h('div', { class: 'row' }, h('button', { class: 'btn fill', text: t('네'), onclick: () => choose(rem.id) }), h('button', { class: 'btn', text: t('다른 사람이에요'), onclick: () => { app.askRemember = false; render(); } }))));
   if (!rem) {
     const inp = h('input', { type: 'text', id: 'search', placeholder: t('이름 찾기'), 'aria-label': t('이름 찾기'), autocomplete: 'off', value: app.search });
     const list = h('div', { class: 'names' });
@@ -571,22 +550,11 @@ function viewWho() {
       list.replaceChildren();
       const shown = d.members.filter(m => !q || m.name.includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
       shown.forEach(m => list.append(h('button', { type: 'button', class: 'nm', onclick: () => choose(m.id) }, h('span', { text: m.name }))));
-      if (!shown.length) list.append(h('p', { class: 'hint', style: 'grid-column:1/-1', text: t('찾는 이름이 없어요. 아래에서 이름을 적어 주세요.') }));
+      if (!shown.length) list.append(h('p', { class: 'hint', style: 'grid-column:1/-1', text: t('찾는 이름이 없어요. 팀장님께 말씀해 주세요.') }));
     };
     inp.addEventListener('input', () => { app.search = inp.value; paint(); });
     paint();
     root.append(h('div', { style: 'margin-top:16px' }, h('label', { class: 'sr', for: 'search', text: t('이름 찾기') }), inp), list);
-    const add = h('section', { class: 'card' });
-    if (!app.addOpen) add.append(h('button', { class: 'btn wide', id: 'addopen', text: t('목록에 이름이 없어요'), onclick: () => { app.addOpen = true; app.nameError = ''; render(); setTimeout(() => { const i = $('newname'); if (i) i.focus(); }, 0); } }));
-    else {
-      const ni = h('input', { type: 'text', id: 'newname', maxlength: '20', placeholder: t('이름'), 'aria-label': t('내 이름'), value: app.newName, autocomplete: 'off' });
-      ni.addEventListener('input', () => { app.newName = ni.value; });
-      ni.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); chooseNew(ni.value); } });
-      add.append(h('label', { class: 'hint', for: 'newname', text: t('이름을 적어 주세요') }), h('div', { style: 'margin-top:6px' }, ni),
-        app.nameError ? h('p', { class: 'err', role: 'alert', text: app.nameError }) : null,
-        h('button', { class: 'btn fill wide', style: 'margin-top:10px', id: 'newok', text: t('이 이름으로 하기'), onclick: () => chooseNew(ni.value) }));
-    }
-    root.append(add);
   }
   return root;
 }
@@ -638,19 +606,24 @@ function viewClosed() {
     h('button', { class: 'btn link', style: 'margin-top:12px', text: t('다른 사람 이름으로 보기'), onclick: toWho }));
 }
 
-function copyLink() {
-  const url = location.href;
-  const show = () => { app.linkBox = true; render(); setTimeout(() => { const i = $('linkbox'); if (i) { i.focus(); i.select(); } }, 0); };
-  try {
-    if (!navigator.clipboard || !navigator.clipboard.writeText) { show(); return; }
-    navigator.clipboard.writeText(url).then(() => { app.notice = t('링크를 복사했어요. Safari나 Chrome에 붙여 넣어 주세요.'); render(); }).catch(show);
-  } catch (e) { show(); }
+function dayInfo(date) {
+  const box = h('section', { class: 'card', id: 'dayinfo', 'aria-live': 'polite' }, h('h2', {}, dateEl(date)));
+  const byRole = new Map();
+  (app.data.assignments[date] || []).forEach(a => { if (!byRole.has(a.role)) byRole.set(a.role, []); byRole.get(a.role).push(a); });
+  byRole.forEach((list, role) => box.append(h('p', {}, role + ' ', list.map((a, i) => [i ? ', ' : '', h('span', { class: a.memberId === app.meId ? 'me' : '' }, a.name)]))));
+  return box;
 }
 function viewMine() {
   const d = app.data, root = h('div'), duties = myDuties();
   root.append(h('button', { class: 'btn link', style: 'margin:-8px 0 4px -8px', text: t('이름 다시 고르기'), onclick: toWho }), head(t('{name} 님', { name: meName() })));
   const mine = new Map(duties.map(x => [x.date, x.role]));
-  root.append(buildCalendar(d.month, { mode: 'mine', svc: new Set(d.dates), mine }));
+  // 배정이 있는 날은 눌러서 그날 누가 무엇을 맡는지 봐요. 처음에는 다가오는 내 날짜(없으면 다가오는 배정 날짜)를 골라 둬요
+  const assigned = Object.keys(d.assignments || {}).filter(x => x.startsWith(d.month + '-') && (d.assignments[x] || []).length).sort();
+  const today = todayStr(), next = list => list.find(x => x >= today) || list[0];
+  if (!assigned.includes(app.day)) app.day = next(duties.map(x => x.date).filter(x => assigned.includes(x))) || next(assigned) || '';
+  root.append(buildCalendar(d.month, { mode: 'mine', svc: new Set(d.dates), mine, assigned: new Set(assigned), selected: app.day,
+    onPick: date => { app.day = date; render(); const b = document.querySelector('button[data-date="' + date + '"]'); if (b) b.focus({ preventScroll: true }); } }));
+  if (app.day) root.append(dayInfo(app.day));
   if (!duties.length) root.append(h('p', { class: 'card', text: t('이번 달은 맡은 자리가 없어요.') }));
   else {
     const card = h('section', { class: 'card' }, h('h2', { text: t('내가 맡은 자리 {n}번', { n: duties.length }) }));
@@ -660,25 +633,13 @@ function viewMine() {
     });
     root.append(card);
     if (IN_KAKAO) {
-      root.append(h('div', { class: 'card', id: 'kakaonote' }, h('p', { text: IS_IOS ? t('아이폰 캘린더에는 카톡 밖 브라우저에서 넣을 수 있어요. 누르면 내 일정이 바로 열려요.') : t('삼성 같은 폰 캘린더에는 카톡 밖 브라우저에서 넣을 수 있어요. 누르면 내 일정이 바로 열려요.') }),
-        h('a', { class: 'btn fill wide', style: 'margin-top:10px', id: 'openext', href: externalUrl(), text: t('캘린더에 넣기') }),
-        h('button', { class: 'btn wide', style: 'margin-top:10px', id: 'copylink', text: t('링크 복사'), onclick: copyLink }),
-        app.linkBox ? h('input', { type: 'text', id: 'linkbox', readonly: true, value: location.href, 'aria-label': t('링크'), style: 'margin-top:8px' }) : null,
-        app.notice ? h('p', { class: 'hint', role: 'status', style: 'margin-top:8px', text: app.notice }) : null));
+      root.append(h('div', { class: 'card', id: 'kakaonote' }, h('p', { text: t('배정결과를 캘린더 앱에 저장할 수 있어요.') }),
+        h('a', { class: 'btn fill wide', style: 'margin-top:10px', id: 'openext', href: externalUrl(), text: t('캘린더에 넣기') })));
     } else {
       root.append(h('button', { class: 'btn fill big', id: 'icsbtn', style: 'margin-top:16px', text: calLabel(), onclick: saveIcs }), h('p', { class: 'hint', style: 'margin-top:8px', text: calHint() }));
       if (app.saveErr) root.append(h('p', { class: 'err', role: 'alert', text: app.saveErr }));
     }
   }
-  const all = h('div', { class: 'all' });
-  Object.keys(d.assignments || {}).sort().forEach(date => {
-    const byRole = new Map();
-    (d.assignments[date] || []).forEach(a => { if (!byRole.has(a.role)) byRole.set(a.role, []); byRole.get(a.role).push(a); });
-    const dd = h('div', { class: 'dd' }, h('h3', {}, dateEl(date)));
-    byRole.forEach((list, role) => dd.append(h('p', {}, role + ' ', list.map((a, i) => h('span', { class: a.memberId === app.meId ? 'me' : '' }, (i ? ', ' : '') + a.name)))));
-    all.append(dd);
-  });
-  root.append(h('details', {}, h('summary', { text: t('전체 배정 보기') }), all));
   return root;
 }
 function saveIcs() {

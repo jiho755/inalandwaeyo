@@ -35,7 +35,8 @@ async function run(scheme) {
   await m.locator('.nm', { hasText: '김서연' }).click(); await m.waitForSelector('table.cal'); await m.locator('button.svc').nth(1).click(); await m.click('#sendbtn'); await m.waitForSelector('h1:has-text("답을 보냈어요")');
   await m.screenshot({ path: SHOT + 'm-3-done' + sfx + '.png' });
   const M2 = await device(browser, store, { w: 390, h: 844, colorScheme: scheme }); const m2 = M2.page;
-  await m2.goto(base + 'r/#' + pid); await m2.waitForSelector('.nm'); await m2.click('#addopen'); await m2.fill('#newname', '새로온사람'); await m2.click('#newok'); await m2.waitForSelector('table.cal'); await m2.locator('button.svc').nth(2).click(); await m2.click('#sendbtn'); await m2.waitForSelector('h1:has-text("답을 보냈어요")');
+  await m2.goto(base + 'r/#' + pid); await m2.waitForSelector('.nm');
+  await store.handle(null, 'write', { uid: null, provider: null, ops: [{ op: 'set', path: 'polls/' + pid + '/responses/new_' + 'c'.repeat(20), data: { name: '새로온사람', off: [store.get('polls/' + pid).dates[2]], at: { $st: 1 } } }] });
   await until(async () => (await p.locator('main').innerText()).includes('목록에 없는 이름'));
   await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + 'l-4-off-link' + sfx + '.png' }); await audit(p, 'off ' + scheme);
   await p.evaluate(() => window.scrollTo(0, 560)); await p.screenshot({ path: SHOT + 'l-5-off-responses' + sfx + '.png' });

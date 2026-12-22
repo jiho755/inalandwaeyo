@@ -118,16 +118,17 @@ await lp.evaluate(() => window.__rota.runAuto());
 ok(!(await lp.locator('main').innerText()).includes('겹치는 자리'), 're-run clears conflict');
 
 /* ===== 8. 목록에 없는 이름 ===== */
+// 팀원 페이지에는 이름을 새로 적는 버튼이 없어요. 예전에 열어 둔 페이지가 보낸 new_ 답은 팀장 화면에서 계속 다뤄요
 const M3 = await device(browser, store); const m3 = M3.page;
-await m3.goto(link); await m3.waitForSelector('.nm'); await m3.click('#addopen'); await m3.fill('#newname', '새내기'); await m3.click('#newok'); await m3.waitForSelector('table.cal');
-ok((await m3.locator('#notknown').count()) === 0, 'no "unknown here" line for a brand-new name');
-await m3.locator(`[data-date="${dateBtns[4]}"]`).click(); await m3.click('#sendbtn'); await m3.waitForSelector('h1:has-text("답을 보냈어요")');
-const newKeys = [...store.docs.keys()].filter(k => /\/responses\/new_[A-Za-z0-9]{20}$/.test(k));
-ok(newKeys.length === 1, 'new_ response id has 20 chars', newKeys);
+await m3.goto(link); await m3.waitForSelector('.nm');
+ok((await m3.locator('#addopen').count()) === 0, 'member page: no add-my-name button');
+const sendNew = async (rid, name, off) => { const r = await store.handle(null, 'write', { uid: null, provider: null, ops: [{ op: 'set', path: `polls/${pid}/responses/${rid}`, data: { name, off, at: { $st: 1 } } }] }); ok(!r.error, 'new_ response accepted', r.error); };
+const RID = 'new_' + 'a'.repeat(20);
+await sendNew(RID, '새내기', [dateBtns[4]]);
 await tab(lp, '일정 조율');
 ok(await until(async () => (await lp.locator('main').innerText()).includes('목록에 없는 이름')), 'pending list shows');
 // 같은 기기에서 고치기 -> 같은 new_ 문서
-await m3.getByRole('button', { name: '고치기' }).click(); await m3.locator(`[data-date="${dateBtns[3]}"]`).click(); await m3.click('#sendbtn'); await m3.waitForSelector('h1:has-text("답을 보냈어요")');
+await sleep(20); await sendNew(RID, '새내기', [dateBtns[3], dateBtns[4]]);
 ok([...store.docs.keys()].filter(k => k.includes('/responses/new_')).length === 1, 'editing replaces the same new_ response');
 await sleep(300);
 await lp.locator('button[data-fk^="padd:"]').click();
@@ -136,9 +137,7 @@ const nm = sN.members.find(m => m.name === '새내기');
 ok(nm && JSON.stringify(sN.off[nm.id]) === JSON.stringify([dateBtns[3], dateBtns[4]]) && !(sN.pending[pid] && Object.keys(sN.pending[pid]).length), 'added as team member with the latest answer');
 ok(await until(() => Object.keys(store.get('polls/' + pid).members).length === 9, 6000), 'poll members updated automatically');
 // 다른 새 이름 -> 기존 팀원 답으로 / 무시
-const M4 = await device(browser, store); const m4 = M4.page;
-await m4.goto(link); await m4.waitForSelector('.nm'); await m4.click('#addopen'); await m4.fill('#newname', '손님'); await m4.click('#newok'); await m4.waitForSelector('table.cal');
-await m4.locator(`[data-date="${dateBtns[0]}"]`).click(); await m4.click('#sendbtn'); await m4.waitForSelector('h1:has-text("답을 보냈어요")');
+await sendNew('new_' + 'b'.repeat(20), '손님', [dateBtns[0]]);
 await until(async () => (await lp.locator('button[data-fk^="pign:"]').count()) === 1);
 await lp.locator('button[data-fk^="puse:"]').click(); await lp.locator('dialog[open] .cand', { hasText: '조은우' }).click();
 const jid = (await gs(lp)).members.find(m => m.name === '조은우').id;
@@ -166,12 +165,8 @@ await mv.goto(link); await mv.waitForSelector('.nm');
 await mv.locator('.nm', { hasText: dutyMember.name }).click(); await mv.waitForSelector('.day.mine');
 ok((await mv.locator('.duty').first().innerText()).includes(dutyMember.role), 'member sees own duty with role');
 ok((await mv.locator('.duty a').count()) === 0 && (await mv.locator('.duty .m').first().innerText()) === '09:00–12:00 · 2층 회의실', 'duty shows time and place, no google link');
-// 이름이 없는 새 사람은 맡은 자리 없음
-await mv.getByRole('button', { name: '이름 다시 고르기' }).click(); await mv.click('#addopen'); await mv.fill('#newname', '구경꾼'); await mv.click('#newok');
-ok((await mv.locator('main').innerText()).includes('이번 달은 맡은 자리가 없어요.'), 'no duty message');
-const MVs = await device(browser, store, {}); // 이전 응답 시도: 확정 뒤에는 답 불가
+const MVs = await device(browser, store, {}); 
 // 확정 뒤 응답은 규칙이 막는다
-const late = await m4.evaluate(async () => 1);
 // 같은 날 두 역할: 직접 만든 문서로 확인
 store.docs.set('polls/PAIRPAIRPAIRPAIRPAIRPAIR', { data: { owner: 'u1', team: '운영팀', month: '2027-01', dates: ['2027-01-03'], deadline: null, closesAt: null, members: { a: '가나' }, status: 'confirmed', assignments: { '2027-01-03': [{ role: '접수', memberId: 'a', name: '가나' }, { role: '촬영', memberId: 'a', name: '가나' }] }, time: null, place: '', updatedAt: { $ts: 1 } }, version: 1 });
 await mv.goto(base + 'r/#PAIRPAIRPAIRPAIRPAIRPAIR'); await mv.waitForSelector('.nm'); await mv.locator('.nm', { hasText: '가나' }).click(); await mv.waitForSelector('.day.mine');
@@ -313,7 +308,7 @@ ok(store.violations.length === 0, 'every real write matches firestore.rules and 
 ok(store.writes.some(w => w.path.startsWith('leaders/')) && store.writes.some(w => /^polls\/[^/]+$/.test(w.path)) && store.writes.some(w => w.path.includes('/responses/')) && store.writes.some(w => w.op === 'delete'), 'writes covered leaders, polls, responses, deletes');
 const rejected = await store.handle({ page: lp }, 'write', { uid: null, provider: null, ops: [{ op: 'set', path: 'polls/ZZZZZZZZZZZZZZZZZZZZZZZZ', data: { owner: 'x' } }] });
 ok(rejected.error === 'permission-denied', 'fake store enforces rules (anonymous cannot create polls)');
-const errs = [lp, m1, m2, m3, m4, mv, md, mn].flatMap(p => p.errs);
+const errs = [lp, m1, m2, m3, mv, md, mn].flatMap(p => p.errs);
 ok(errs.length === 0, 'no console errors on any page', errs);
 await browser.close(); srv.close();
 process.exit(summary() ? 1 : 0);

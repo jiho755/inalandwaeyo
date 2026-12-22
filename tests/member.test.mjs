@@ -106,14 +106,14 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   ok((await page.locator('[data-date="2027-01-03"]').getAttribute('aria-pressed')) === 'true', 'choices kept after failure');
   await page.click('#sendbtn'); ok(await until(async () => (await page.locator('h1').innerText()).includes('답을 보냈어요')), 'retry works');
   await page.getByRole('button', { name: '다른 사람 이름으로 답하기' }).click();
-  await page.click('#addopen'); await page.fill('#newname', ''); await page.click('#newok');
-  ok((await page.locator('#newerr, .err').count()) >= 1 || (await page.locator('table.cal').count()) === 0, 'empty name rejected');
-  await page.fill('#newname', '김서연'); await page.click('#newok');
-  ok(await until(async () => (await page.locator('table.cal').count()) === 1), 'existing name reused as that member');
-  ok([...store.docs.keys()].filter(k => k.includes('/responses/new_')).length === 0, 'no duplicate new member for an existing name');
-  await page.reload(); await page.getByRole('button', { name: '다른 사람이에요' }).click(); await page.waitForSelector('.nm'); await page.click('#addopen'); await page.fill('#newname', '<img src=x onerror=window.__x=1>'); await page.click('#newok'); await page.waitForSelector('table.cal');
-  ok(!(await page.evaluate(() => window.__x)) && (await page.locator('main img').count()) === 0 && (await page.locator('main').innerText()).includes('<img src=x'), 'xss name stays text');
-  ok(page.errs.length === 0, 'no console errors (failure/new name)', page.errs);
+  await page.waitForSelector('.nm');
+  ok((await page.locator('#addopen, #newname').count()) === 0 && !(await page.locator('main').innerText()).includes('목록에 이름이 없어요'), 'no add-my-name button');
+  await page.fill('#search', '없는사람');
+  ok((await page.locator('.names').innerText()).includes('찾는 이름이 없어요. 팀장님께 말씀해 주세요.'), 'unknown name: ask the leader');
+  const xid = 'XssPoll0123456789012345'; put(xid, poll({ members: { m0: '<img src=x onerror=window.__x=1>' } }));
+  const x = await mpage(xid); await x.locator('.nm').click(); await x.waitForSelector('table.cal');
+  ok(!(await x.evaluate(() => window.__x)) && (await x.locator('main img').count()) === 0 && (await x.locator('main').innerText()).includes('<img src=x'), 'xss name stays text');
+  ok(page.errs.length === 0 && x.errs.length === 0, 'no console errors (failure/search)', [page.errs, x.errs]);
 }
 /* ===== confirmed view ===== */
 {
@@ -128,7 +128,18 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   await page.screenshot({ path: SHOT + 'm-4-mine.png' });
   const dl = page.waitForEvent('download'); await page.click('#icsbtn'); const f = await dl; const body = (await import('node:fs')).readFileSync(await f.path(), 'utf8');
   ok(body.startsWith('BEGIN:VCALENDAR') && (body.match(/BEGIN:VEVENT/g) || []).length === 2 && body.includes('LOCATION:본당 2층') && body.includes('DTSTART;TZID=Asia/Seoul:20270103T090000'), 'downloaded ics valid');
+  ok(body.includes('접수') && body.includes('안내') && !body.includes('이도윤') && (body.match(/SUMMARY:/g) || []).length === 2, 'ics holds only my own duties');
+  ok((await page.locator('details, summary, .all').count()) === 0 && !(await page.locator('main').innerText()).includes('전체 배정 보기'), 'no full schedule list');
+  ok((await page.locator('button[data-date]').count()) === 2 && (await page.locator('button[data-date="2027-01-03"]').getAttribute('aria-pressed')) === 'true' && (await page.locator('#dayinfo').innerText()).includes('1월 3일'), 'assigned dates are buttons, my next one is open');
+  await page.click('button[data-date="2027-01-17"]');
+  const info = await page.locator('#dayinfo').innerText();
+  ok(info.includes('1월 17일') && info.includes('안내 김서연, 이도윤') && (await page.locator('#dayinfo .me').allInnerTexts()).join() === '김서연', 'tapping a date shows that day, me highlighted', info);
+  ok((await page.locator('button[data-date="2027-01-17"]').getAttribute('aria-pressed')) === 'true' && await page.evaluate(() => document.activeElement.dataset.date) === '2027-01-17', 'selected and focus kept');
+  ok(await page.evaluate(() => document.querySelector('#dayinfo').previousElementSibling.matches('table.cal')), 'detail right below the calendar');
+  await overflow(page, 'day detail');
+  await page.screenshot({ path: '/home/claude/rota/shots13/member-mine-day.png', fullPage: true });
   await page.getByRole('button', { name: '이름 다시 고르기' }).click(); await page.locator('.nm', { hasText: '박지우' }).click();
+  ok((await page.locator('button[data-date]').count()) === 2 && (await page.locator('.day.mine').count()) === 0 && (await page.locator('#dayinfo .me').count()) === 0, 'no duty: can still look at assigned dates');
   ok((await page.locator('main').innerText()).includes('이번 달은 맡은 자리가 없어요.'), 'no duty message');
   for (const [ua, label, hint] of [['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', '아이폰 캘린더에 모두 넣기', '모두 추가'], ['Mozilla/5.0 (Linux; Android 15; K) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36', '폰 캘린더에 모두 넣기', '삼성 캘린더']]) {
     const q = await mpage(id, { ua }); await q.locator('.nm', { hasText: '김서연' }).click(); await q.waitForSelector('.day.mine');
@@ -137,8 +148,8 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   // KakaoTalk in-app browser
   const kp = await mpage(id, { ua: 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36 KAKAOTALK 10.0.0' });
   await kp.locator('.nm', { hasText: '김서연' }).click(); await kp.waitForSelector('.day.mine');
-  ok((await kp.locator('#icsbtn').count()) === 0 && (await kp.locator('#kakaonote').innerText()).includes('누르면 내 일정이 바로 열려요') && (await kp.locator('#openext').getAttribute('href')) === 'kakaotalk://web/openExternal?url=' + encodeURIComponent(kp.url() + '.m0') && (await kp.locator('#copylink').count()) === 1 && (await kp.locator('.duty a').count()) === 0, 'KakaoTalk: note + copy link, ics hidden, google links stay');
-  await kp.screenshot({ path: SHOT + 'm-5-kakao.png', fullPage: true });
+  ok((await kp.locator('#icsbtn').count()) === 0 && (await kp.locator('#openext').getAttribute('href')) === 'kakaotalk://web/openExternal?url=' + encodeURIComponent(kp.url() + '.m0') && (await kp.locator('#copylink, #linkbox').count()) === 0 && (await kp.locator('#kakaonote p').innerText()) === '배정결과를 캘린더 앱에 저장할 수 있어요.' && (await kp.locator('.duty a').count()) === 0, 'KakaoTalk: note + add-to-calendar only, ics hidden');
+  await kp.screenshot({ path: SHOT + 'm-5-kakao.png', fullPage: true }); await kp.screenshot({ path: '/home/claude/rota/shots13/member-kakao.png', fullPage: true });
   {
     const ext = decodeURIComponent((await kp.locator('#openext').getAttribute('href')).split('url=')[1]);
     const q = await mpage(id); await q.goto('about:blank'); await q.goto(ext); await q.waitForSelector('.day.mine');

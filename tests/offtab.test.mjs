@@ -31,7 +31,7 @@ ok((await lp.locator('button[data-fk=nudge]').count()) === 0, 'no nudge button w
 ok((await lp.locator('.chip.mc').count()) === 0 && (await lp.locator('button[data-fk=hand]').getAttribute('aria-expanded')) === 'false', 'leader correction collapsed by default');
 ok(t.includes('링크를 못 여는 분이 있거나 답을 고쳐야 할 때 써요.'), 'hint under the collapsed button');
 const lbl = await lp.locator('button[data-fk=hand]').innerText();
-ok(lbl.includes('팀장이 직접 고치기') && !/\d/.test(lbl), 'button label has no count', lbl);
+ok(lbl.trim() === '설정' && (await lp.locator('main h2', { hasText: '팀장이 직접 고치기' }).innerText()) === '팀장이 직접 고치기', 'header without count, button labelled 설정', lbl);
 await lp.locator('button[data-fk=hand]').click();
 ok((await lp.locator('.chip.mc').count()) === 8 && (await lp.locator('button[data-fk=hand]').getAttribute('aria-expanded')) === 'true', 'opens to the member grid');
 await lp.locator('.chip.mc', { hasText: '김서연' }).click(); await lp.locator('.dbtn').first().click();
