@@ -16,6 +16,9 @@ ok(await p.evaluate(() => { const m = document.querySelector('.empty-full .msg')
   await tab('배정표');
   ok((await p.locator('main button[data-fk=goteam]').count()) === 1 && !(await txt()).includes('역할과 팀원을 먼저') && (await p.locator('.cal-d').count()) === 0 && (await p.locator('button[data-fk=share]').count()) === 0, 'no members: only 팀 관리로 가기 (no text, calendar or share)');
 await p.locator('button[data-fk=goteam]').click(); ok(/팀 관리/.test(await p.locator('nav button[aria-current=page], nav [aria-current]').first().innerText().catch(() => '팀 관리')), 'button goes to 팀 관리');
+await tab('팀 관리');
+ok(await p.evaluate(() => { const b = document.querySelector('button[data-fk=teamadd]'), g = document.querySelector('nav').getBoundingClientRect(), r = b.getBoundingClientRect(); return b.classList.contains('primary') && g.top - r.bottom < 40 && r.width > 300; }), '팀 관리: 팀 추가 button at the bottom, primary color');
+await p.screenshot({ path: '/home/claude/rota/shots10/team-add.png' });
 await p.reload(); await p.waitForSelector('.tsw');
 await p.evaluate(() => { const s = window.__rota.getState(), m = s.month; s.answered[m] = []; Object.keys(s.off).forEach(k => { s.off[k] = s.off[k].filter(x => x.slice(0, 7) !== m); }); s.polls = {}; s.published = {}; });
 await tab('설정'); await tab('배정표');
