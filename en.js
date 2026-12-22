@@ -91,6 +91,8 @@ window.ROTA_EN = {
   "배정표": "Schedule",
   "예시 팀이에요. 지우고 우리 팀으로 시작할 수 있어요.": "This is a sample team. You can clear it and start with your own team.",
   "역할과 팀원을 먼저 추가하면 배정표를 짤 수 있어요.": "Add roles and members first to build a schedule.",
+  "팀원이 없어요. 팀 관리 탭에서 팀원을 추가해주세요.": "No members yet. Add members in the Teams tab.",
+  "역할이 없어요. 팀 관리 탭에서 역할을 추가해주세요.": "No roles yet. Add roles in the Teams tab.",
   "팀 관리로 가기": "Go to Teams",
   "빈{n}": "Open {n}",
   ", 빈자리 {n}곳": p => p.n==1?', 1 open slot':', {n} open slots',

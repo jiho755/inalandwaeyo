@@ -169,6 +169,12 @@ textarea{ min-height:6rem; resize:vertical; }
 .rolechips{ display:flex; flex-wrap:wrap; gap:0.375rem; margin-top:0.5rem; }
 .empty-state{ padding:1.75rem 0.5rem; text-align:center; color:var(--muted); }
 .empty-state .btn{ margin-top:0.75rem; }
+/* 팀원·역할이 없을 때: 문구는 화면 가운데, 버튼은 아래 */
+.fillv{ display:flex; flex-direction:column; min-height:calc(100dvh - max(44px,3.75rem) - env(safe-area-inset-bottom) - 3rem); }
+.empty-full{ flex:1; display:flex; flex-direction:column; justify-content:flex-end; }
+.empty-full .msg{ text-align:center; color:var(--muted); margin:0; padding:0 1rem; }
+.empty-full .btn{ width:100%; margin-top:1.5rem; }
+@media (min-height:520px){ .empty-full .msg{ position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(100% - 2rem, 30rem); } }
 .prow{ padding:0.625rem 0; border-top:1px solid var(--line); }
 .prow:first-child{ border-top:0; }
 .prow .src{ font-size:max(13px,0.8125rem); color:var(--muted); }
@@ -1203,7 +1209,10 @@ function viewPlan() {
   root.append(header(T('배정표')), teamPick());
   if (!st.roles.length || !st.members.length) {
     // 역할이나 팀원이 없으면 팀 관리로 가는 버튼만 보여요
-    root.append(h('div', { class: 'empty-state' }, h('button', { class: 'btn primary', fk: 'goteam', text: T('팀 관리로 가기'), onclick: () => { ui.peopleTeam = state.id; go('people'); } })));
+    root.classList.add('fillv');
+    root.append(h('div', { class: 'empty-full' },
+      h('p', { class: 'msg', text: !st.members.length ? T('팀원이 없어요. 팀 관리 탭에서 팀원을 추가해주세요.') : T('역할이 없어요. 팀 관리 탭에서 역할을 추가해주세요.') }),
+      h('button', { class: 'btn primary', fk: 'goteam', text: T('팀 관리로 가기'), onclick: () => { ui.peopleTeam = state.id; go('people'); } })));
     return root;
   }
   root.append(monthNav());
