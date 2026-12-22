@@ -1,5 +1,5 @@
 // 실제 기기 의견 1차: 임시 멤버, 복사/토스트, 다시 받기 없음, 달력, 칸 아래 오류, 포커스, 역할 기본값 등
-import { createTeam, addRole, closeDlg, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { createTeam, addRole, closeDlg, chromium, startServer, makeStore, device, ok, summary, answerOne } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(40); } return false; };
 const { srv, base } = await startServer();
@@ -19,7 +19,7 @@ const openTeam = async p => { await tab(p, '팀 관리'); if (!(await p.locator(
 const NAMES = ['김서연', '이도윤', '박지우', '최민준'];
 const sel = d => 'button[data-fk="cal:' + d + '"]';
 async function doShare(p) {
-  await p.locator('button[data-fk=share]').click();
+  await answerOne(p); await p.locator('button[data-fk=share]').click();
   await p.waitForSelector('dialog[open]');
   if ((await dlgText(p)).includes('그래도 공유할까요?')) { await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click(); await p.waitForSelector('dialog[open]:has-text("배정 결과를 공유해요")'); }
 }
@@ -66,14 +66,14 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   ok((await toastText(p)) === '', 'no toast for creating or autosave');
   await p.evaluate(() => window.__rota.runAuto()); await sleep(2200);
   ok((await toastText(p)) === '' && (await p.locator('#toast').innerText()) === '', 'no toast after an edit and its autosave (2.2 s)');
-  await p.locator('button[data-fk=share]').click();
+  await answerOne(p); await p.locator('button[data-fk=share]').click();
   if ((await dlgText(p)).includes('그래도')) await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click();
   ok(await until(async () => (await dlgText(p).catch(() => '')).includes('배정 결과를 공유해요')), 'share dialog opens');
   ok((await toastText(p)) === '배정 결과를 공유했어요', 'toast after sharing');
   await sleep(1900); ok((await toastText(p)) === '', 'toast is gone after ~1.5 s');
   await p.locator('dialog[open] button', { hasText: '닫기' }).click();
   await stubClip(p);
-  await p.locator('button[data-fk=share]').click();
+  await answerOne(p); await p.locator('button[data-fk=share]').click();
   await p.waitForSelector('dialog[open]');
   ok((await p.evaluate(() => window.__copied)) === null && (await toastText(p)) === '', 'clicking 배정결과 공유 copies nothing and shows no toast');
   await p.locator('dialog[open] button[data-fk=sharecopy]').click();

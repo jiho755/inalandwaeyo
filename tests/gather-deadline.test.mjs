@@ -1,4 +1,4 @@
-import { createTeam, addRole, closeDlg, setTeamName, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { createTeam, addRole, closeDlg, setTeamName, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary, answerOne } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(40); } return false; };
 const { srv, base } = await startServer();
@@ -51,7 +51,7 @@ async function leader(opts = {}) {
   ok((await p.locator('#tStart').count()) === 0, 'collapsed again after leaving the tab');
   // no weekday and no date -> open by default
   await p.locator('button[data-fk=gather]').click(); await p.locator('button[data-fk="wd:0"]').click();
-  await tab(p, '배정표'); ok((await main(p)).includes('일정 조율 탭에서 요일을 골라 주세요'), '배정표 empty state points to 일정 조율');
+  await tab(p, '배정표'); ok((await main(p)).includes('일정 조율 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해주세요.'), '배정표 empty state points to 일정 조율');
   await tab(p, '일정 조율');
   ok((await p.locator('#tStart').count()) === 1 && (await p.locator('#gsum').innerText()).startsWith('정해진 요일 없음'), 'open by default while no weekday and no date');
   // no members yet
@@ -125,7 +125,7 @@ async function leader(opts = {}) {
   ok((await p.locator('button[data-fk=nudge]').count()) === 0, 'nudge button gone once closed');
   // 공유한 뒤에는 답 다시 받기 단추도, 새 마감 창도 없어요
   await tab(p, '배정표'); await p.evaluate(() => window.__rota.runAuto());
-  await p.locator('button[data-fk=share]').click(); const ob = p.locator('dialog[open] button', { hasText: /^공유하기$/ }); if (await ob.count()) await ob.click();
+  await answerOne(p); await p.locator('button[data-fk=share]').click(); const ob = p.locator('dialog[open] button', { hasText: /^공유하기$/ }); if (await ob.count()) await ob.click();
   await until(async () => (await gs(p)).polls['2027-01'].status === 'confirmed'); await p.keyboard.press('Escape');
   ok((await p.locator('button[data-fk=reopen]').count()) === 0 && (await p.locator('#reopenDl').count()) === 0 && !(await main(p)).includes('답 다시 받기'), 'no reopen button or deadline dialog after sharing');
 }

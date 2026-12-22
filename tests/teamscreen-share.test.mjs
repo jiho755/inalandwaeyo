@@ -1,4 +1,4 @@
-import { createTeam, addRole, closeDlg, setTeamName, syncStatus, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { createTeam, addRole, closeDlg, setTeamName, syncStatus, chromium, startServer, makeStore, device, ok, summary, answerOne } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(40); } return false; };
 const { srv, base } = await startServer();
@@ -182,13 +182,13 @@ for (const w of [320, 360]) {
 { // (1) 예시 팀
   const { p } = await dev({ user: U }); await tab(p, '배정표');
   ok((await p.locator('button[data-fk=share]').innerText()).includes('배정결과 공유') && (await p.locator('button[data-fk=share] svg').count()) === 1 && (await p.locator('button', { hasText: '카톡용으로 복사' }).count()) === 0, 'share button: label and icon');
-  await p.locator('button[data-fk=share]').click();
+  await answerOne(p); await p.locator('button[data-fk=share]').click();
   ok((await main(p)).includes('예시 팀에서는 링크를 만들 수 없어요') && (await p.locator('dialog[open]').count()) === 0, 'sample team: plain message');
 }
 { // (2) 로그인 필요 -> 로그인 후 이어서
   const store = makeStore(); const { p } = await dev({ store });
   await createTeam(p, { name: '공유팀', roles: ['자막'], members: NAMES }); await tab(p, '배정표'); await p.evaluate(() => window.__rota.runAuto());
-  await p.locator('button[data-fk=share]').click();
+  await answerOne(p); await p.locator('button[data-fk=share]').click();
   ok((await dlgText(p)).includes('로그인이 필요해요') && store.calls === 0, 'not signed in: existing login prompt');
   await p.evaluate(() => { window.__nextSignIn = { uid: 'u1', email: 'leader@example.com' }; });
   await p.locator('dialog[open] button[data-fk=login-go]').click();
@@ -200,23 +200,23 @@ for (const w of [320, 360]) {
   const store = makeStore(); const { p } = await dev({ store, user: U });
   await createTeam(p, { name: '상태팀', roles: ['자막'], members: NAMES }); await tab(p, '배정표');
   // no link, empty plan -> vacancy confirm first
-  await p.locator('button[data-fk=share]').click();
+  await answerOne(p); await p.locator('button[data-fk=share]').click();
   ok((await dlgText(p)).includes('그래도 공유할까요?') && (await gs(p)).polls['2027-01'] === undefined, 'no link + vacancies: existing confirm first, nothing created yet');
   await closeDlg(p);
   await p.evaluate(() => window.__rota.runAuto());
   // failure: backend refuses
-  store.failNext = 'permission-denied'; await p.locator('button[data-fk=share]').click();
+  store.failNext = 'permission-denied'; await answerOne(p); await p.locator('button[data-fk=share]').click();
   ok(await until(async () => (await main(p)).includes('배정 결과를 공유하지 못했어요')) && (await gs(p)).polls['2027-01'] === undefined && !(await gs(p)).published['2027-01'], 'failure: message, no half-created link or publish');
   ok((await p.locator('dialog[open]').count()) === 0, 'no result dialog on failure');
   // success
-  await p.locator('button[data-fk=share]').click();
+  await answerOne(p); await p.locator('button[data-fk=share]').click();
   ok(await until(async () => (await dlgText(p).catch(() => '')).includes('배정 결과를 공유해요')), 'no link: created as confirmed, result dialog');
   const pid = (await gs(p)).polls['2027-01'].id; const text = await p.locator('dialog[open] .pre').innerText();
   ok(text === `[상태팀] 1월 배정이 나왔어요. 링크에서 내 날짜를 확인하고 달력에 넣어 주세요.\n${await p.evaluate(p2 => window.__rota.pollLink(p2), pid)}` && store.get('polls/' + pid).status === 'confirmed', 'result text', text);
   await closeDlg(p);
   // published + unchanged -> dialog again, text copied
   await p.evaluate(() => { window.__copied = null; });
-  await p.locator('button[data-fk=share]').click();
+  await answerOne(p); await p.locator('button[data-fk=share]').click();
   ok((await dlgText(p)).includes('배정 결과를 공유해요') && (await p.locator('dialog[open] .pre').innerText()) === text, 'published and unchanged: same dialog');
   await sleep(300); ok((await p.evaluate(() => window.__copied)) === null, 'opening the dialog copies nothing');
   await p.locator('dialog[open] button[data-fk=sharecopy]').click();
@@ -226,7 +226,7 @@ for (const w of [320, 360]) {
   // changed -> confirmation path, changed-people text
   await p.locator('button.slot').first().click(); await p.locator('dialog[open] .cand[aria-pressed=false]').first().click();
   ok((await main(p)).includes('공유한 배정과 달라요') && (await p.locator('button[data-fk=republish]').count()) === 1, 'changed: card shows changed people and 바뀐 배정 다시 공유');
-  await p.locator('button[data-fk=share]').click();
+  await answerOne(p); await p.locator('button[data-fk=share]').click();
   ok(await until(async () => { const d = await dlgText(p).catch(() => ''); return d.includes('그래도 공유할까요?') || d.includes('배정 결과를 공유해요'); }), 'changed: goes through the publish confirm / dialog');
   if ((await dlgText(p)).includes('그래도 공유할까요?')) await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click();
   ok(await until(async () => (await dlgText(p).catch(() => '')).includes('배정 결과를 공유해요')) && (await p.locator('dialog[open] .pre').innerText()).includes('배정이 바뀌었어요') && (await p.locator('dialog[open] .pre').innerText()).includes('바뀐 사람:'), 'changed: dialog text says 바뀌었어요 + 바뀐 사람');

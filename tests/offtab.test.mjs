@@ -1,4 +1,4 @@
-import { createTeam, addRole, closeDlg, setTeamName, setGather, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { createTeam, addRole, closeDlg, setTeamName, setGather, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary, answerOne } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -90,7 +90,7 @@ await lp.locator('button[data-fk=hand]').click(); await shot(lp, 'c-all-light');
 
 /* 3. 확정 */
 await tab(lp, '배정표'); await lp.evaluate(() => window.__rota.runAuto());
-await lp.locator('button[data-fk=share]').click();
+await answerOne(lp); await lp.locator('button[data-fk=share]').click();
 const dlg = await lp.locator('dialog[open] button', { hasText: '공유하기' }).count(); if (dlg) await lp.locator('dialog[open] button', { hasText: '공유하기' }).click();
 await until(async () => (await gs(lp)).polls['2027-01'].status === 'confirmed');
 if (await lp.locator('dialog[open]').count()) { console.log('DLG', (await lp.locator('dialog[open]').innerText()).slice(0,200).replace(/\n/g,' | ')); await lp.keyboard.press('Escape'); }

@@ -200,3 +200,9 @@ export async function addRole(p, name) {
 export async function closeDlg(p) {
   try { await p.waitForSelector('dialog[open]', { timeout: 3000 }); await p.keyboard.press('Escape'); await p.waitForSelector('dialog[open]', { state: 'detached', timeout: 2000 }).catch(() => {}); } catch (e) { /* no dialog */ }
 }
+
+// 배정결과 공유 버튼은 답을 하나라도 받은 달에만 보여요: 시험에서는 첫 팀원이 답한 것으로 해 두고 화면을 다시 그려요
+export async function answerOne(p) {
+  const need = await p.evaluate(() => { const R = window.__rota, s = R.getState(), m = s.month; if (!s.members.length || document.querySelector('button[data-fk=share]')) return false; s.answered[m] = [...new Set([...(s.answered[m] || []), s.members[0].id])]; return true; });
+  if (need) { const cur = p.locator('nav button[aria-current=page], nav button[aria-selected=true]'); await p.locator('nav button').nth(1).click(); await p.locator('nav button').nth(0).click(); }
+}

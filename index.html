@@ -1200,14 +1200,18 @@ function dayCard(st, d) {
 }
 function viewPlan() {
   const st = state, dates = monthDates(st, st.month), root = h('div');
-  root.append(header(T('배정표')), teamPick(), monthNav());
-  if (st.sample) root.append(h('div', { class: 'sample' }, h('span', { text: T('예시 팀이에요. 지우고 우리 팀으로 시작할 수 있어요.') }), h('button', { class: 'btn link', text: T('새로 시작'), fk: 'reset', onclick: askReset })));
+  root.append(header(T('배정표')), teamPick());
   if (!st.roles.length || !st.members.length) {
-    root.append(h('div', { class: 'empty-state' }, h('p', { text: T('역할과 팀원을 먼저 추가하면 배정표를 짤 수 있어요.') }), h('button', { class: 'btn ghost', text: T('팀 관리로 가기'), onclick: () => { ui.peopleTeam = state.id; go('people'); } })));
+    // 역할이나 팀원이 없으면 팀 관리로 가는 버튼만 보여요
+    root.append(h('div', { class: 'empty-state' }, h('button', { class: 'btn primary', fk: 'goteam', text: T('팀 관리로 가기'), onclick: () => { ui.peopleTeam = state.id; go('people'); } })));
+    return root;
   }
+  root.append(monthNav());
+  if (st.sample) root.append(h('div', { class: 'sample' }, h('span', { text: T('예시 팀이에요. 지우고 우리 팀으로 시작할 수 있어요.') }), h('button', { class: 'btn link', text: T('새로 시작'), fk: 'reset', onclick: askReset })));
+
   const sel = pickedDay(st, dates);
   const free = ui.pday && !dates.includes(ui.pday) && monthOf(ui.pday) === st.month ? ui.pday : null;   // 모이는 날이 아닌데 눌러 본 날
-  if (!dates.length) root.append(h('div', { class: 'empty-state' }, h('p', { text: T('이 달에는 정한 날짜가 없어요. 달력에서 날을 눌러 추가하거나 일정 조율 탭에서 요일을 골라 주세요.') })));
+  if (!dates.length) root.append(h('div', { class: 'empty-state' }, h('p', {}, T('이 달에는 정한 날짜가 없어요.'), h('br'), T('일정 조율 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해주세요.'))));
   {
     root.append(calGrid(st.month, d => {
       const n = +d.slice(8);
@@ -1234,7 +1238,9 @@ function viewPlan() {
     sel && dates.includes(sel) && st.roles.some(r => needFor(st, sel, r) > 0 && getSlots(st, sel, r).some(x => x.m == null))
       ? h('button', { class: 'btn ghost sm', fk: 'dayauto', onclick: () => runDayAuto(sel) }, icon('run', 'sm'), T('이 날 자동으로 채우기')) : null));
   root.append(h('p', { class: 'note' + (ui.attn && ui.note ? ' attn' : ''), role: 'status', 'aria-live': 'polite', text: ui.note }));
-  root.append(h('button', { class: 'btn primary', style: 'margin-top:12px', fk: 'share', disabled: live.busy ? true : null, onclick: shareResult }, icon('share'), T('배정결과 공유')));
+  // 배정결과 공유는 일정 조율에서 답을 하나라도 받았거나 이미 공유한 달에만 보여요
+  const canShare = dates.length && (st.members.some(m => isAnswered(st, m.id, st.month)) || st.published[st.month] || (st.polls[st.month] && st.polls[st.month].status === 'confirmed'));
+  if (canShare) root.append(h('button', { class: 'btn primary', style: 'margin-top:12px', fk: 'share', disabled: live.busy ? true : null, onclick: shareResult }, icon('share'), T('배정결과 공유')));
   root.append(planPollBar());
   return root;
 }

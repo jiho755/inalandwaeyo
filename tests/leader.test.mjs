@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import { answerOne } from './harness.mjs';
 const require = createRequire('/opt/npm-tools/node_modules/');
 const { chromium } = require('playwright');
 
@@ -224,7 +225,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
 
   // 배정결과 공유 on the sample team: plain message, no dialog, old text copy gone
   ok((await page.locator('button', { hasText: '카톡용으로 복사' }).count()) === 0 && (await page.locator('button[data-fk=share]').innerText()).includes('배정결과 공유') && (await page.evaluate(() => !('buildText' in window.__rota))), 'old plain-text copy removed, share button present');
-  await page.locator('button[data-fk=share]').click();
+  await answerOne(page); await page.locator('button[data-fk=share]').click();
   ok((await text(page, '.note')).includes('예시 팀에서는 링크를 만들 수 없어요') && (await page.locator('dialog[open]').count()) === 0, 'share on the sample team: plain message only');
 
   // off tab: removed items are gone; status, deadline labels, undo

@@ -1,6 +1,6 @@
 // 설정 2차: 화면 모드, 글자 크기, 시작 화면, 언어(영어), 앱 잠금, 계정 삭제, 정보 페이지
 import fs from 'node:fs';
-import { createTeam, closeDlg, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { createTeam, closeDlg, chromium, startServer, makeStore, device, ok, summary, answerOne } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(40); } return false; };
 const { srv, base } = await startServer();
@@ -133,7 +133,7 @@ async function hangulScan(p, where, allowed = []) {
   await p.locator('button[data-fk="cal:2027-01-03"]').click(); await sleep(100);
   await p.locator('button.slot').first().click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'slot dialog', A); await closeDlg(p);
   const adj = p.locator('button[data-fk^="adj"]'); if (await adj.count()) { await adj.first().click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'adjust dialog', A); await closeDlg(p); }
-  await p.locator('button[data-fk=share]').click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'share dialog', A); await closeDlg(p);
+  await answerOne(p); await p.locator('button[data-fk=share]').click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'share dialog', A); await closeDlg(p);
   await p.screenshot({ path: SHOT + 'plan-en.png' });
   await tab(p, 'Availability'); await sleep(120); await hangulScan(p, 'off days', A);
   const first = p.locator('button[data-fk^="who:"]'); if (await first.count()) { await first.first().click(); await sleep(100); await hangulScan(p, 'off days member', A); }

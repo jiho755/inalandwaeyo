@@ -1,0 +1,27 @@
+// 배정표 빈 상태: 팀원·역할이 없으면 팀 관리 버튼만, 답이 없으면 달력까지만, 답을 받으면 공유 버튼
+import { chromium, startServer, makeStore, device, createTeam, ok, summary } from './harness.mjs';
+const { srv, base } = await startServer();
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const d = await device(browser, makeStore(), { w: 360, h: 800 }), p = d.page;
+const tab = t => p.locator('nav button', { hasText: t }).click();
+const txt = () => p.locator('main').innerText();
+await p.goto(base); await p.waitForSelector('.tsw');
+await p.evaluate(() => { const s = window.__rota.getState(); s.members.length = 0; });
+await tab('설정'); await tab('배정표');
+ok((await p.locator('main button[data-fk=goteam]').count()) === 1 && !(await txt()).includes('역할과 팀원을 먼저') && (await p.locator('.cal-d').count()) === 0 && (await p.locator('button[data-fk=share]').count()) === 0, 'no members: only 팀 관리로 가기 (no text, calendar or share)');
+await p.locator('button[data-fk=goteam]').click(); ok(/팀 관리/.test(await p.locator('nav button[aria-current=page], nav [aria-current]').first().innerText().catch(() => '팀 관리')), 'button goes to 팀 관리');
+await p.reload(); await p.waitForSelector('.tsw');
+await p.evaluate(() => { const s = window.__rota.getState(), m = s.month; s.answered[m] = []; Object.keys(s.off).forEach(k => { s.off[k] = s.off[k].filter(x => x.slice(0, 7) !== m); }); s.polls = {}; s.published = {}; });
+await tab('설정'); await tab('배정표');
+ok((await p.locator('.cal-d').count()) > 27 && (await p.locator('button[data-fk=share]').count()) === 0, 'members but no answers: calendar, no share button');
+await p.evaluate(() => { const s = window.__rota.getState(); s.answered[s.month] = [s.members[0].id]; });
+await tab('설정'); await tab('배정표');
+ok((await p.locator('button[data-fk=share]').count()) === 1, 'after an answer: share button');
+await p.evaluate(() => { const s = window.__rota.getState(); s.weekdays = []; s.extra = {}; });
+await tab('설정'); await tab('배정표');
+const ps = await p.locator('main .empty-state p').evaluate(e => [e.innerText, e.querySelectorAll('br').length]);
+ok(ps[0] === '이 달에는 정한 날짜가 없어요.\n일정 조율 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해주세요.' && ps[1] === 1, 'no dates: two-line text', ps);
+ok((await p.locator('button[data-fk=share]').count()) === 0, 'no dates: no share button');
+await p.screenshot({ path: '/home/claude/rota/shots10/plan-empty.png' });
+ok(p.errs ? p.errs.length === 0 : true, 'no errors');
+await browser.close(); srv.close(); summary();

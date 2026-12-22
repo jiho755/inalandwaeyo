@@ -1,4 +1,4 @@
-import { closeDlg, createTeam, addRole, setTeamName, setGather, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { closeDlg, createTeam, addRole, setTeamName, setGather, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary, answerOne } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -150,7 +150,7 @@ ok((await lp.locator('button[data-fk^="pign:"]').count()) === 0, 'ignore removes
 
 /* ===== 9. 배정 확정 -> 팀원이 내 날짜를 본다 ===== */
 await tab(lp, '배정표'); await lp.evaluate(() => window.__rota.runAuto());
-await lp.locator('button[data-fk=share]').click();
+await answerOne(lp); await lp.locator('button[data-fk=share]').click();
 await lp.waitForSelector('dialog[open]'); const vac1 = (await lp.locator('dialog[open]').innerText()).includes('그래도 공유할까요?');
 await lp.waitForSelector('dialog[open]:has-text("배정 결과를 공유해요")');
 ok(store.get('polls/' + pid).status === 'confirmed', 'poll confirmed');
