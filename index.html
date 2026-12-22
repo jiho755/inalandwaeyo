@@ -2692,7 +2692,8 @@ function linkSection() {
   const countLines = () => [h('p', { style: 'margin-top:8px' + '', text: T('{total}명 중 {n}명 답했어요', { total: st.members.length, n: done.length }) }), un.length ? h('p', { class: 'hint attn', text: T('아직 안 한 사람: {names}', { names: un.map(m => m.name).join(', ') }) }) : h('p', { class: 'hint', text: T('모두 답했어요.') })];
   if (!p) {
     if (done.length) sec.append(...countLines());
-    sec.append(h('p', { class: 'hint', style: 'margin-top:8px', text: T('링크를 단톡방에 보내면 팀원이 달력에서 안 되는 날을 눌러 답해요.') }));
+    // 안내 문구와 링크 만들기 버튼은 한 묶음으로, 위 내용과는 두 배(8px → 16px) 띄워요
+    sec.append(h('p', { class: 'hint', style: 'margin-top:16px', text: T('링크를 단톡방에 보내면 팀원이 달력에서 안 되는 날을 눌러 답해요.') }));
     if (st.sample) sec.append(h('p', { class: 'hint attn', style: 'margin-top:6px', text: T('예시 팀에서는 링크를 만들 수 없어요. 새로 시작해서 우리 팀을 만든 뒤에 눌러 주세요.') }));
     sec.append(h('button', { class: 'btn fill wide', style: 'margin-top:8px', fk: 'mklink', disabled: st.sample || live.busy ? true : null, text: live.busy ? T('만드는 중이에요') : T('링크 만들기'), onclick: createPoll }));
     return sec;
