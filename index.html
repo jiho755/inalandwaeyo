@@ -1216,7 +1216,7 @@ function viewPlan() {
     root.classList.add('fillv');
     root.append(h('div', { class: 'empty-full' },
       h('p', { class: 'msg', text: !st.members.length ? T('팀원이 없어요. 팀 관리 탭에서 팀원을 추가해주세요.') : T('역할이 없어요. 팀 관리 탭에서 역할을 추가해주세요.') }),
-      h('button', { class: 'btn primary', fk: 'goteam', text: T('팀 관리로 가기'), onclick: () => { ui.peopleTeam = state.id; go('people'); } })));
+      h('button', { class: 'btn primary', fk: 'goteam', text: T('팀 관리 이동'), onclick: () => { ui.peopleTeam = state.id; go('people'); } })));
     return root;
   }
   root.append(monthNav());
@@ -1284,11 +1284,11 @@ function viewOff() {
   const st = state, dates = monthDates(st, st.month), root = h('div');
   root.append(header(T('일정 조율')), teamPick());
   if (!st.members.length) {
-    // 배정표와 같아요: 문구는 화면 가운데, 팀 관리로 가기는 아래
+    // 배정표와 같아요: 문구는 화면 가운데, 팀 관리 이동는 아래
     root.classList.add('fillv');
     root.append(h('div', { class: 'empty-full' },
       h('p', { class: 'msg', text: T('팀원이 없어요. 팀 관리 탭에서 팀원을 추가해주세요.') }),
-      h('button', { class: 'btn primary', fk: 'goteam', text: T('팀 관리로 가기'), onclick: () => { ui.peopleTeam = state.id; go('people'); } })));
+      h('button', { class: 'btn primary', fk: 'goteam', text: T('팀 관리 이동'), onclick: () => { ui.peopleTeam = state.id; go('people'); } })));
     return root;
   }
   root.append(monthNav(), gatherSection());
@@ -2713,7 +2713,7 @@ function viewPeople() {
       roleText && roleText.length <= 30 ? h('span', { class: 'hint', text: T('역할 {roles}', { roles: roleText }) }) : null);
     root.append(card);
   });
-  // 팀 추가 버튼은 다른 탭의 '팀 관리로 가기'처럼 화면 아래에 둬요 (팀이 많으면 목록 끝에)
+  // 팀 추가 버튼은 다른 탭의 '팀 관리 이동'처럼 화면 아래에 둬요 (팀이 많으면 목록 끝에)
   root.classList.add('fillv');
   root.append(h('div', { class: 'bottom-act' },
     ui.tnote ? h('p', { class: 'note', role: 'status', text: ui.tnote }) : null,
