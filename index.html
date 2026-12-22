@@ -95,6 +95,7 @@ svg.ic.sm{ width:1rem; height:1rem; }
 .chead{ display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin:-4px -8px 0.25rem 0; }
 .chead h3{ font-size:1.0625rem; font-weight:600; }
 .dlab{ white-space:nowrap; }
+#dlgTitle:focus{ outline:none; }
 .dow{ display:inline-block; font-size:max(13px,0.8125rem); font-weight:500; color:var(--plum); background:var(--plum-soft); border-radius:0.5rem; padding:0 0.5rem; margin-left:0.25rem; line-height:1.375rem; }
 /* 일요일 날짜는 달력의 일요일과 같은 빨간색 (고른 버튼 안에서는 달력처럼 버튼 글자색) */
 .sun,.sumrow .d.sun,.dbtn .a.sun{ color:light-dark(#b3261e,#ff9d94); }
@@ -204,6 +205,9 @@ nav.tabs{
 #toast.on{ opacity:1; }
 .ferr{ font-size:max(13px,0.875rem); color:var(--acc-ink); background:var(--acc-bg); border-radius:0.625rem; padding:0.375rem 0.75rem; margin-top:0.375rem; }
 .ferr:empty{ display:none; }
+.dlg-form{ display:grid; gap:20px; padding-bottom:24px; }  /* 아래 버튼과는 12px → 36px */
+.fgrp{ display:grid; gap:6px; }
+.fgrp > .ferr, .fgrp > .fld, .fgrp > .pick{ margin:0; }
 input[aria-invalid=true],textarea[aria-invalid=true]{ border-color:var(--acc-line); }
 .cal{ margin-top:0.75rem; }
 .cal-h,.cal-g{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; }
@@ -956,7 +960,8 @@ function openDlg(title, body, acts) {
   ferr.id = null; ferr.text = ''; dlg.classList.remove('cal-dlg');
   const ae = document.activeElement;
   if (!dlg.open) dlgFk = ae && ae.dataset ? ae.dataset.fk : null;
-  dlg.replaceChildren(h('div', { class: 'dlg-in' }, h('h2', { id: 'dlgTitle', text: title }), body, acts ? h('div', { class: 'dlg-acts' }, acts) : null));
+  // 팝업을 열 때 입력칸에 바로 포커스를 주지 않아요(키보드가 저절로 올라오지 않게). 제목에 포커스를 둬요
+  dlg.replaceChildren(h('div', { class: 'dlg-in' }, h('h2', { id: 'dlgTitle', tabindex: '-1', autofocus: true, text: title }), body, acts ? h('div', { class: 'dlg-acts' }, acts) : null));
   if (!dlg.open) dlg.showModal();
 }
 function closeDlg() { if (dlg.open && !del.busy) dlg.close(); }
@@ -2799,7 +2804,6 @@ function askBulk(st, onNames) {
       const l = bulk.value.split(/[\n,，、]+/).map(x => x.trim()).filter(Boolean);
       if (!l.length) { setFieldErr('bulk', T('이름을 하나 이상 적어 주세요. 줄바꿈이나 쉼표로 나눠요.')); return; }
       closeDlg(); if (onNames) onNames(l); else addNames(st, l); } })]);
-  setTimeout(() => bulk.focus(), 30);
 }
 function viewTeamMembers(st) {
   const root = h('div');
@@ -2889,11 +2893,12 @@ function askTemp(st, month, edit) {
   const dwrap = h('div', { class: 'pick', id: 'tmpDates', role: 'group', 'aria-label': T('오는 날') }, ...dates.map(d => chip(dsel, d, dateEl(d), 'td:' + d)));
   const rwrap = h('div', { class: 'pick', id: 'tmpRoles', role: 'group', 'aria-label': T('맡을 역할') }, ...st.roles.map(r => chip(rsel, r.id, r.name, 'tr:' + r.id)));
   const past = edit ? [] : pastTempNames(st, month);
-  const body = h('div', { style: 'display:grid;gap:10px' }, h('p', { class: 'hint', text: T('{month} 한 달만 쓰는 사람이에요. 다음 달에는 이어지지 않아요.', { month: labelM(month) }) }), h('label', { class: 'fld', for: 'tmpName', text: T('이름') }), name,
-    past.length ? h('div', {}, h('p', { class: 'hint', text: T('지난 임시 멤버') }), h('div', { class: 'pick' }, ...past.map(n => h('button', { class: 'chip', text: n, fk: 'tpast:' + n, onclick: () => { name.value = n; } })))) : null,
+  // 항목 이름은 자기 값 바로 위에 붙이고(6px), 항목끼리는 더 띄워요(20px)
+  const grp = (...kids) => h('div', { class: 'fgrp' }, ...kids);
+  const body = h('div', { class: 'dlg-form' }, h('p', { class: 'hint', text: T('{month} 한 달만 쓰는 사람이에요. 다음 달에는 이어지지 않아요.', { month: labelM(month) }) }), grp(h('label', { class: 'fld', for: 'tmpName', text: T('이름') }), name, errBox('tmpName'),
+    past.length ? h('div', {}, h('p', { class: 'hint', text: T('지난 임시 멤버') }), h('div', { class: 'pick' }, ...past.map(n => h('button', { class: 'chip', text: n, fk: 'tpast:' + n, onclick: () => { name.value = n; } })))) : null),
     edit ? h('div', { class: 'row' }, h('button', { class: 'btn ghost danger', style: 'flex:1', fk: 'tdel', text: T('삭제'), onclick: () => { closeDlg(); askDeleteTemp(st, edit); } }), h('button', { class: 'btn ghost', style: 'flex:1', fk: 'tpromote', text: T('정식 팀원으로 바꾸기'), onclick: () => { closeDlg(); askPromote(st, edit); } })) : null,
-    h('p', { class: 'fld', text: T('오는 날') }), dates.length ? dwrap : h('p', { class: 'hint', text: T('이 달에는 정한 날짜가 없어요.') }), errBox('tmpDates'), h('p', { class: 'fld', text: T('맡을 역할') }), st.roles.length ? rwrap : h('p', { class: 'hint', text: T('팀 관리의 역할에서 먼저 역할을 만들어 주세요.') }), errBox('tmpRoles'));
-  body.insertBefore(errBox('tmpName'), name.nextSibling);
+    grp(h('p', { class: 'fld', text: T('오는 날') }), dates.length ? dwrap : h('p', { class: 'hint', text: T('이 달에는 정한 날짜가 없어요.') }), errBox('tmpDates')), grp(h('p', { class: 'fld', text: T('맡을 역할') }), st.roles.length ? rwrap : h('p', { class: 'hint', text: T('팀 관리의 역할에서 먼저 역할을 만들어 주세요.') }), errBox('tmpRoles')));
   openDlg(edit ? T('임시 멤버 고치기') : T('임시 멤버 추가'), body, [h('button', { class: 'btn ghost', text: T('취소'), onclick: closeDlg }), h('button', { class: 'btn fill', fk: 'tmp-ok', text: edit ? T('저장') : T('추가'), onclick: () => {
     const v = name.value.trim().slice(0, 20);
     if (!v) { setFieldErr('tmpName', T('이름을 적어 주세요.')); return; }
@@ -2907,7 +2912,6 @@ function askTemp(st, month, edit) {
       else s.temps.push({ id: 'tmp_' + randomAlnum(12), name: v, month, dates: [...dsel].sort(), roleIds: [...rsel] });
     });
   } })]);
-  setTimeout(() => name.focus(), 30);
 }
 function askDeleteTemp(st, t) {
   let n = 0; Object.keys(st.plan).forEach(d => Object.keys(st.plan[d]).forEach(rid => st.plan[d][rid].forEach(sl => { if (sl.m === t.id) n++; })));
@@ -2964,7 +2968,6 @@ function askTempForSlot(date, role, idx) {
   };
   name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go2(); } });
   openDlg(T('임시 멤버 넣기'), body, [h('button', { class: 'btn ghost', text: T('취소'), onclick: closeDlg }), h('button', { class: 'btn fill', fk: 'tmpslot-ok', text: T('넣기'), onclick: go2 })]);
-  setTimeout(() => name.focus(), 30);
 }
 
 /* ---------- shell ---------- */

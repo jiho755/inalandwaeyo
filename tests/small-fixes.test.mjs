@@ -67,4 +67,13 @@ ok(!(await main()).includes('켜 두면 앱을 열 때'), 'no lock hint when off
   ok(!m.page.errs.filter(e => !/403|Failed to load/.test(e)).length, 'no errors on touch', m.page.errs);
   await m.ctx.close();
 }
+// 팝업: 입력칸에 자동 포커스 없음, 임시 멤버 창 간격
+await p.evaluate(() => { const s = window.__rota.getState(); s.temps.push({ id: 'tmp_qqqqqqqqqqqq', name: '손님9', month: s.month, dates: [], roleIds: [s.roles[0].id] }); });
+await nav(p, '설정'); await nav(p, '팀 관리');
+if (await p.locator('.tcard').count()) await p.locator('.tcard').first().click();
+await p.locator('button[data-fk="tedit:tmp_qqqqqqqqqqqq"]').click(); await p.waitForTimeout(300);
+ok(await p.evaluate(() => !/INPUT|TEXTAREA/.test(document.activeElement.tagName)), 'popup opens without focusing an input');
+const gp = await p.evaluate(() => { const f = [...document.querySelectorAll('.dlg-in .fld')], last = [...document.querySelectorAll('.dlg-in .pick')].pop(), acts = document.querySelector('.dlg-acts'); const lab = f.find(e => e.textContent === '오는 날'), pick = document.querySelector('#tmpDates'); return [pick.getBoundingClientRect().top - lab.getBoundingClientRect().bottom, acts.getBoundingClientRect().top - last.getBoundingClientRect().bottom]; });
+ok(gp[0] <= 8 && Math.abs(gp[1] - 36) <= 1, 'temp dialog: label close to its value, buttons 36px below', gp);
+await p.keyboard.press('Escape');
 summary(); await browser.close(); srv.close();
