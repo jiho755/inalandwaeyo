@@ -12,6 +12,12 @@ object UrlPolicy {
 
     enum class Decision { STAY, EXTERNAL, IGNORE }
 
+    /** 알림이 열어 달라고 할 수 있는 탭. 그 밖의 값은 무시해요. */
+    fun noticeTab(tab: String?): String? = if (tab == "off") tab else null
+
+    /** 처음 열 주소. 알림으로 열었으면 웹이 그 탭을 열도록 알려 줘요. */
+    fun startUrl(tab: String?): String = noticeTab(tab)?.let { "$START_URL#tab=$it" } ?: START_URL
+
     private val externalSchemes = setOf("http", "https", "mailto", "tel")
 
     fun decide(url: String?): Decision {

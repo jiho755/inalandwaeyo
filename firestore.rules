@@ -64,5 +64,17 @@ service cloud.firestore {
         allow delete: if leader() && poll().owner == request.auth.uid;
       }
     }
+
+    // 팀장 폰의 알림 토큰. 읽기는 서버(Cloud Functions)만 해요.
+    match /pushTokens/{uid}/tokens/{tokenId} {
+      allow create, update: if leader() && request.auth.uid == uid
+        && tokenId.matches('^[A-Za-z0-9_-]{16,64}$')
+        && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+        && request.resource.data.token is string
+        && request.resource.data.token.size() < 4096
+        && request.resource.data.platform in ['android']
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if leader() && request.auth.uid == uid;
+    }
   }
 }

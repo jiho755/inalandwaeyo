@@ -43,6 +43,7 @@ html[lang=en] hr.sep{ display:none; }
 <li>팀장(로그인한 이용자): 구글 계정의 이메일 주소와 Firebase 사용자 식별번호(UID)</li>
 <li>팀장이 입력한 자료: 팀 이름, 팀원 이름, 역할, 배정 날짜와 배정표, 못 하는 날, 모이는 장소와 시간</li>
 <li>팀원이 링크로 보낸 답: 팀원이 고른 이름, 안 되는 날짜, 답한 시각</li>
+<li>안드로이드 앱에서 로그인한 팀장: 답 알림을 보내기 위한 기기 푸시 토큰</li>
 <li>이 기기에만 저장되는 설정: 화면 모드, 글자 크기, 시작 화면, 언어, 앱 잠금 비밀번호 확인값(비밀번호 자체는 저장하지 않아요). 이 설정은 서버로 보내지 않아요.</li>
 </ul>
 <p>로그인하지 않고 쓰면 자료는 이 기기에만 저장되고 서버로 보내지 않아요. 광고, 행동 분석(애널리틱스), 추적 도구는 쓰지 않아요.</p>
@@ -50,12 +51,13 @@ html[lang=en] hr.sep{ display:none; }
 <ul>
 <li>로그인한 계정에 팀 자료를 저장하고 여러 기기에서 이어서 쓰기</li>
 <li>링크를 통해 팀원의 못 하는 날 답을 받고 배정 결과를 보여 주기</li>
+<li>팀원이 모두 답하면 팀장에게 알림 보내기</li>
 <li>문의에 답하고 서비스 오류를 바로잡기</li>
 </ul>
 <h2>4. 보관 위치와 맡기는 곳</h2>
-<p>자료는 Google LLC의 Firebase(Cloud Firestore, Firebase Authentication)에 저장돼요. Google은 운영자의 위탁을 받아 저장과 인증을 처리해요. 서버는 Google Cloud 리전에 있고 대한민국 밖에 있을 수 있어요. 운영자는 자료를 판매하거나 광고 목적으로 제3자에게 제공하지 않아요.</p>
+<p>자료는 Google LLC의 Firebase(Cloud Firestore, Firebase Authentication)에 저장돼요. 답 알림은 Firebase Cloud Messaging으로 보내요. Google은 운영자의 위탁을 받아 저장, 인증, 알림 전송을 처리해요. 서버는 Google Cloud 리전에 있고 대한민국 밖에 있을 수 있어요. 운영자는 자료를 판매하거나 광고 목적으로 제3자에게 제공하지 않아요.</p>
 <h2>5. 보관 기간</h2>
-<p>팀장이 링크, 팀, 계정을 지울 때까지 보관해요. 링크를 지우면 그 링크로 받은 답도 함께 지워지고, 계정을 삭제하면 그 계정의 팀 자료, 링크, 받은 답, 로그인 계정이 모두 지워져요.</p>
+<p>팀장이 링크, 팀, 계정을 지울 때까지 보관해요. 링크를 지우면 그 링크로 받은 답도 함께 지워지고, 계정을 삭제하면 그 계정의 팀 자료, 링크, 받은 답, 로그인 계정이 모두 지워져요. 기기 푸시 토큰은 로그아웃하거나 계정을 삭제하면 지워요.</p>
 <h2>6. 삭제하는 방법</h2>
 <ul>
 <li>팀장: 앱의 설정 &gt; 계정 &gt; 계정 삭제에서 직접 삭제할 수 있어요. 자세한 안내는 <a href="delete-account.html">계정 삭제 안내</a>를 봐 주세요.</li>
@@ -71,7 +73,7 @@ html[lang=en] hr.sep{ display:none; }
 <p>자료는 암호화된 연결로 주고받고, 계정별로 접근 권한을 나눠 다른 사람이 읽거나 고치지 못하게 해요. 다만 인터넷에서 완전히 안전한 방법은 없어요.</p>
 <h2>11. 방침이 바뀔 때</h2>
 <p>내용이 바뀌면 앱 안이나 이 페이지에 먼저 알려요.</p>
-<p class="foot">시행일 2026년 12월 21일</p>
+<p class="foot">시행일 2026년 12월 23일</p>
 </section>
 <hr class="sep">
 <section class="en" lang="en">
@@ -84,6 +86,7 @@ html[lang=en] hr.sep{ display:none; }
 <li>Leaders (signed-in users): the email address of the Google account and the Firebase user ID (UID)</li>
 <li>Data a leader enters: team names, member names, roles, assignment dates and schedules, off days, meeting places and times</li>
 <li>Answers members send through a link: the name they chose, the dates they can't make it, and the time they answered</li>
+<li>Leaders signed in on the Android app: a device push token, used to send answer notifications</li>
 <li>Settings kept only on your device: theme, text size, start screen, language, and a verification value for the app lock PIN (the PIN itself is never stored). These are not sent to our servers.</li>
 </ul>
 <p>If you use the Service without signing in, your data stays on your device and is not sent to a server. We do not use ads, analytics, or tracking tools.</p>
@@ -91,12 +94,13 @@ html[lang=en] hr.sep{ display:none; }
 <ul>
 <li>To save team data to the signed-in account and continue on other devices</li>
 <li>To collect members' off-day answers through a link and show the schedule</li>
+<li>To notify the leader when every member has answered</li>
 <li>To answer inquiries and fix problems</li>
 </ul>
 <h2>4. Where it is stored and who processes it</h2>
-<p>Data is stored in Google LLC's Firebase (Cloud Firestore and Firebase Authentication). Google processes storage and authentication on our behalf. Servers are in a Google Cloud region and may be outside South Korea. We do not sell data or give it to third parties for advertising.</p>
+<p>Data is stored in Google LLC's Firebase (Cloud Firestore and Firebase Authentication). Answer notifications are sent through Firebase Cloud Messaging. Google processes storage, authentication, and notification delivery on our behalf. Servers are in a Google Cloud region and may be outside South Korea. We do not sell data or give it to third parties for advertising.</p>
 <h2>5. Retention</h2>
-<p>We keep data until the leader deletes the link, the team, or the account. Deleting a link also deletes the answers received through it. Deleting an account deletes that account's team data, links, received answers, and the sign-in account.</p>
+<p>We keep data until the leader deletes the link, the team, or the account. Deleting a link also deletes the answers received through it. Deleting an account deletes that account's team data, links, received answers, and the sign-in account. The device push token is deleted when you log out or delete the account.</p>
 <h2>6. How to delete</h2>
 <ul>
 <li>Leaders: delete the account yourself in the app under Settings &gt; Account &gt; Delete account. See <a href="delete-account.html?lang=en">Account deletion</a>.</li>
@@ -112,7 +116,7 @@ html[lang=en] hr.sep{ display:none; }
 <p>Data is sent over encrypted connections, and access is separated by account so others cannot read or change it. No method on the internet is completely secure, though.</p>
 <h2>11. Changes</h2>
 <p>If this policy changes, we will tell you in the app or on this page first.</p>
-<p class="foot">Effective December 21, 2026</p>
+<p class="foot">Effective December 23, 2026</p>
 </section>
 
 </main>

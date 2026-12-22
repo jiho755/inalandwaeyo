@@ -16,6 +16,12 @@ sealed class BridgeRequest {
 
     /** 상태 표시줄 글자색을 앱 화면 모드에 맞춰요. mode 는 system, light, dark. */
     data class Theme(override val id: String, val mode: String) : BridgeRequest()
+
+    /** 답 알림을 받을 이 기기의 토큰. */
+    data class PushToken(override val id: String) : BridgeRequest()
+
+    /** 알림 허용 묻기. */
+    data class PushPermission(override val id: String) : BridgeRequest()
 }
 
 sealed class ParseResult {
@@ -66,6 +72,8 @@ object BridgeMessage {
                 val m = o.opt("mode") as? String
                 if (m == "system" || m == "light" || m == "dark") ParseResult.Ok(BridgeRequest.Theme(id, m)) else ParseResult.Invalid(id)
             }
+            "pushToken" -> ParseResult.Ok(BridgeRequest.PushToken(id))
+            "pushPermission" -> ParseResult.Ok(BridgeRequest.PushPermission(id))
             else -> ParseResult.Invalid(id)
         }
     }
@@ -76,6 +84,16 @@ object BridgeMessage {
         if (available != null) o.put("available", available)
         return o.toString()
     }
+
+    /** 토큰이 없으면 `token: null` 과 이유를 담아요. */
+    fun tokenReply(id: String, token: String?, reason: String = "unavailable"): String {
+        val o = JSONObject().put("id", id).put("ok", true)
+        if (token != null) o.put("token", token) else o.put("token", JSONObject.NULL).put("reason", reason)
+        return o.toString()
+    }
+
+    fun grantedReply(id: String, granted: Boolean): String =
+        JSONObject().put("id", id).put("ok", true).put("granted", granted).toString()
 
     fun failReply(id: String, code: String): String =
         JSONObject().put("id", id).put("ok", false).put("code", code).toString()

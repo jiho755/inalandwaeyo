@@ -78,4 +78,11 @@ class UrlPolicyTest {
         assertFalse(UrlPolicy.isAppPage("https://jiho755.github.io/mateunjari/r/"))
         assertFalse(UrlPolicy.isAppPage(null))
     }
+
+    @Test fun noticeTabAddsHashOnlyForKnownTab() {
+        assertEquals(UrlPolicy.START_URL + "#tab=off", UrlPolicy.startUrl("off"))
+        assertEquals(UrlPolicy.START_URL, UrlPolicy.startUrl(null))
+        assertEquals(UrlPolicy.START_URL, UrlPolicy.startUrl("x\"><"))
+        assertEquals(UrlPolicy.Decision.STAY, UrlPolicy.decide(UrlPolicy.startUrl("off")))
+    }
 }

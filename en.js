@@ -487,4 +487,5 @@ window.ROTA_EN = {
   "정식 팀원과 이름이 같아요. 팀원 목록에서 골라 주세요.": "Same name as a regular member. Pick from the member list.",
   "넣기": "Add",
   '이날안돼요': "Can't Make It",
+  '팀원이 모두 답했어요': 'Everyone has answered',
 };

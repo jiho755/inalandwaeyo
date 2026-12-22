@@ -1,4 +1,5 @@
 // 안드로이드 앱 연결(MateunjariNative)을 가짜로 만들어 확인해요. 브라우저에서는 달라지는 게 없어야 해요.
+import crypto from 'node:crypto';
 import { createTeam, closeDlg, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(40); } return false; };
@@ -21,7 +22,7 @@ async function dev(o = {}) {
   if (id !== null) await d.ctx.route(base, r => r.fetch().then(res => res.text().then(t => r.fulfill({ response: res, body: t.replace(/const WEB_CLIENT_ID = '[^']*';/, "const WEB_CLIENT_ID = '" + id + "';") }))));
   const p = d.page; await p.goto(base); await p.waitForSelector('.sample'); return { store, p };
 }
-const log = p => p.evaluate(() => window.__nlog.filter(x => x.op !== 'theme' && x.op !== 'biometric'));   // 시작할 때 나가는 theme, biometric(available)은 따로 봐요
+const log = p => p.evaluate(() => window.__nlog.filter(x => x.op !== 'theme' && x.op !== 'biometric' && x.op !== 'pushToken'));   // 시작할 때 나가는 theme, biometric(available)은 따로 봐요
 const allLog = p => p.evaluate(() => window.__nlog);
 const reply = (p, fn) => p.evaluate(f => { window.__nreply = new Function('d', 'return (' + f + ')(d)'); }, fn.toString());
 const note = p => p.locator('main').innerText();
@@ -136,5 +137,84 @@ for (const [code, text] of [['cancelled', '로그인을 취소했어요'], ['no-
   const { p: a } = await dev({ native: false, ua: 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/120 Mobile MateunjariApp/1.0' });
   await tab(a, '설정'); await a.evaluate(() => { window.__nextSignIn = { uid: 'u8', email: 'a@b.c' }; }); await a.locator('button[data-fk=signin]').click();
   ok(await until(() => a.evaluate(() => !!window.__rota.sync.user)), 'our own app UA is not treated as an in-app browser');
+}
+/* 5. 답 알림: 토큰 저장/삭제, 허용 묻기, 모두 답함 토스트, #tab=off */
+const PUSH = d => d.op === 'pushToken' ? { ok: true, token: 'fcm-token-1' } : d.op === 'pushPermission' ? { ok: true, granted: true } : { ok: true };
+const ID1 = crypto.createHash('sha256').update('fcm-token-1').digest('base64url').slice(0, 43);
+const ID2 = crypto.createHash('sha256').update('fcm-token-2').digest('base64url').slice(0, 43);
+const tokens = store => [...store.docs.keys()].filter(k => k.startsWith('pushTokens/'));
+const asked = async p => (await log(p)).filter(x => x.op === 'pushPermission').length;
+const onTab = p => p.evaluate(() => document.querySelector('nav button[aria-current=page]').dataset.tab);
+const pushDev = async (o = {}) => {
+  const store = o.store || makeStore(); const d = await device(browser, store, o);
+  await d.ctx.addInitScript(FAKE_NATIVE);
+  await d.ctx.addInitScript('window.__nreply = ' + PUSH.toString() + ';');
+  await d.page.goto(base); await d.page.waitForSelector('nav button'); return { store, p: d.page };
+};
+{
+  const { store, p } = await pushDev({ user: U });
+  const path = 'pushTokens/u1/tokens/' + ID1;
+  ok(await until(() => store.docs.has(path)), 'app + signed in: token saved', tokens(store));
+  const d = store.get(path);
+  ok(d.token === 'fcm-token-1' && d.platform === 'android' && Object.keys(d).sort().join() === 'platform,token,updatedAt', 'token doc shape', d);
+  const writes = () => store.writes.filter(w => w.path.startsWith('pushTokens/')).length;
+  await p.reload(); await p.waitForSelector('nav button');
+  ok(await until(async () => (await allLog(p)).some(x => x.op === 'pushToken'))); await sleep(300);
+  ok(writes() === 1, 'same token is not written again', writes());
+  await p.evaluate(() => { window.__nreply = d => d.op === 'pushToken' ? { ok: true, token: 'fcm-token-2' } : { ok: true }; window.__pushToken(); });
+  ok(await until(() => tokens(store).join() === 'pushTokens/u1/tokens/' + ID2), 'new token replaces the old doc', tokens(store));
+  await tab(p, '설정'); await p.locator('button[data-fk=logout]').click(); await p.locator('dialog[open] button[data-fk=logout-go]').click();
+  ok(await until(() => p.evaluate(() => !window.__rota.sync.user)) && await until(() => tokens(store).length === 0), 'logout deletes the token doc', tokens(store));
+  ok(await p.evaluate(() => localStorage.getItem('rota.push.saved')) === null, 'saved token forgotten');
+  ok(p.errs.length === 0 && store.violations.length === 0, 'no errors (token)', [p.errs, store.violations]);
+}
+{
+  const store = makeStore(); const { page: p } = await device(browser, store, { user: U });
+  await p.goto(base); await p.waitForSelector('.sample');
+  await createTeam(p, { name: '웹팀', roles: ['자막'], members: ['김서연'] }); await tab(p, '일정 조율');
+  await p.locator('button[data-fk=mklink]').click();
+  ok(await until(async () => (await p.locator('dialog[open] pre').count()) === 1), 'browser: link made');
+  await sleep(300);
+  ok(tokens(store).length === 0 && await p.evaluate(() => localStorage.getItem('rota.push.asked')) === null, 'browser: no token, no permission state', tokens(store));
+}
+{
+  const { store, p } = await pushDev({ user: U });
+  await createTeam(p, { name: '알림팀', roles: ['자막'], members: ['김서연', '이도윤'] }); await tab(p, '일정 조율');
+  ok((await asked(p)) === 0, 'permission not asked before a link exists');
+  await p.locator('button[data-fk=mklink]').click();
+  ok(await until(async () => (await asked(p)) === 1), 'permission asked after creating a link');
+  await closeDlg(p);
+  const pid = [...store.docs.keys()].find(k => /^polls\/[^/]+$/.test(k)).split('/')[1];
+  const members = Object.entries(store.get('polls/' + pid).members);
+  await p.evaluate(() => { window.__toasts = []; new MutationObserver(() => { const t = document.getElementById('toast').textContent; if (t) window.__toasts.push(t); }).observe(document.getElementById('toast'), { childList: true, characterData: true, subtree: true }); });
+  const allToasts = () => p.evaluate(() => window.__toasts.filter(t => t === '팀원이 모두 답했어요').length);
+  const answer = async ([rid, name], off) => {
+    const r = await store.handle({ page: p }, 'write', { ops: [{ op: 'set', path: 'polls/' + pid + '/responses/' + rid, data: { name, off, at: { $st: 1 } } }] });
+    if (r.error) throw new Error(r.error);
+  };
+  await answer(members[0], []);
+  ok(await until(async () => (await note(p)).includes('2명 중 1명 답했어요')), 'first answer arrives');
+  ok((await allToasts()) === 0, 'no toast while someone is missing');
+  await answer(members[1], []);
+  ok(await until(async () => (await allToasts()) === 1), 'toast when the last member answers');
+  await answer(members[1], [store.get('polls/' + pid).dates[0]]); await sleep(400);
+  ok((await allToasts()) === 1, 'editing an answer does not toast again');
+  // 두 번째 링크를 만들어도 다시 묻지 않아요
+  await p.locator('button[data-fk=dellink]').click(); await p.locator('dialog[open] .dlg-acts button').last().click();
+  await p.locator('button[data-fk=mklink]').click();
+  ok(await until(async () => (await p.locator('dialog[open] pre').count()) === 1), 'second link');
+  ok((await asked(p)) === 1, 'permission asked only once', await asked(p));
+  await closeDlg(p);
+  // 알림을 눌렀을 때
+  await tab(p, '배정표');
+  ok((await p.evaluate(() => window.__openTab('off'))) === true && (await onTab(p)) === 'off', '__openTab(off) switches tab');
+  await tab(p, '배정표'); await p.evaluate(() => { location.hash = '#tab=off'; });
+  ok(await until(async () => (await onTab(p)) === 'off') && await p.evaluate(() => location.hash === ''), '#tab=off switches tab and is cleared');
+  await p.goto(base + 'privacy.html'); await p.goto(base + '#tab=off'); await p.waitForSelector('nav button');
+  ok((await onTab(p)) === 'off' && await p.evaluate(() => location.hash === ''), 'opening with #tab=off starts on 일정 조율');
+  // 계정 삭제
+  await tab(p, '설정'); await p.locator('button[data-fk=delacct]').click(); await p.fill('#delConfirm', '삭제'); await p.locator('button[data-fk=delgo]').click();
+  ok(await until(() => p.evaluate(() => window.__rota.del.finished)) && tokens(store).length === 0, 'account deletion removes the token', tokens(store));
+  ok(p.errs.length === 0 && store.violations.length === 0, 'no errors (notice)', [p.errs, store.violations]);
 }
 await browser.close(); srv.close(); process.exit(summary() ? 1 : 0);

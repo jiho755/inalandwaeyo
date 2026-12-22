@@ -1,0 +1,52 @@
+name: Firebase 배포
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'functions/**'
+      - 'firestore.rules'
+      - 'firebase.json'
+      - '.firebaserc'
+      - '.github/workflows/firebase.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: '22'
+
+      - name: 함수 의존성 설치
+        run: npm ci
+        working-directory: functions
+
+      - name: 함수 시험
+        run: npm test
+        working-directory: functions
+
+      - name: 배포 (FIREBASE_SERVICE_ACCOUNT 비밀 값이 있을 때만)
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::notice::FIREBASE_SERVICE_ACCOUNT 비밀 값이 없어서 배포를 건너뛰었어요."
+            exit 0
+          fi
+          key="$RUNNER_TEMP/firebase-sa.json"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$key")
+          export GOOGLE_APPLICATION_CREDENTIALS="$key"
+          npx -y firebase-tools@13 deploy --only functions,firestore:rules --project service-rota-f45ef --non-interactive --force

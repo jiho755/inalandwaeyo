@@ -1,13 +1,16 @@
 package com.zihozium.mateunjari
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -22,6 +25,7 @@ import android.widget.Button
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -44,6 +48,14 @@ class MainActivity : AppCompatActivity() {
     private var pageLoaded = false
     private var mainFrameFailed = false
     private var rendererGone = false
+    private var startUrl = UrlPolicy.START_URL
+
+    /** 알림 허용 창의 답을 기다리는 요청 */
+    private var permissionWaiting: Pair<String, JavaScriptReplyProxy>? = null
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permissionWaiting?.let { (id, reply) -> reply.postMessage(BridgeMessage.grantedReply(id, granted)) }
+        permissionWaiting = null
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,6 +66,11 @@ class MainActivity : AppCompatActivity() {
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         )
         setContentView(R.layout.activity_main)
+        Push.createChannel(this)
+        // 새로 열 때만 알림의 탭을 따라요. 화면을 되살리거나 최근 앱에서 다시 열 때는 따르지 않아요.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            startUrl = UrlPolicy.startUrl(intent.getStringExtra(Push.EXTRA_TAB))
+        }
 
         val root = findViewById<View>(R.id.root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
@@ -70,7 +87,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.retry).setOnClickListener {
             offline.visibility = View.GONE
             mainFrameFailed = false
-            webView?.loadUrl(UrlPolicy.START_URL)
+            webView?.loadUrl(startUrl)
         }
 
         val web = findViewById<WebView>(R.id.web)
@@ -95,7 +112,51 @@ class MainActivity : AppCompatActivity() {
         val restored = savedInstanceState?.let { s ->
             s.getBundle(STATE_WEB)?.let { web.restoreState(it) }
         }
-        if (restored == null) web.loadUrl(UrlPolicy.START_URL)
+        if (restored == null) web.loadUrl(startUrl)
+
+        Push.onNewToken = {
+            runOnUiThread { runPageScript("window.__pushToken&&window.__pushToken()") }
+        }
+    }
+
+    /** 앱이 켜져 있을 때 알림을 누르면 여기로 와요. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val tab = UrlPolicy.noticeTab(intent.getStringExtra(Push.EXTRA_TAB)) ?: return
+        val w = webView ?: return
+        if (pageLoaded && UrlPolicy.isAppPage(w.url)) {
+            w.evaluateJavascript("(function(){return window.__openTab?window.__openTab('$tab')===true:false})()") { result ->
+                if (result != "true") webView?.loadUrl(UrlPolicy.startUrl(tab))
+            }
+        } else {
+            startUrl = UrlPolicy.startUrl(tab)
+            w.loadUrl(startUrl)
+        }
+    }
+
+    private fun runPageScript(script: String) {
+        val w = webView ?: return
+        if (pageLoaded && UrlPolicy.isAppPage(w.url)) w.evaluateJavascript(script, null)
+    }
+
+    private fun handlePushPermission(id: String, reply: JavaScriptReplyProxy) {
+        // Firebase 설정 없이 만든 앱은 알림이 오지 않으니 묻지 않아요
+        if (!Push.configured(this)) {
+            reply.postMessage(BridgeMessage.failReply(id, "unavailable"))
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) {
+            reply.postMessage(BridgeMessage.grantedReply(id, true))
+            return
+        }
+        if (permissionWaiting != null) {
+            reply.postMessage(BridgeMessage.failReply(id, "busy"))
+            return
+        }
+        permissionWaiting = id to reply
+        askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     /** 뒤로 가기를 웹이 쓰지 않으면, 이 기기의 기본 동작(홈으로 보내기/닫기)을 따라요. */
@@ -231,6 +292,10 @@ class MainActivity : AppCompatActivity() {
                     applyTheme(r.mode)
                     reply.postMessage(BridgeMessage.okReply(r.id))
                 }
+                is BridgeRequest.PushToken -> Push.token(this) { token, reason ->
+                    reply.postMessage(BridgeMessage.tokenReply(r.id, token, reason))
+                }
+                is BridgeRequest.PushPermission -> handlePushPermission(r.id, reply)
             }
         }
     }
@@ -331,6 +396,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        Push.onNewToken = null
         webView?.let {
             (it.parent as? ViewGroup)?.removeView(it)
             it.destroy()

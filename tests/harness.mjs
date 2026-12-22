@@ -56,6 +56,13 @@ export function makeStore() {
       if (kind === 'get' || kind === 'delete') return own;
       return own && hasOnly(data, ['json', 'rev', 'updatedAt']) && typeof data.json === 'string' && data.json.length < 900000 && isInt(data.rev) && isTs(data.updatedAt) && data.updatedAt.$ts === now();
     }
+    if (seg[0] === 'pushTokens' && seg[2] === 'tokens' && seg.length === 4) {
+      const own = leader && auth.uid === seg[1];
+      if (kind === 'delete') return own;
+      if (kind !== 'create' && kind !== 'update') return false;
+      return own && /^[A-Za-z0-9_-]{16,64}$/.test(seg[3]) && hasOnly(data, ['token', 'platform', 'updatedAt']) && typeof data.token === 'string' && data.token.length < 4096
+        && data.platform === 'android' && isTs(data.updatedAt) && data.updatedAt.$ts === now();
+    }
     if (seg[0] === 'polls' && seg.length === 2) {
       const ex = docs.get(p), mine = leader && ex && ex.data.owner === auth.uid;
       if (kind === 'get') return true;

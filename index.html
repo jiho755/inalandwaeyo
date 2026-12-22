@@ -693,7 +693,8 @@ let state = null;
 // 약관·개인정보 화면에서 돌아오면(링크든 뒤로 가기든) 설정 탭을 다시 열어요
 const BACK_TAB_KEY = 'rota.backtab';
 const backToSettings = (() => { try { const t = +sessionStorage.getItem(BACK_TAB_KEY) || 0; sessionStorage.removeItem(BACK_TAB_KEY); return t && Date.now() - t < 30 * 60 * 1000; } catch (e) { return false; } })();
-const ui = { tab: backToSettings ? 'settings' : prefs.start === 'off' ? 'off' : 'plan', oplan: '', lnote: '', sel: null, note: '', attn: false, tnote: '', onote: '', oattn: false, handOpen: false, nt: null, gatherOpen: null, peopleTeam: null, search: '', rfilter: '', tmpMonth: null, pday: null, gnote: null };
+const fromNotice = location.hash === '#tab=off';   // 알림을 눌러 앱이 열렸어요
+const ui = { tab: fromNotice ? 'off' : backToSettings ? 'settings' : prefs.start === 'off' ? 'off' : 'plan', oplan: '', lnote: '', sel: null, note: '', attn: false, tnote: '', onote: '', oattn: false, handOpen: false, nt: null, gatherOpen: null, peopleTeam: null, search: '', rfilter: '', tmpMonth: null, pday: null, gnote: null };
 
 /* ---------- plan helpers ---------- */
 function needFor(st, date, role) {
@@ -1529,6 +1530,15 @@ window.__appBack = () => {
   return false;
 };
 
+/* ---- 앱이 부르는 곳: 알림을 눌렀을 때 탭 열기 ---- */
+window.__openTab = tab => { if (tab !== 'off') return false; leaveNew(() => go('off')); return true; };
+const openHashTab = () => {
+  if (location.hash !== '#tab=off') return false;
+  try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { /* ignore */ }
+  return true;
+};
+window.addEventListener('hashchange', () => { if (openHashTab()) window.__openTab('off'); });
+
 /* ---- backend: Firebase를 건드리는 곳은 여기뿐이에요 ---- */
 const backend = (() => {
   let F = null, auth = null, db = null, tried = false, failed = false;
@@ -1627,6 +1637,8 @@ const backend = (() => {
       return snap.docs.map(d => d.id);
     },
     leaderDelete(uid) { init(); return run(F.deleteDoc(F.doc(db, 'leaders', uid))); },
+    pushTokenSave(uid, id, token) { init(); return run(F.setDoc(F.doc(db, 'pushTokens', uid, 'tokens', id), { token, platform: 'android', updatedAt: F.serverTimestamp() })); },
+    pushTokenDelete(uid, id) { init(); return run(F.deleteDoc(F.doc(db, 'pushTokens', uid, 'tokens', id))); },
     async deleteUser() {
       init();
       const u = auth.currentUser;
@@ -1980,6 +1992,53 @@ async function openChoice(kind, cloudIn) {
 }
 dlg.addEventListener('close', () => { if (sync.status === 'conflict') render(); });
 
+/* ---- 답 알림(앱 안에서만): 이 폰의 알림 토큰을 계정에 적어 둬요 ---- */
+const PUSH_KEY = 'rota.push.saved', PUSH_ASKED_KEY = 'rota.push.asked';
+let pushGen = 0, pushWriting = null, pushAsking = false;
+const readPush = () => { try { const o = JSON.parse(localStorage.getItem(PUSH_KEY) || 'null'); return o && o.uid && o.id ? o : null; } catch (e) { return null; } };
+const writePush = o => { try { if (o) localStorage.setItem(PUSH_KEY, JSON.stringify(o)); else localStorage.removeItem(PUSH_KEY); } catch (e) { /* ignore */ } };
+async function pushId(token) {
+  const u8 = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
+  return b64(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '').slice(0, 43);
+}
+async function syncPush() {
+  if (!native || !sync.user || sync.deleting) return;
+  const uid = sync.user.uid, gen = pushGen;
+  const stale = () => gen !== pushGen || !sync.user || sync.user.uid !== uid;
+  try {
+    const r = await native.call('pushToken', {}, 15000);
+    if (!r.token || stale()) return;
+    const id = await pushId(r.token), saved = readPush();
+    if (stale() || (saved && saved.uid === uid && saved.id === id)) return;
+    pushWriting = { uid, id };
+    await backend.pushTokenSave(uid, id, r.token);
+    if (stale()) return;
+    writePush({ uid, id });
+    if (saved && saved.uid === uid) await backend.pushTokenDelete(uid, saved.id);   // 바뀌기 전 토큰
+  } catch (e) { /* 예전 앱이거나 연결이 없어요. 다음에 켤 때 다시 해요 */ }
+}
+// 로그아웃·계정 삭제 전에 이 폰의 토큰을 지워요. 오래 걸려도 3초만 기다려요
+async function forgetPush() {
+  pushGen++;
+  const uid = sync.user && sync.user.uid, saved = readPush(), writing = pushWriting;
+  writePush(null); pushWriting = null;
+  const ids = new Set([saved, writing].filter(x => x && x.uid === uid).map(x => x.id));
+  if (!ids.size) return;
+  const all = Promise.all(Array.from(ids, id => backend.pushTokenDelete(uid, id))).catch(() => { /* 못 지워도 계속해요 */ });
+  await Promise.race([all, new Promise(r => setTimeout(r, 3000))]);
+}
+// 알림 허용은 앱에서 링크를 처음 만든 뒤에 한 번만 물어요
+function askPushPermission() {
+  if (!native || pushAsking) return;
+  try { if (localStorage.getItem(PUSH_ASKED_KEY)) return; } catch (e) { return; }
+  pushAsking = true;
+  native.call('pushPermission', {}, 120000)
+    .then(() => { try { localStorage.setItem(PUSH_ASKED_KEY, '1'); } catch (e) { /* ignore */ } })
+    .catch(() => { /* 알림을 쓸 수 없는 앱이에요 */ })
+    .then(() => { pushAsking = false; });
+}
+window.__pushToken = () => { syncPush(); };   // 앱이 새 토큰을 받았을 때 불러요
+
 /* ---- 로그인/로그아웃 ---- */
 function showInAppHelp() {
   const url = location.href.split('#')[0];
@@ -2020,6 +2079,7 @@ async function doLogout2() {
   if (sync.ready && sync.status !== 'conflict' && localDirty()) { try { await flush(); } catch (e) { /* 아래에서 확인 */ } }
   if (sync.ready && localDirty()) { sync.note = T('아직 계정에 저장하지 못한 고친 내용이 있어서 로그아웃하지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요.'); return; }
   Object.keys(live.unsub).forEach(stopWatch);
+  await forgetPush();
   try { await backend.signOut(); } catch (e) { /* 이미 로그아웃된 것으로 봐요 */ }
   sync.user = null; sync.ready = false; sync.status = 'off'; clearTimeout(sync.timer); clearTimeout(sync.retry);
   setRoot(applyDev(blankRoot())); meta = { base: hash(serRoot()) }; lastHash = meta.base; writeMeta();
@@ -2029,7 +2089,7 @@ async function doLogout2() {
   render();
 }
 function startCloud() {
-  backend.onAuth(u => { sync.user = u && u.google ? u : null; if (u && !u.google) backend.signOut().catch(() => {}); if (sync.user) reconcile(); else { sync.ready = false; sync.status = 'off'; render(); } });
+  backend.onAuth(u => { sync.user = u && u.google ? u : null; if (u && !u.google) backend.signOut().catch(() => {}); if (sync.user) { reconcile(); syncPush(); } else { sync.ready = false; sync.status = 'off'; render(); } });
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !sync.user || !sync.ready || Date.now() - sync.checkedAt < 20000) return;
@@ -2112,8 +2172,12 @@ function onResponses(tid, pid, month, list) {
   const st = teamById(tid); if (!st) return;
   live.counts[pid] = list.length; live.err[pid] = null;
   let changed = false;
+  const allIn = () => st.members.length > 0 && st.members.every(m => isAnswered(st, m.id, month));
+  const wasAllIn = allIn();
   list.forEach(r => { if (r.at != null && applyResponse(st, pid, month, r)) changed = true; });
   if (changed) save();
+  const p = st.polls[month];
+  if (changed && !wasAllIn && allIn() && p && p.id === pid && p.status === 'open') toast(T('팀원이 모두 답했어요'));
   if (ui.tab === 'off' || ui.tab === 'plan' || ui.tab === 'people') { if (!dlg.open) render(); }
 }
 
@@ -2139,6 +2203,7 @@ async function createPoll(from) {
     live.hash[id] = hash(JSON.stringify(doc)); live.busy = false;
     save(); startWatch(id, st.id, month);
     say('', false); made = true; toast(T('링크를 만들었어요'));
+    askPushPermission();
   } catch (e) {
     live.busy = false; delete st.polls[month];
     say(T('링크를 만들지 못했어요. {reason}', { reason: errText(e) }), true);
@@ -2383,7 +2448,7 @@ function resumeSyncAfterDelete() {
   if (!del.paused) return;
   del.paused = false; sync.deleting = false;
   if (del.leader) { meta.rev = 0; meta.syncedHash = undefined; writeMeta(); }
-  if (sync.user) reconcile();
+  if (sync.user) { reconcile(); syncPush(); }
 }
 async function runDeleteAccount() {
   const user = sync.user; if (!user || del.busy) return;
@@ -2392,6 +2457,7 @@ async function runDeleteAccount() {
   Object.keys(live.unsub).forEach(stopWatch);
   paintDelete();
   try {
+    await forgetPush();
     del.step = 'polls'; paintDelete();
     const ids = await backend.pollsOwned(user.uid);
     del.pollsTotal = ids.length; del.polls = 0; paintDelete();
@@ -2611,7 +2677,7 @@ function askForgot() {
 }
 async function forgotReset() {
   closeDlg();
-  try { if (sync.user) await backend.signOut(); } catch (e) { /* 이미 로그아웃된 것으로 봐요 */ }
+  try { if (sync.user) { await forgetPush(); await backend.signOut(); } } catch (e) { /* 이미 로그아웃된 것으로 봐요 */ }
   wipeLocal(true); lockRec = null; writeLock(null);
   sync.note = T('이 폰의 자료를 지우고 잠금을 풀었어요.');
   unlock();
@@ -3235,6 +3301,7 @@ window.__rota = {
   setState: s => { setRoot(applyDev(sanitizeRoot(s) || blankRoot())); render(); },
   sync, getMeta: () => meta, live, applyResponse, pollShareText, buildPollDoc, pollLink, randomAlnum, dlMs, deadlineInfo, flush, reconcile, buildAssignments, changedPeople
 };
+openHashTab();
 applyPrefs();
 render();
 startLockAtLoad();

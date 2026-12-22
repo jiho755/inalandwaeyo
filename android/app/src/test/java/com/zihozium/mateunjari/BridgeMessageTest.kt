@@ -22,6 +22,15 @@ class BridgeMessageTest {
         assertEquals(BridgeRequest.Theme("n7", "dark"), ok("""{"id":"n7","op":"theme","mode":"dark"}"""))
     }
 
+    @Test fun parsesPushOpsAndReplies() {
+        assertEquals(BridgeRequest.PushToken("n8"), ok("""{"id":"n8","op":"pushToken"}"""))
+        assertEquals(BridgeRequest.PushPermission("n9"), ok("""{"id":"n9","op":"pushPermission"}"""))
+        assertEquals("abc", JSONObject(BridgeMessage.tokenReply("n8", "abc")).getString("token"))
+        val none = JSONObject(BridgeMessage.tokenReply("n8", null, "not-configured"))
+        assertTrue(none.getBoolean("ok")); assertTrue(none.isNull("token")); assertEquals("not-configured", none.getString("reason"))
+        assertFalse(JSONObject(BridgeMessage.grantedReply("n9", false)).getBoolean("granted"))
+    }
+
     @Test fun extraFieldsAreIgnored() {
         assertEquals(BridgeRequest.SignOut("n2"), ok("""{"id":"n2","op":"signOut","x":1}"""))
         // nonce 는 쓰지 않아요

@@ -5,6 +5,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// google-services.json 이 있을 때만 Firebase 설정을 넣어요. 없어도 앱은 만들어지고 알림만 꺼져요.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // 배포용(release) 서명 정보는 환경 변수로만 받아요. 없으면 release 는 만들지 않아요.
 val releaseStore: String? = System.getenv("MATEUNJARI_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
 val releaseStorePassword: String? = System.getenv("MATEUNJARI_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
@@ -21,8 +26,8 @@ android {
         applicationId = "com.zihozium.mateunjari"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.2.0"
+        versionCode = 5
+        versionName = "1.3.0"
     }
 
     signingConfigs {
@@ -95,6 +100,8 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation(platform("com.google.firebase:firebase-bom:33.16.0"))
+    implementation("com.google.firebase:firebase-messaging")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

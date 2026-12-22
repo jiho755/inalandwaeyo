@@ -15,10 +15,11 @@ privacy.html, terms.html, delete-account.html   개인정보처리방침, 이용
 r/index.html        팀원 페이지 (로그인 없음, 검색에 안 나오게 noindex). 폰 언어가 영어면 영어로 보여요
 vendor/             Firebase를 묶은 파일 (빌드 결과, 같이 올려요)
 android/            팀장용 안드로이드 앱 (웹뷰로 위 index.html을 열어요)
-.github/workflows/  android.yml: 시험 앱(APK)을 GitHub에서 만들어요
+.github/workflows/  android.yml: 시험 앱(APK)을 GitHub에서 만들어요 / firebase.yml: 함수와 규칙 배포
 tools/              묶는 도구: package.json, build.mjs, leader-entry.js, member-entry.js
 tests/              playwright 시험 (페이지에는 안 올라가요)
-firestore.rules     Firestore 보안 규칙 (Firebase 콘솔에 붙여 넣는 파일)
+firestore.rules     Firestore 보안 규칙 (main 에 올리면 자동 배포, 비밀 값이 없으면 Firebase 콘솔에 붙여 넣기)
+functions/          Cloud Functions: 팀원이 모두 답하면 팀장 폰에 알림 (firebase.json, .firebaserc 와 함께)
 .nojekyll           GitHub Pages가 파일을 그대로 올리게 하는 빈 파일
 ```
 
@@ -54,12 +55,22 @@ npm run build
 
 ## 안드로이드 앱 (팀장용)
 
-`android/`는 Kotlin 웹뷰 앱이에요. 화면은 그대로 https://jiho755.github.io/mateunjari/ 를 열고, 앱이 하는 일은 구글 로그인(Credential Manager), 복사, 공유하기, 뒤로 가기, 지문·얼굴 확인(`biometric`, androidx.biometric), 상태 표시줄 색(`theme`)뿐이에요. 앱 버전은 1.1.0(versionCode 2)이에요. 웹은 예전 앱에서도 돌아가요(지문 항목만 숨겨져요). 팀원 페이지(`/r/`)는 앱 안에서 열지 않고 브라우저로 보내요. 웹 쪽 연결은 `index.html`의 `MateunjariNative`(앱 안에서만 생겨요)이고, 브라우저에서는 달라지는 게 없어요.
+`android/`는 Kotlin 웹뷰 앱이에요. 화면은 그대로 https://jiho755.github.io/mateunjari/ 를 열고, 앱이 하는 일은 구글 로그인(Credential Manager), 복사, 공유하기, 뒤로 가기, 지문·얼굴 확인(`biometric`, androidx.biometric), 상태 표시줄 색(`theme`), 답 알림(`pushToken`, `pushPermission`)뿐이에요. 앱 버전은 1.3.0(versionCode 5)이에요. 웹은 예전 앱에서도 돌아가요(지문 항목만 숨겨져요). 팀원 페이지(`/r/`)는 앱 안에서 열지 않고 브라우저로 보내요. 웹 쪽 연결은 `index.html`의 `MateunjariNative`(앱 안에서만 생겨요)이고, 브라우저에서는 달라지는 게 없어요.
 
 - 만들기: 내 컴퓨터에는 안 깔아도 돼요. `android/`를 바꿔 올리면 GitHub Actions(`android.yml`)가 APK를 만들어 Artifacts의 `inalandwaeyo-test-apk`에 올려요. 직접 하려면 Android SDK와 Gradle 8.14.3으로 `cd android && gradle assembleDebug lintDebug testDebugUnitTest`.
 - 시험 앱: `com.zihozium.mateunjari.test`, 이름 "이날안돼요 시험". `android/test.keystore`(비밀번호 mateunjari-test, 별칭 test)로 서명해요. 시험 전용 키라서 저장소에 올려 뒀고, 배포에는 쓰지 않아요. 이 키의 SHA-1을 Firebase의 시험 앱에 등록해야 구글 로그인이 돼요.
 - 배포 앱: `com.zihozium.mateunjari`, 이름 "이날안돼요". 서명 키는 저장소에 두지 않고 환경 변수(`MATEUNJARI_KEYSTORE_PATH`, `MATEUNJARI_KEYSTORE_PASSWORD`, `MATEUNJARI_KEY_ALIAS`, `MATEUNJARI_KEY_PASSWORD`)로만 받아요. 없으면 `assembleRelease`는 일부러 멈춰요. 배포 키를 만들면 그 SHA-1도 Firebase에 등록해요.
 - 로그인: `index.html`의 `WEB_CLIENT_ID`(웹 클라이언트 ID, 공개 값)로 앱이 구글 idToken을 받고, 웹 페이지가 `signInWithCredential`로 Firebase에 로그인해요. nonce는 쓰지 않아요.
+
+## 답 알림 (팀원이 모두 답하면)
+
+앱을 꺼 둬도 알림이 와요. 함수(`functions/`, Node 22, 서울 리전)가 답이 저장될 때마다 확인하고, `pushTokens/{uid}/tokens`에 적힌 팀장 폰으로 FCM 알림을 보내요. 같은 명단에는 한 번만 보내요(`notifyState`).
+
+처음 한 번 해 둘 일:
+
+1. Firebase 요금제를 Blaze로 바꿔요(함수 배포에 필요).
+2. Firebase 콘솔 > 프로젝트 설정에서 Android 앱 두 개(`com.zihozium.mateunjari`, `com.zihozium.mateunjari.test`)를 등록하고, **두 앱이 모두 들어 있는** `google-services.json`을 내려받아 `android/app/`에 넣어 올려요. 한쪽이 빠지면 그 앱의 빌드가 실패해요. 파일이 없어도 앱은 만들어지고, 알림만 꺼져요.
+3. GitHub 저장소 Settings > Secrets and variables > Actions에 `FIREBASE_SERVICE_ACCOUNT`(서비스 계정 키 JSON 전체)를 넣어요. 그 뒤 Actions의 "Firebase 배포"를 실행해요.
 
 ## 시험
 
@@ -78,6 +89,7 @@ node tests/teams3.test.mjs          # 임시 멤버, 두 기기 충돌(v2), 360p
 node tests/offtab.test.mjs         # 일정 조율 탭: 링크로만 받기, 재촉 문구, 직접 고치기
 node tests/teamscreen-share.test.mjs # 팀 추가 화면, 역할, 모든 날에 적용, 링크 창/줄, 배정결과 공유
 node tests/app-bridge.test.mjs      # 안드로이드 앱 연결(가짜 MateunjariNative): 로그인, 복사, 공유, 뒤로 가기, 브라우저는 그대로
+(cd functions && npm ci && npm test)  # 알림 함수 (가짜 Firestore, 네트워크 없음)
 node tests/part10.test.mjs         # 설정 2차: 화면 모드, 글자 크기(아주 크게), 시작 화면, 영어 전체 훑기(한글 누출 검사), 앱 잠금, 계정 삭제, 정보 페이지, 팀원 페이지 영어(스크린샷 shots10)
 node tests/part9.test.mjs          # 임시 멤버 후보, 복사/토스트, 달력, 칸 아래 오류, 포커스 가운데 맞춤, 역할 기본값(스크린샷 shots9)
 node tests/gather-deadline.test.mjs # 모이는 날, 답장 마감 날짜+시간(정확한 분, KST 아닌 기기), 저장 토스트
