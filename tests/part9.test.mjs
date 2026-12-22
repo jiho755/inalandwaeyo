@@ -140,7 +140,7 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   // 지난 날도 추가 가능, 평일 칸이 아닌 서비스 요일 제거 후 다시 추가
   await p.locator(sel('2027-01-03')).click(); await p.locator('button[data-fk="rm:2027-01-03"]').click();
   ok((await p.locator(sel('2027-01-03')).getAttribute('aria-label')).includes('모이는 날 아님'), 'removed weekday becomes a free day');
-  await p.locator(sel('2027-01-03')).click(); await p.locator('button[data-fk=addday]').click();
+  await p.locator('button[data-fk=addday]').click();   // 뺀 날은 눌러 둔 채라 카드가 이미 열려 있어요
   ok(!((await gs(p)).removed['2027-01'] || []).includes('2027-01-03') && ((await gs(p)).extra['2027-01'] || []).length === 0, 're-adding a removed weekday clears the removal');
   // 안내 문구 없음, 도구줄에는 되돌리기만
   ok(!(await main(p)).includes('빈 날을 누르면') && (await p.locator('.tabrow button:not([data-fk=dayauto])').count()) === 1 && (await p.locator('button[data-fk=auto]').count()) === 0, 'no hint under the calendar; toolbar has 되돌리기 (and 이 날 자동으로 채우기 only for the chosen day), no month-wide auto');

@@ -701,7 +701,7 @@ const hist = [];
 // 약관·개인정보 화면에서 돌아오면(링크든 뒤로 가기든) 설정 탭을 다시 열어요
 const BACK_TAB_KEY = 'rota.backtab';
 const backToSettings = (() => { try { const t = +sessionStorage.getItem(BACK_TAB_KEY) || 0; sessionStorage.removeItem(BACK_TAB_KEY); return t && Date.now() - t < 30 * 60 * 1000; } catch (e) { return false; } })();
-const ui = { tab: backToSettings ? 'settings' : prefs.start === 'off' ? 'off' : 'plan', oplan: '', sel: null, note: '', attn: false, tnote: '', onote: '', oattn: false, handOpen: false, nt: null, gatherOpen: null, peopleTeam: null, search: '', rfilter: '', tmpMonth: null, pday: null };
+const ui = { tab: backToSettings ? 'settings' : prefs.start === 'off' ? 'off' : 'plan', oplan: '', sel: null, note: '', attn: false, tnote: '', onote: '', oattn: false, handOpen: false, nt: null, gatherOpen: null, peopleTeam: null, search: '', rfilter: '', tmpMonth: null, pday: null, gnote: null };
 
 /* ---------- plan helpers ---------- */
 function needFor(st, date, role) {
@@ -1247,14 +1247,19 @@ function addDate(val) {
   if (fmtM(y, mo) !== state.month) return fail(T('{month}의 날짜만 추가할 수 있어요.', { month: labelM(state.month) }));
   const ds = ymd(y, mo, d);
   if (monthDates(state, state.month).includes(ds)) return fail(T('{date}은 이미 있어요.', { date: labelD(ds) }));
-  commit(s => {
-    const key = s.month;
-    s.removed[key] = (s.removed[key] || []).filter(x => x !== ds);
-    if (!s.weekdays.includes(dowOf(ds))) s.extra[key] = (s.extra[key] || []).concat(ds);
-  }, { quiet: true });
+  putDate(ds);
   ui.pday = ds; ui.note = T('{date}을 추가했어요. 사람을 직접 넣거나 자동으로 채워 주세요.', { date: labelD(ds) }); ui.attn = false; ui.resNote = true; render();
 }
-function removeDate(d) {
+// 모이는 날 넣기·빼기 (되돌리기 가능). 화면은 부른 쪽에서 그려요
+function putDate(ds, opts) {
+  commit(s => {
+    const key = monthOf(ds);
+    s.removed[key] = (s.removed[key] || []).filter(x => x !== ds);
+    if (!s.weekdays.includes(dowOf(ds))) s.extra[key] = (s.extra[key] || []).concat(ds);
+    if (opts && opts.gather) s.gatherSet = true;
+  }, { quiet: true });
+}
+function dropDate(d, opts) {
   const lostTemps = [];
   commit(s => {
     s.temps.forEach(t => { if (t.dates.includes(d)) { t.dates = t.dates.filter(x => x !== d); if (!t.dates.length) lostTemps.push(t.name); } });
@@ -1262,8 +1267,18 @@ function removeDate(d) {
     s.extra[key] = (s.extra[key] || []).filter(x => x !== d);
     if (s.weekdays.includes(dowOf(d))) s.removed[key] = (s.removed[key] || []).concat(d);
     delete s.plan[d]; delete s.needBy[d];
+    if (opts && opts.gather) s.gatherSet = true;
   }, { quiet: true });
-  ui.note = lostTemps.length ? T('임시 멤버 {names} 님은 오는 날이 없어졌어요. 팀 관리에서 날짜를 다시 골라 주세요.', { names: lostTemps.join(', ') }) : ''; ui.attn = lostTemps.length > 0; render();
+  return lostTemps.length ? T('임시 멤버 {names} 님은 오는 날이 없어졌어요. 팀 관리에서 날짜를 다시 골라 주세요.', { names: lostTemps.join(', ') }) : '';
+}
+function removeDate(d) {
+  const lost = dropDate(d);
+  ui.note = lost; ui.attn = !!lost; render();
+}
+// 달력 칸을 눌러 뺄 때: 배정된 사람이 있으면 먼저 물어봐요
+function askDrop(d, run) {
+  if (!Object.values(state.plan[d] || {}).some(a => a.some(x => x && x.m != null))) return run();
+  confirmDlg(T('날짜 빼기'), T('이 날의 배정도 함께 지워져요.') + ' ' + T('{date}을 뺄까요?', { date: labelD(d) }), T('빼기'), run, true);
 }
 
 function dayStats(st, d) {
@@ -1319,13 +1334,13 @@ function viewPlan() {
       const n = +d.slice(8);
       if (!dates.includes(d)) {
         const day = labelD(d) + ' ' + dowLong(dowOf(d));
-        return h('button', { class: calCls(d) + ' free', fk: 'cal:' + d, 'aria-pressed': d === free ? 'true' : 'false', 'aria-label': T('{day}, 모이는 날 아님', { day }) + (d === todayStr() ? T(', 오늘') : ''), 'aria-controls': 'daycard', onclick: () => { ui.pday = d; render(); } },
+        return h('button', { class: calCls(d) + ' free', fk: 'cal:' + d, 'aria-pressed': d === free ? 'true' : 'false', 'aria-label': T('{day}, 모이는 날 아님', { day }) + (d === todayStr() ? T(', 오늘') : ''), 'aria-controls': 'daycard', onclick: () => { if (ui.pday === d) return addDate(d); ui.pday = d; render(); } },
           h('span', { class: 'n', text: n }), h('span', { class: 's', text: '' }));
       }
       const k = dayStats(st, d), bad = k.vac > 0 || k.con > 0;
       const txt = !k.total ? '' : (k.vac ? T('빈{n}', { n: k.vac }) : '') || (k.con ? '' : '✓');
       const lab = labelD(d) + ' ' + dowLong(dowOf(d)) + (k.total ? (k.vac ? T(', 빈자리 {n}곳', { n: k.vac }) : T(', 모두 채움')) + (k.con ? T(', 겹침 {n}곳', { n: k.con }) : '') : T(', 필요한 인원 없음')) + (d === todayStr() ? T(', 오늘') : '');
-      return h('button', { class: calCls(d), fk: 'cal:' + d, 'aria-pressed': d === sel ? 'true' : 'false', 'aria-label': lab, 'aria-controls': 'daycard', onclick: () => { ui.pday = d; render(); } },
+      return h('button', { class: calCls(d), fk: 'cal:' + d, 'aria-pressed': d === sel ? 'true' : 'false', 'aria-label': lab, 'aria-controls': 'daycard', onclick: () => { if (ui.pday === d) return askDrop(d, () => removeDate(d)); ui.pday = d; render(); } },   // 눌러 둔 날을 다시 누르면 빼요
         h('span', { class: 'n', text: n }), h('span', { class: 's' + (bad ? ' vac' : '') }, txt, k.total && k.con ? h('span', { class: 'x', text: '!' }) : null));
     }));
     if (free) {
@@ -2608,10 +2623,41 @@ document.addEventListener('visibilitychange', () => {
 
 function gatherSummary(st) {
   const wd = st.weekdays.slice().sort((x, y) => x - y), a = [];
-  a.push(wd.length ? T('매주 {days}', { days: wd.map(dowLong).join(', ') }) : T('정해진 요일 없음'));
+  // 이 달에 요일 말고 따로 넣은 날(extra)·뺀 날(cut)도 함께 알려요
+  const dates = monthDates(st, st.month), extra = dates.filter(d => !wd.includes(dowOf(d))).length, cut = (st.removed[st.month] || []).filter(d => wd.includes(dowOf(d))).length;
+  let days = wd.length ? T('매주 {days}', { days: wd.map(dowLong).join(', ') }) : dates.length ? T('고른 날짜 {n}일', { n: dates.length }) : T('정해진 요일 없음');
+  if (wd.length && extra) days = T('{base} + {n}일', { base: days, n: extra });
+  if (wd.length && cut) days = T('{base} − {n}일', { base: days, n: cut });
+  a.push(days);
   const tm = st.time ? st.time.start + '–' + st.time.end : '', pl = st.place || '';
   if (tm || pl) a.push(...[tm, pl].filter(Boolean)); else a.push(T('시간과 장소 없음'));
   return a.join(' · ');
+}
+// 일정 조율의 '날짜 고르기' 달력: 누르면 모이는 날에 넣거나 빼요
+function datePicker(st) {
+  const dates = monthDates(st, st.month), key = st.id + st.month;
+  // 방금 한 일 안내와 되돌리기는 그 뒤에 다른 변경이 없을 때만 보여요
+  const last = ui.gnote && ui.gnote.key === key && ui.gnote.mark === hist[hist.length - 1] ? ui.gnote : null;
+  // 요약 줄이 늘거나 줄어도 누른 칸은 화면에서 제자리에 있게 해요
+  const redraw = d => {
+    const at = () => { const el = $('main').querySelector('[data-fk="gd:' + d + '"]'); return el ? el.getBoundingClientRect().top : null; };
+    const y = at(); ui.onote = ''; render(); const z = at();
+    if (y != null && z != null) window.scrollBy(0, z - y);
+  };
+  const done = (d, text) => { ui.gnote = { key: state.id + state.month, mark: hist[hist.length - 1], text, undo: true }; redraw(d); };
+  const toggle = d => {
+    if (!monthDates(state, state.month).includes(d)) { putDate(d, { gather: true }); return done(d, T('{date}을 넣었어요.', { date: labelD(d) })); }
+    askDrop(d, () => { const lost = dropDate(d, { gather: true }); done(d, T('{date}을 뺐어요.', { date: labelD(d) }) + (lost ? ' ' + lost : '')); });
+  };
+  const cal = calGrid(st.month, d => {
+    const on = dates.includes(d), date = labelD(d) + ' ' + dowLong(dowOf(d));
+    return h('button', { type: 'button', class: calCls(d) + (on ? '' : ' free'), fk: 'gd:' + d, 'aria-pressed': on ? 'true' : 'false', 'aria-label': (on ? T('{date} 모이는 날', { date }) : date) + (d === todayStr() ? T(', 오늘') : ''), onclick: () => toggle(d) },
+      h('span', { class: 'n', text: +d.slice(8) }));
+  });
+  return h('div', { id: 'gdates' }, h('p', { class: 'fld', style: 'margin-top:24px;font-weight:700', text: T('날짜 고르기') }),
+    h('p', { class: 'hint', text: T('누르면 그 날을 넣거나 빼요. 요일을 모두 끄면 고른 날짜만 모이는 날이 돼요.') }), cal,
+    h('div', { class: 'row', style: 'margin-top:4px' }, h('p', { class: 'hint grow', id: 'gdnote', role: 'status', 'aria-live': 'polite', style: 'margin:0', text: last ? last.text : '' }),
+      last && last.undo ? h('button', { class: 'btn ghost sm', fk: 'gundo', onclick: () => { undo('off'); ui.onote = ''; ui.gnote = { key: state.id + state.month, mark: hist[hist.length - 1], text: T('직전 변경을 되돌렸어요.'), undo: false }; render(); } }, icon('undo', 'sm'), T('되돌리기')) : null));
 }
 function gatherSection() {
   const st = state;
@@ -2636,8 +2682,7 @@ function gatherSection() {
   const sec = h('section', { class: 'sec first' }, h('h2', { text: T('모이는 날') }),
     h('div', { class: 'row', style: 'margin-top:6px' }, h('p', { class: 'grow', id: 'gsum', style: 'margin:0', text: gatherSummary(st) }),
       h('button', { class: 'btn ghost', fk: 'gather', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': 'gbody', 'aria-label': T('{name} 설정', { name: T('모이는 날') }), onclick: () => { ui.gatherOpen = !open; render(); } }, h('span', { text: T('설정') }), icon('chev', 'sm'))));
-  if (open) sec.append(h('div', { id: 'gbody', style: 'margin-top:10px' }, h('p', { class: 'fld', style: 'font-weight:700', text: T('정해진 요일') }), h('p', { class: 'hint', text: T('고른 요일이 매주 모이는 날이 돼요.') }), wk,
-    h('p', { class: 'hint', style: 'margin-top:8px', text: T('정해진 날이 아닌 경우 배정표 달력에서 그 날짜를 눌러 추가하거나 뺄 수 있어요.') }),
+  if (open) sec.append(h('div', { id: 'gbody', style: 'margin-top:10px' }, h('p', { class: 'fld', style: 'font-weight:700', text: T('정해진 요일') }), h('p', { class: 'hint', text: T('고른 요일이 매주 모이는 날이 돼요.') }), wk, datePicker(st),
     h('p', { class: 'fld', style: 'margin-top:24px;font-weight:700', text: T('모이는 시간과 장소 (선택)') }),
     h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tStart', text: T('시작') }), a), h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tEnd', text: T('끝') }), b)),
     st.time ? h('button', { class: 'btn ghost', style: 'margin-top:8px', text: T('시간 없애기'), fk: 'tclear', onclick: () => commit(s => { s.time = null; s.gatherSet = true; }) }) : null,

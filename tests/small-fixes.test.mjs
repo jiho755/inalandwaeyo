@@ -14,7 +14,7 @@ const hrot = () => p.locator('button[data-fk=hand] svg').evaluate(e => getComput
 const h0 = await hrot(); await p.locator('button[data-fk=hand]').click(); await p.waitForTimeout(300); const h1 = await hrot(); await p.locator('button[data-fk=hand]').click(); await p.waitForTimeout(300);
 ok(h0 === 'none' && h1 !== 'none' && (await p.locator('button[data-fk=hand]').innerText()) === '설정' && (await p.locator('button[data-fk=gather]').innerText()) === '설정' && !(await p.locator('.disc').count()), 'both toggles are 설정 buttons with a turning chevron', h0 + ' / ' + h1);
 ok((await p.locator('main').innerText()).includes('고른 요일이 매주 모이는 날이 돼요.'), 'weekly text');
-ok((await p.locator('main').innerText()).includes('정해진 날이 아닌 경우 배정표 달력에서'), 'single-date guide in 일정 조율');
+ok((await p.locator('main').innerText()).includes('날짜 고르기') && (await p.locator('#gbody button[data-fk^="gd:"]').count()) === 31, 'date picker in 일정 조율');
 await p.screenshot({ path: '/tmp/g.png' });
 
 // 일정 조율: 문구, 굵게, 일요일 빨간색

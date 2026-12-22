@@ -1,0 +1,94 @@
+import fs from 'node:fs';
+import { chromium, startServer, makeStore, device, createTeam, ok, summary } from './harness.mjs';
+const SHOT = '/home/claude/rota/shots14/';
+fs.mkdirSync(SHOT, { recursive: true });
+const { srv, base } = await startServer();
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const d = await device(browser, makeStore(), { w: 360, h: 800 }), p = d.page;
+await p.goto(base); await p.waitForSelector('.tsw');
+await createTeam(p, { name: '미디어팀', roles: ['자막'], members: ['김서연', '이도윤'] });
+const nav = t => p.locator('nav button', { hasText: t }).click();
+const gs = () => p.evaluate(() => window.__rota.getState());
+const dates = () => p.evaluate(() => { const st = window.__rota.getState(); return window.__rota.monthDates(st, st.month); });
+const g = x => p.locator('button[data-fk="gd:2027-01-' + x + '"]');
+const c = x => p.locator('button[data-fk="cal:2027-01-' + x + '"]');
+const pressed = () => p.locator('#gbody button[data-fk^="gd:"][aria-pressed=true]').evaluateAll(l => l.map(e => e.dataset.fk.slice(3)));
+const gsum = () => p.locator('#gsum').innerText();
+const dlgOpen = () => p.locator('dialog[open]').count();
+
+await nav('일정 조율');
+if (!(await p.locator('#gbody').count())) await p.locator('button[data-fk=gather]').click();
+ok((await pressed()).join() === (await dates()).join() && (await dates()).length === 5, 'meeting dates are pressed');
+ok((await g('03').getAttribute('aria-label')) === '1월 3일 일요일 모이는 날' && (await g('14').getAttribute('aria-label')) === '1월 14일 목요일', 'cell names');
+const size = await p.evaluate(() => { const b = [...document.querySelectorAll('#gbody button.cal-d')].map(e => e.getBoundingClientRect()); return { w: Math.min(...b.map(r => r.width)), h: Math.min(...b.map(r => r.height)), over: document.documentElement.scrollWidth }; });
+ok(size.h >= 40 && size.w >= 40 && size.over <= 360, 'fits 360px with 40px targets', size);
+
+await g('14').scrollIntoViewIfNeeded();
+const top = () => g('14').evaluate(e => e.getBoundingClientRect().top);
+const y0 = await top(); await g('14').click(); const y1 = await top();
+ok((await g('14').getAttribute('aria-pressed')) === 'true' && (await gs()).extra['2027-01'].join() === '2027-01-14' && (await gs()).gatherSet === true, 'tap adds a date');
+ok(Math.abs(y0 - y1) <= 1 && (await p.locator('#gbody').count()) === 1, 'section stays open, tapped cell does not move', [y0, y1]);
+ok((await gsum()).startsWith('매주 일요일 + 1일 · '), 'summary counts added date', await gsum());
+ok((await p.locator('#gdnote').innerText()) === '1월 14일을 넣었어요.', 'status line');
+await p.screenshot({ path: SHOT + 'gather-open.png' });
+await nav('배정표');
+ok(!/모이는 날 아님/.test(await c('14').getAttribute('aria-label')), 'added date is in 배정표 calendar');
+await nav('일정 조율');
+if (!(await p.locator('#gbody').count())) await p.locator('button[data-fk=gather]').click();
+await g('14').click();
+ok((await g('14').getAttribute('aria-pressed')) === 'false' && !(await dates()).includes('2027-01-14') && (await dlgOpen()) === 0, 'tap again removes it, no question when nobody assigned');
+await p.locator('button[data-fk=gundo]').click();
+ok((await dates()).includes('2027-01-14') && (await p.locator('button[data-fk=gundo]').count()) === 0, '되돌리기 restores');
+await g('10').click();
+ok((await gsum()).startsWith('매주 일요일 + 1일 − 1일 · '), 'summary counts removed weekday', await gsum());
+await g('10').click();
+
+await p.locator('button[data-fk="wd:0"]').click();
+ok((await pressed()).join() === '2027-01-14' && (await gsum()).startsWith('고른 날짜 1일 · '), 'weekdays off: only picked dates', await gsum());
+await g('20').click();
+ok((await pressed()).join() === '2027-01-14,2027-01-20' && (await gsum()).startsWith('고른 날짜 2일 · '), 'picking more', await gsum());
+await g('14').click(); await g('20').click();
+ok((await dates()).length === 0 && (await gsum()).startsWith('정해진 요일 없음'), 'nothing picked');
+await p.locator('button[data-fk="wd:0"]').click();
+
+// 배정표: 다시 누르기
+await nav('배정표');
+await c('14').click();
+ok((await p.locator('button[data-fk=addday]').count()) === 1 && !(await dates()).includes('2027-01-14'), 'first tap only selects');
+await c('14').click();
+ok((await dates()).includes('2027-01-14') && (await p.locator('#daycard h3').count()) === 1, 'second tap adds');
+await c('14').click();
+ok(!(await dates()).includes('2027-01-14') && (await dlgOpen()) === 0 && (await p.locator('button[data-fk=addday]').count()) === 1, 'third tap removes (nobody assigned)');
+await p.locator('button[data-fk=undo]').click();
+ok((await dates()).includes('2027-01-14'), 'undo restores');
+
+await c('03').click();
+ok((await dates()).includes('2027-01-03'), 'first tap on a meeting date only selects');
+await p.locator('button[data-fk=dayauto]').click();
+const people = async () => Object.values((await gs()).plan['2027-01-03'] || {}).flat().filter(x => x.m).length;
+const n = await people(); ok(n > 0, 'people assigned');
+await c('03').click();
+const txt = await p.locator('dialog[open]').innerText();
+ok((await p.locator('dialog[open] h2').innerText()) === '날짜 빼기' && txt.includes('1월 3일을 뺄까요?') && (await p.locator('dialog[open] button.red', { hasText: '빼기' }).count()) === 1, 'asks before removing assigned people', txt);
+await p.locator('dialog[open] button', { hasText: '취소' }).click();
+ok((await dates()).includes('2027-01-03') && (await people()) === n, 'cancel keeps the date');
+await c('03').click(); await p.locator('dialog[open] button', { hasText: '빼기' }).click();
+ok(!(await dates()).includes('2027-01-03') && (await people()) === 0, 'confirm removes');
+await p.locator('button[data-fk=undo]').click();
+ok((await dates()).includes('2027-01-03') && (await people()) === n, 'undo restores people');
+await p.screenshot({ path: SHOT + 'plan-after-toggles.png' });
+
+// 날짜 고르기에서도 배정된 날은 물어봐요
+await nav('일정 조율');
+if (!(await p.locator('#gbody').count())) await p.locator('button[data-fk=gather]').click();
+await g('03').click();
+ok((await dlgOpen()) === 1 && (await dates()).includes('2027-01-03'), 'picker asks too');
+await p.locator('dialog[open] button', { hasText: '빼기' }).click();
+ok(!(await dates()).includes('2027-01-03') && (await g('03').getAttribute('aria-pressed')) === 'false', 'picker removes after confirm');
+await p.locator('button[data-fk=gundo]').click();
+ok((await people()) === n, 'picker undo restores people');
+await g('14').scrollIntoViewIfNeeded(); await p.screenshot({ path: SHOT + 'gather-after.png' });
+ok((await p.evaluate(() => window.__rota.missingKeys ? [...window.__rota.missingKeys] : [])).length === 0, 'no missing keys');
+ok(p.errs.filter(x => !x.includes('403')).length === 0, 'no errors', p.errs);
+const fail = summary();
+await browser.close(); srv.close(); process.exit(fail ? 1 : 0);
