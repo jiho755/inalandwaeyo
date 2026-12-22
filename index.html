@@ -431,6 +431,8 @@ const dlShort = dl => shortD(dlDate(dl)) + (dlTime(dl) ? ' ' + timeKo(dlTime(dl)
 // 화면에 찍는 날짜: 일요일이면 빨간색 (공유하는 글에는 shortD를 그대로 써요)
 // 앱 화면의 날짜는 모두 '2월 7일 [일]' 모양: 날짜 글자 + 요일 배지 (일요일은 빨간색)
 const dateEl = d => h('span', { class: 'dlab' }, h('span', { class: sunCls(d).trim(), text: labelD(d) }), h('span', { class: 'dow' + sunCls(d), text: DOW[dowOf(d)] }));
+// 문장이 끝나는 마침표 뒤에서 줄을 바꿔요
+const lineBySentence = t => t.split(/(?<=\.)\s+/).flatMap((x, i) => i ? [h('br'), x] : [x]);
 const dateEls = list => list.flatMap((d, i) => i ? [', ', dateEl(d)] : [dateEl(d)]);
 // '{days}' 자리에 날짜 조각들을 끼워 넣어요
 const withDates = (key, list) => { const a = T(key, { days: '\u0000' }).split('\u0000'); return [a[0], ...dateEls(list), a[1] || '']; };
@@ -2150,9 +2152,9 @@ function accountSection() {
   const wipeRow = () => h('div', { class: 'slist' }, srow(T('이 폰 자료 지우기'), '', { fk: 'localwipe', chev: true, danger: true, onclick: askWipeLocal }));
   if (!backend.available) { sec.append(h('p', { class: 'hint attn', text: T('로그인 기능을 불러오지 못했어요. 지금은 이 폰에만 저장돼요.') }), wipeRow()); return sec; }
   if (!sync.user) {
-    sec.append(h('p', { class: 'hint', text: T('로그인하면 자료가 계정에 저장되고, 링크로 팀원 답을 받을 수 있어요. 로그인하지 않아도 지금처럼 쓸 수 있어요.') }),
+    sec.append(h('p', { class: 'hint' }, ...lineBySentence(T('로그인하면 자료가 계정에 저장되고, 링크로 팀원 답을 받을 수 있어요. 로그인하지 않아도 지금처럼 쓸 수 있어요.'))),
       h('button', { class: 'btn fill wide', style: 'margin-top:8px', fk: 'signin', disabled: sync.signingIn ? true : null, text: sync.signingIn ? T('로그인 창을 열었어요') : T('구글로 로그인'), onclick: () => startSignIn() }),
-      h('p', { class: 'hint', style: 'margin-top:12px', id: 'delhint', text: T('로그인한 계정만 삭제할 수 있어요. 이 폰의 자료는 \'이 폰 자료 지우기\'로 지울 수 있어요.') }), wipeRow());
+      h('p', { class: 'hint', style: 'margin-top:12px', id: 'delhint' }, ...lineBySentence(T('로그인한 계정만 삭제할 수 있어요. 이 폰의 자료는 \'이 폰 자료 지우기\'로 지울 수 있어요.'))), wipeRow());
   } else {
     sec.append(!syncText() && !sync.note ? '' : h('p', { class: 'hint' + (['offline', 'error', 'conflict'].includes(sync.status) ? ' attn' : ''), role: 'status', text: [syncText(), sync.note].filter(Boolean).join(' · ') }),
       h('div', { class: 'row', style: 'margin:0 0 8px' },
