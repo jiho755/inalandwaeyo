@@ -1278,9 +1278,16 @@ function allOk(mem) {
 }
 function viewOff() {
   const st = state, dates = monthDates(st, st.month), root = h('div');
-  root.append(header(T('일정 조율')), teamPick(), monthNav());
-  root.append(gatherSection());
-  if (!st.members.length) { root.append(h('div', { class: 'empty-state' }, h('p', { text: T('팀원이 아직 없어요.') }), h('button', { class: 'btn ghost', text: T('팀 관리로 가기'), onclick: () => { ui.peopleTeam = state.id; go('people'); } }))); return root; }
+  root.append(header(T('일정 조율')), teamPick());
+  if (!st.members.length) {
+    // 배정표와 같아요: 문구는 화면 가운데, 팀 관리로 가기는 아래
+    root.classList.add('fillv');
+    root.append(h('div', { class: 'empty-full' },
+      h('p', { class: 'msg', text: T('팀원이 없어요. 팀 관리 탭에서 팀원을 추가해주세요.') }),
+      h('button', { class: 'btn primary', fk: 'goteam', text: T('팀 관리로 가기'), onclick: () => { ui.peopleTeam = state.id; go('people'); } })));
+    return root;
+  }
+  root.append(monthNav(), gatherSection());
   if (!st.members.some(m => m.id === ui.sel)) ui.sel = (st.members.find(m => !isAnswered(st, m.id, st.month)) || st.members[0]).id;
   const sel = st.members.find(m => m.id === ui.sel);
   const done = st.members.filter(m => isAnswered(st, m.id, st.month)), un = st.members.filter(m => !isAnswered(st, m.id, st.month));

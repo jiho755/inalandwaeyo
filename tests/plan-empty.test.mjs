@@ -10,6 +10,10 @@ await p.evaluate(() => { const s = window.__rota.getState(); s.members.length = 
 await tab('설정'); await tab('배정표');
 ok(await p.evaluate(() => { const m = document.querySelector('.empty-full .msg'), b = document.querySelector('button[data-fk=goteam]'), r = m.getBoundingClientRect(), br = b.getBoundingClientRect(), nav = document.querySelector('nav.tabs').getBoundingClientRect(); return m.textContent === '팀원이 없어요. 팀 관리 탭에서 팀원을 추가해주세요.' && Math.abs((r.top + r.bottom) / 2 - innerHeight / 2) < 4 && Math.abs((r.left + r.right) / 2 - innerWidth / 2) < 4 && br.top > r.bottom && nav.top - br.bottom < 60; }), 'message centred on screen, button at the bottom above the tabs');
   await p.screenshot({ path: '/home/claude/rota/shots10/no-members.png' });
+  await tab('일정 조율');
+  ok(await p.evaluate(() => { const m = document.querySelector('.empty-full .msg'), b = document.querySelector('button[data-fk=goteam]'), r = m.getBoundingClientRect(), br = b.getBoundingClientRect(), nav = document.querySelector('nav.tabs').getBoundingClientRect(); return m.textContent === '팀원이 없어요. 팀 관리 탭에서 팀원을 추가해주세요.' && b.textContent === '팀 관리로 가기' && Math.abs((r.top + r.bottom) / 2 - innerHeight / 2) < 4 && br.top > r.bottom && nav.top - br.bottom < 60 && !document.querySelector('.mnav'); }), '일정 조율 with no members: same centred message and bottom button');
+  await p.screenshot({ path: '/home/claude/rota/shots10/no-members-off.png' });
+  await tab('배정표');
   ok((await p.locator('main button[data-fk=goteam]').count()) === 1 && !(await txt()).includes('역할과 팀원을 먼저') && (await p.locator('.cal-d').count()) === 0 && (await p.locator('button[data-fk=share]').count()) === 0, 'no members: only 팀 관리로 가기 (no text, calendar or share)');
 await p.locator('button[data-fk=goteam]').click(); ok(/팀 관리/.test(await p.locator('nav button[aria-current=page], nav [aria-current]').first().innerText().catch(() => '팀 관리')), 'button goes to 팀 관리');
 await p.reload(); await p.waitForSelector('.tsw');
