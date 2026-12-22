@@ -71,7 +71,7 @@ ok((await p.locator('#msearch').inputValue().catch(() => '')) === '' && (await p
 // 임시 멤버 행
 await p.locator('button[data-fk=tmpadd]').click(); await p.fill('#tmpName', '손님'); await p.locator('dialog[open] button[data-fk^="td:"]').first().click(); await p.locator('dialog[open] button[data-fk="tr:r0"]').click(); await dlgBtn(p, '추가');
 const tr = p.locator('.mrow[data-fk^="tedit:"]'); const th = await tr.first().evaluate(e => Math.round(e.getBoundingClientRect().height));
-ok((await tr.count()) === 1 && th <= 46 && (await tr.first().innerText()).includes('손님') && /\d+\/\d+/.test(await tr.first().innerText()), 'temp is one row: name, dates, roles', th);
+ok((await tr.count()) === 1 && th <= 46 && (await tr.first().innerText()).includes('손님') && /\d+월 \d+일/.test(await tr.first().innerText()), 'temp is one row: name, dates, roles', th);
 await tr.first().click(); ok((await p.locator('dialog[open] button[data-fk=tdel]').count()) === 1 && (await p.locator('dialog[open] button[data-fk=tpromote]').count()) === 1, 'temp dialog has delete and promote inside'); await dlgBtn(p, '취소');
 ok(p.errs.length === 0, 'no errors', p.errs);
 

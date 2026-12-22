@@ -24,7 +24,7 @@ ok(await weight('#deadlineLbl') === '700', 'deadline label bold');
 await p.locator('button[data-fk=hand]').click();
 ok(!(await main()).includes('일이에요') && !(await p.locator('button[data-fk=nextun]').count()), 'no count sentence / next-person button');
 const red = 'rgb(179, 38, 30)';
-ok(await color(p.locator('.sumrow .d.sun')) === red && await color(p.locator('.dbtn[aria-pressed=false] .a.sun')) === red, 'Sunday dates red in 일정 조율');
+ok(await color(p.locator('.sumrow .d .sun')) === red && await color(p.locator('.dbtn[aria-pressed=false] .a .sun')) === red, 'Sunday dates red in 일정 조율');
 // 배정표: 팀원 넣기, 인원 조정 위·아래 간격
 await nav(p, '배정표');
 const g = await p.evaluate(() => { const c = document.querySelector('#daycard'), b = c.querySelector('[data-fk^="need:"]').getBoundingClientRect(); return [b.top - c.getBoundingClientRect().top - 1, c.querySelector('.role').getBoundingClientRect().top - b.bottom]; });

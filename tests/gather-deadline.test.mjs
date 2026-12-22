@@ -105,7 +105,7 @@ async function leader(opts = {}) {
   ok((await gs(p)).deadline['2027-01'] === '2026-12-20T21:00' && (await p.locator('#deadlineTime').inputValue()) === '21:00', 'date first -> default 21:00');
   await setDl(p, '2026-12-20', '21:30');
   ok((await gs(p)).deadline['2027-01'] === '2026-12-20T21:30', 'time change stored');
-  ok((await main(p)).includes('12/20(일) 오후 9시 30분 · 마감까지 3일'), 'status line with time', await p.locator('#dlstatus').innerText());
+  ok((await main(p)).includes('12월 20일') && (await p.locator('#dlstatus .dow').innerText()) === '일' && (await main(p)).includes('오후 9시 30분 · 마감까지 3일'), 'status line with time (date + weekday badge)', await p.locator('#dlstatus').innerText());
   await p.locator('button[data-fk=mklink]').click();
   ok(await until(async () => !!(await gs(p)).polls['2027-01']), 'link created'); await closeDlg(p);
   const pid = (await gs(p)).polls['2027-01'].id, doc = store.get('polls/' + pid);
