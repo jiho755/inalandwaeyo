@@ -280,6 +280,7 @@ dialog::backdrop{ background:rgba(30,15,26,.5); }
 .rfilter .chip{ flex:none; }
 .disc{ display:flex; align-items:center; justify-content:space-between; width:100%; min-height:max(44px,2.75rem); padding:0; border:0; background:none; font:inherit; font-size:1.125rem; font-weight:600; color:var(--text); cursor:pointer; text-align:left; }
 .disc svg{ transition:transform .15s; } .disc[aria-expanded=true] svg{ transform:rotate(180deg); }
+button[data-fk=gather] svg{ transition:transform .15s; } button[data-fk=gather][aria-expanded=true] svg{ transform:rotate(180deg); }
 @media (prefers-reduced-motion:reduce){ .disc svg{ transition:none; } }
 body{ word-break:keep-all; overflow-wrap:anywhere; }
 .chip svg{ margin-left:0.375rem; }
@@ -1345,7 +1346,7 @@ function viewOff() {
 /* ---------- 팀 ---------- */
 function viewSettings() {
   const root = h('div');
-  root.append(header(T('설정'), T('맡은자리')));
+  root.append(header(T('설정')));
   root.append(accountSection());
   refreshBio();
   const themeLabel = v => ({ system: T('시스템 설정 따르기'), light: T('라이트'), dark: T('다크') })[v];
@@ -2409,7 +2410,7 @@ function gatherSection() {
   const sec = h('section', { class: 'sec first' }, h('h2', { text: T('모이는 날') }),
     h('div', { class: 'row', style: 'margin-top:6px' }, h('p', { class: 'grow', id: 'gsum', style: 'margin:0', text: gatherSummary(st) }),
       h('button', { class: 'btn ghost', fk: 'gather', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': 'gbody', onclick: () => { ui.gatherOpen = !open; render(); } }, h('span', { text: T('바꾸기') }), icon('chev', 'sm'))));
-  if (open) sec.append(h('div', { id: 'gbody', style: 'margin-top:10px' }, h('p', { class: 'fld', text: T('정해진 요일') }), h('p', { class: 'hint', text: T('고른 요일이 매달 모이는 날이 돼요.') }), wk,
+  if (open) sec.append(h('div', { id: 'gbody', style: 'margin-top:10px' }, h('p', { class: 'fld', text: T('정해진 요일') }), h('p', { class: 'hint', text: T('고른 요일이 매주 모이는 날이 돼요.') }), wk,
     h('p', { class: 'fld', style: 'margin-top:12px', text: T('모이는 시간과 장소') }), h('p', { class: 'hint', text: T('정하지 않아도 돼요. 팀원 달력에 넣을 때 쓰여요.') }),
     h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tStart', text: T('시작') }), a), h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tEnd', text: T('끝') }), b)),
     st.time ? h('button', { class: 'btn ghost', style: 'margin-top:8px', text: T('시간 없애기'), fk: 'tclear', onclick: () => commit(s => { s.time = null; s.gatherSet = true; }) }) : null,

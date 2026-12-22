@@ -312,7 +312,7 @@ window.ROTA_EN = {
   "정해진 요일": "Fixed weekdays",
   "모이는 날": "Meeting days",
   "바꾸기": "Change",
-  "고른 요일이 매달 모이는 날이 돼요.": "The weekdays you pick become the meeting days every month.",
+  "고른 요일이 매주 모이는 날이 돼요.": "The weekdays you pick become the meeting days every week.",
   "모이는 시간과 장소": "Meeting time and place",
   "정하지 않아도 돼요. 팀원 달력에 넣을 때 쓰여요.": "Optional. Used when adding to members' calendars.",
   "시작": "Start",

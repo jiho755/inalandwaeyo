@@ -1,0 +1,15 @@
+import { chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+const { srv, base } = await startServer();
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const d = await device(browser, makeStore(), { w: 360, h: 800 }), p = d.page;
+await p.goto(base); await p.waitForSelector('.tsw');
+await p.locator('nav button', { hasText: '설정' }).click();
+ok(!(await p.locator('header.top').innerText()).includes('맡은자리'), 'no app name under 설정', await p.locator('header.top').innerText());
+await p.locator('nav button', { hasText: '일정 조율' }).click();
+const rot = () => p.locator('button[data-fk=gather] svg').evaluate(e => getComputedStyle(e).transform);
+await p.locator('button[data-fk=gather]').click(); await p.waitForTimeout(300);
+const closed = await rot(); await p.locator('button[data-fk=gather]').click(); await p.waitForTimeout(300); const open = await rot();
+ok(closed === 'none' && open !== 'none', 'arrow down when folded, up when open', closed + ' / ' + open);
+ok((await p.locator('main').innerText()).includes('고른 요일이 매주 모이는 날이 돼요.'), 'weekly text');
+await p.screenshot({ path: '/tmp/g.png' });
+summary(); await browser.close(); srv.close();
