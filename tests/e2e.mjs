@@ -152,7 +152,7 @@ ok((await lp.locator('button[data-fk^="pign:"]').count()) === 0, 'ignore removes
 await tab(lp, '배정표'); await lp.evaluate(() => window.__rota.runAuto());
 await answerOne(lp); await lp.locator('button[data-fk=share]').click();
 await lp.waitForSelector('dialog[open]'); const vac1 = (await lp.locator('dialog[open]').innerText()).includes('그래도 공유할까요?');
-await lp.waitForSelector('dialog[open]:has-text("배정 결과를 공유해요")');
+await lp.waitForSelector('dialog[open]:has-text("팀원이 링크에서 내 날짜를 볼 수 있어요")');
 ok(store.get('polls/' + pid).status === 'confirmed', 'poll confirmed');
 const confirmed = store.get('polls/' + pid);
 ok(Object.keys(confirmed.assignments).length >= 1 && Object.values(confirmed.assignments).every(l => l.every(a => a.role && a.memberId && a.name)), 'assignments uploaded');
@@ -191,7 +191,7 @@ ok(swapped && (await lp.locator('main').innerText()).includes('공유한 배정�
 const changedNames = await lp.evaluate(() => window.__rota.changedPeople('2027-01'));
 await click(lp, '바뀐 배정 다시 공유');
 await lp.waitForSelector('dialog[open]'); if ((await lp.locator('dialog[open]').innerText()).includes('그래도 공유할까요')) await lp.locator('dialog[open] button', { hasText: /^공유하기$/ }).click();
-await lp.waitForSelector('dialog[open]:has-text("배정 결과를 공유해요")');
+await lp.waitForSelector('dialog[open]:has-text("팀원이 링크에서 내 날짜를 볼 수 있어요")');
 const t2 = await lp.locator('dialog[open] .pre').innerText();
 ok(t2.includes('배정이 바뀌었어요') && t2.includes('바뀐 사람: ' + changedNames.join(', ')) && changedNames.length >= 1 && changedNames.length <= 2, 're-upload text lists only changed people', t2);
 await click(lp, '닫기', 'dialog[open]');

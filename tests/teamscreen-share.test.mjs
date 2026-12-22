@@ -157,7 +157,7 @@ for (const w of [320, 360]) {
   const { p, store } = await dev({ user: U });
   await createTeam(p, { name: '링크팀', roles: ['자막'], members: NAMES }); await tab(p, '일정 조율');
   await p.locator('button[data-fk=mklink]').click();
-  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('링크를 만들었어요')), 'dialog right after 링크 만들기');
+  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('팀원이 달력에서 안 되는 날을 눌러 답해요. 아래 글')), 'dialog right after 링크 만들기');
   const dt = await dlgText(p); const pid = (await gs(p)).polls['2027-01'].id;
   ok(dt.includes('1월에 안 되는 날을 알려 주세요') && dt.includes('/r/#' + pid), 'dialog shows the share text with the link', dt);
   await p.locator('dialog[open] button[data-fk=sharecopy]').click();
@@ -192,7 +192,7 @@ for (const w of [320, 360]) {
   ok((await dlgText(p)).includes('로그인이 필요해요') && store.calls === 0, 'not signed in: existing login prompt');
   await p.evaluate(() => { window.__nextSignIn = { uid: 'u1', email: 'leader@example.com' }; });
   await p.locator('dialog[open] button[data-fk=login-go]').click();
-  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('배정 결과를 공유해요'), 12000), 'after login the share continues (confirmation or result dialog)', await dlgText(p).catch(() => ''));
+  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('팀원이 링크에서 내 날짜를 볼 수 있어요'), 12000), 'after login the share continues (confirmation or result dialog)', await dlgText(p).catch(() => ''));
   const pid = (await gs(p)).polls['2027-01'] && (await gs(p)).polls['2027-01'].id;
   ok(pid && store.get('polls/' + pid).status === 'confirmed' && Object.keys(store.get('polls/' + pid).assignments).length >= 1 && store.violations.length === 0, 'poll created directly as confirmed with assignments', store.violations);
 }
@@ -210,14 +210,14 @@ for (const w of [320, 360]) {
   ok((await p.locator('dialog[open]').count()) === 0, 'no result dialog on failure');
   // success
   await answerOne(p); await p.locator('button[data-fk=share]').click();
-  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('배정 결과를 공유해요')), 'no link: created as confirmed, result dialog');
+  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('팀원이 링크에서 내 날짜를 볼 수 있어요')), 'no link: created as confirmed, result dialog');
   const pid = (await gs(p)).polls['2027-01'].id; const text = await p.locator('dialog[open] .pre').innerText();
   ok(text === `[상태팀] 1월 배정이 나왔어요. 링크에서 내 날짜를 확인하고 달력에 넣어 주세요.\n${await p.evaluate(p2 => window.__rota.pollLink(p2), pid)}` && store.get('polls/' + pid).status === 'confirmed', 'result text', text);
   await closeDlg(p);
   // published + unchanged -> dialog again, text copied
   await p.evaluate(() => { window.__copied = null; });
   await answerOne(p); await p.locator('button[data-fk=share]').click();
-  ok((await dlgText(p)).includes('배정 결과를 공유해요') && (await p.locator('dialog[open] .pre').innerText()) === text, 'published and unchanged: same dialog');
+  ok((await dlgText(p)).includes('팀원이 링크에서 내 날짜를 볼 수 있어요') && (await p.locator('dialog[open] .pre').innerText()) === text, 'published and unchanged: same dialog');
   await sleep(300); ok((await p.evaluate(() => window.__copied)) === null, 'opening the dialog copies nothing');
   await p.locator('dialog[open] button[data-fk=sharecopy]').click();
   ok(await until(async () => (await p.evaluate(() => window.__copied)) === text), 'the text is copied by 문구 복사');
@@ -227,9 +227,9 @@ for (const w of [320, 360]) {
   await p.locator('button.slot').first().click(); await p.locator('dialog[open] .cand[aria-pressed=false]').first().click();
   ok((await main(p)).includes('공유한 배정과 달라요') && (await p.locator('button[data-fk=republish]').count()) === 1, 'changed: card shows changed people and 바뀐 배정 다시 공유');
   await answerOne(p); await p.locator('button[data-fk=share]').click();
-  ok(await until(async () => { const d = await dlgText(p).catch(() => ''); return d.includes('그래도 공유할까요?') || d.includes('배정 결과를 공유해요'); }), 'changed: goes through the publish confirm / dialog');
+  ok(await until(async () => { const d = await dlgText(p).catch(() => ''); return d.includes('그래도 공유할까요?') || d.includes('팀원이 링크에서 내 날짜를 볼 수 있어요'); }), 'changed: goes through the publish confirm / dialog');
   if ((await dlgText(p)).includes('그래도 공유할까요?')) await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click();
-  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('배정 결과를 공유해요')) && (await p.locator('dialog[open] .pre').innerText()).includes('배정이 바뀌었어요') && (await p.locator('dialog[open] .pre').innerText()).includes('바뀐 사람:'), 'changed: dialog text says 바뀌었어요 + 바뀐 사람');
+  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('팀원이 링크에서 내 날짜를 볼 수 있어요')) && (await p.locator('dialog[open] .pre').innerText()).includes('배정이 바뀌었어요') && (await p.locator('dialog[open] .pre').innerText()).includes('바뀐 사람:'), 'changed: dialog text says 바뀌었어요 + 바뀐 사람');
   await closeDlg(p);
   // 다시 받기는 없어요
   ok((await p.locator('button[data-fk=reopen]').count()) === 0 && !(await main(p)).includes('답 다시 받기') && (await p.locator('section.card h3', { hasText: '배정 결과를 공유했어요.' }).count()) === 1, 'no reopen button; the card says 배정 결과를 공유했어요.');

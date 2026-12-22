@@ -21,7 +21,7 @@ const sel = d => 'button[data-fk="cal:' + d + '"]';
 async function doShare(p) {
   await answerOne(p); await p.locator('button[data-fk=share]').click();
   await p.waitForSelector('dialog[open]');
-  if ((await dlgText(p)).includes('그래도 공유할까요?')) { await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click(); await p.waitForSelector('dialog[open]:has-text("배정 결과를 공유해요")'); }
+  if ((await dlgText(p)).includes('그래도 공유할까요?')) { await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click(); await p.waitForSelector('dialog[open]:has-text("팀원이 링크에서 내 날짜를 볼 수 있어요")'); }
 }
 const toastText = p => p.evaluate(() => { const t = document.getElementById('toast'); return t.classList.contains('on') ? t.textContent : ''; });
 const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = document.querySelector(a).getBoundingClientRect(), e = document.querySelector(b); const r = e.getBoundingClientRect(); return !!e.textContent && r.top >= i.bottom - 1 && r.top - i.bottom < 40; }, [inputSel, errSel]);
@@ -68,7 +68,7 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   ok((await toastText(p)) === '' && (await p.locator('#toast').innerText()) === '', 'no toast after an edit and its autosave (2.2 s)');
   await answerOne(p); await p.locator('button[data-fk=share]').click();
   if ((await dlgText(p)).includes('그래도')) await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click();
-  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('배정 결과를 공유해요')), 'share dialog opens');
+  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('팀원이 링크에서 내 날짜를 볼 수 있어요')), 'share dialog opens');
   ok((await toastText(p)) === '배정 결과를 공유했어요', 'toast after sharing');
   await sleep(1900); ok((await toastText(p)) === '', 'toast is gone after ~1.5 s');
   await p.locator('dialog[open] button', { hasText: '닫기' }).click();

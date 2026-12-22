@@ -73,7 +73,7 @@ ok(await until(async () => !!(await root(p)).teams[0].polls['2027-01']), 'link c
 ok(!Object.values(store.get('polls/' + pid).members).includes('번개') && Object.keys(store.get('polls/' + pid).members).length === 2, 'open poll does not include temps');
 await tab(p, '배정표'); await p.evaluate(() => window.__rota.runAuto()); await answerOne(p); await p.getByRole('button', { name: '배정결과 공유' }).click();
 await p.waitForSelector('dialog[open]'); if ((await p.locator('dialog[open]').innerText()).includes('그래도')) await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click();
-await p.waitForSelector('dialog[open]:has-text("배정 결과를 공유해요")'); await dlgBtn(p, '닫기');
+await p.waitForSelector('dialog[open]:has-text("팀원이 링크에서 내 날짜를 볼 수 있어요")'); await dlgBtn(p, '닫기');
 ok(await until(() => { const d = store.get('polls/' + pid); return d.status === 'confirmed' && Object.values(d.members).includes('번개'); }), 'confirmed poll includes the temp so they can pick their name');
 ok(Object.values(store.get('polls/' + pid).assignments).flat().some(a => a.name === '번개'), 'assignments carry the temp');
 const tid = (await root(p)).teams[0].temps.find(x => x.name === '번개').id;

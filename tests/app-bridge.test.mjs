@@ -75,7 +75,7 @@ for (const [code, text] of [['cancelled', '로그인을 취소했어요'], ['no-
   const { p } = await dev({ user: U, clientId: true });
   await createTeam(p, { name: '앱팀', roles: ['자막'], members: ['김서연', '이도윤'] }); await tab(p, '일정 조율');
   await p.locator('button[data-fk=mklink]').click();
-  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('링크를 만들었어요')), 'share dialog opens');
+  ok(await until(async () => (await dlgText(p).catch(() => '')).includes('팀원이 달력에서 안 되는 날을 눌러 답해요. 아래 글')), 'share dialog opens');
   const names = await p.locator('dialog[open] .dlg-acts button').allInnerTexts();
   ok(names.join('|') === '닫기|공유하기|문구 복사', 'share dialog: 닫기, 공유하기, 문구 복사', names);
   await p.screenshot({ path: '/home/claude/rota/shots8/share-dialog-app.png' });
