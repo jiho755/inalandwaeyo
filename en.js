@@ -313,6 +313,7 @@ window.ROTA_EN = {
   "모이는 날": "Meeting days",
   "바꾸기": "Change",
   "고른 요일이 매주 모이는 날이 돼요.": "The weekdays you pick become the meeting days every week.",
+  "하루만 더 모이거나 쉬는 날은 배정표 달력에서 그 날짜를 눌러 추가하거나 뺄 수 있어요.": "To add or skip a single date, tap it on the calendar in the Schedule tab.",
   "모이는 시간과 장소": "Meeting time and place",
   "정하지 않아도 돼요. 팀원 달력에 넣을 때 쓰여요.": "Optional. Used when adding to members' calendars.",
   "시작": "Start",

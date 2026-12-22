@@ -11,5 +11,6 @@ await p.locator('button[data-fk=gather]').click(); await p.waitForTimeout(300);
 const closed = await rot(); await p.locator('button[data-fk=gather]').click(); await p.waitForTimeout(300); const open = await rot();
 ok(closed === 'none' && open !== 'none', 'arrow down when folded, up when open', closed + ' / ' + open);
 ok((await p.locator('main').innerText()).includes('고른 요일이 매주 모이는 날이 돼요.'), 'weekly text');
+ok((await p.locator('main').innerText()).includes('하루만 더 모이거나 쉬는 날은 배정표 달력에서'), 'single-date guide in 일정 조율');
 await p.screenshot({ path: '/tmp/g.png' });
 summary(); await browser.close(); srv.close();
