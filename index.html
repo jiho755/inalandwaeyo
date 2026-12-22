@@ -257,7 +257,7 @@ dialog{ overflow:hidden; }
 .dlg-bar[hidden]{ display:none; }
 .dlg-thumb{ width:100%; border-radius:2px; background:light-dark(rgba(91,42,78,.55),rgba(230,189,219,.6)); }
 .dlg-in h2{ font-size:1.125rem; font-weight:600; color:var(--plum); }
-.dlg-list{ overflow-y:auto; display:grid; gap:0.375rem; margin:0 -4px; padding:0 0.25rem; }
+.dlg-list{ overflow-y:auto; display:grid; gap:0.375rem; padding:1px; }
 .cand{ min-height:max(44px,3rem); padding:0.375rem 0.75rem; border-radius:0.75rem; border:1px solid var(--line); background:var(--surface); cursor:pointer; text-align:left; display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:0.5rem; align-items:center; }
 .cand .c{ font-size:max(13px,0.875rem); color:var(--muted); }
 .cand .why{ grid-column:1/-1; font-size:max(13px,0.8125rem); color:var(--acc-ink); }
@@ -658,7 +658,10 @@ const displayName = (st, id) => { const n = nameOfId(st, id); return n == null ?
 
 let state = null;
 const hist = [];
-const ui = { tab: prefs.start === 'off' ? 'off' : 'plan', oplan: '', sel: null, note: '', attn: false, tnote: '', onote: '', oattn: false, handOpen: false, nt: null, gatherOpen: null, peopleTeam: null, search: '', rfilter: '', tmpMonth: null, pday: null };
+// 약관·개인정보 화면에서 돌아오면(링크든 뒤로 가기든) 설정 탭을 다시 열어요
+const BACK_TAB_KEY = 'rota.backtab';
+const backToSettings = (() => { try { const t = +sessionStorage.getItem(BACK_TAB_KEY) || 0; sessionStorage.removeItem(BACK_TAB_KEY); return t && Date.now() - t < 30 * 60 * 1000; } catch (e) { return false; } })();
+const ui = { tab: backToSettings ? 'settings' : prefs.start === 'off' ? 'off' : 'plan', oplan: '', sel: null, note: '', attn: false, tnote: '', onote: '', oattn: false, handOpen: false, nt: null, gatherOpen: null, peopleTeam: null, search: '', rfilter: '', tmpMonth: null, pday: null };
 
 /* ---------- plan helpers ---------- */
 function needFor(st, date, role) {
@@ -1435,7 +1438,8 @@ function setLang(l) { prefs.lang = l; writePrefs(); LANG = l; DOW = l === 'en' ?
 const appVersion = () => { const m = /MateunjariApp\/([\w.-]+)/.exec(navigator.userAgent || ''); return m ? m[1] : null; };
 const infoUrl = page => page + (isEn() ? '?lang=en' : '');
 const LOCK_SKIP_KEY = 'rota.lock.skip';
-function keepUnlocked() { if (lockOn()) { try { localStorage.setItem(LOCK_SKIP_KEY, String(Date.now())); } catch (e) { /* ignore */ } } }
+function keepUnlocked() { try { sessionStorage.setItem(BACK_TAB_KEY, String(Date.now())); } catch (e) { /* ignore */ }
+  if (lockOn()) { try { localStorage.setItem(LOCK_SKIP_KEY, String(Date.now())); } catch (e) { /* ignore */ } } }
 const CONTACT = 'zihocoffice@gmail.com';
 function openContact() {
   openDlg(T('문의하기'), h('div', { style: 'display:grid;gap:8px' }, h('p', { text: T('궁금한 점이나 고칠 점은 메일로 보내 주세요.') }), h('p', { class: 'pre', id: 'contactMail', text: CONTACT })), [
