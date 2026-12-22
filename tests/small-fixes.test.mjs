@@ -76,4 +76,12 @@ ok(await p.evaluate(() => !/INPUT|TEXTAREA/.test(document.activeElement.tagName)
 const gp = await p.evaluate(() => { const f = [...document.querySelectorAll('.dlg-in .fld')], last = [...document.querySelectorAll('.dlg-in .pick')].pop(), acts = document.querySelector('.dlg-acts'); const lab = f.find(e => e.textContent === '오는 날'), pick = document.querySelector('#tmpDates'); return [pick.getBoundingClientRect().top - lab.getBoundingClientRect().bottom, acts.getBoundingClientRect().top - last.getBoundingClientRect().bottom]; });
 ok(gp[0] <= 8 && Math.abs(gp[1] - 36) <= 1, 'temp dialog: label close to its value, buttons 36px below', gp);
 await p.keyboard.press('Escape');
+// 긴 팝업: 위·아래 여백 같고, 가운데만 스크롤, 스크롤 막대 보임
+await p.evaluate(() => { const s = window.__rota.getState(); s.weekdays = [0,1,2,3,4,5,6]; });
+await nav(p, '설정'); await nav(p, '팀 관리');
+if (await p.locator('.tcard').count()) await p.locator('.tcard').first().click();
+await p.locator('button[data-fk="tedit:tmp_qqqqqqqqqqqq"]').click(); await p.waitForTimeout(300);
+const lg = await p.evaluate(() => { const d = document.querySelector('#dlg').getBoundingClientRect(), t = document.querySelector('#dlgTitle').getBoundingClientRect(), a = document.querySelector('.dlg-acts').getBoundingClientRect(), sc = document.querySelector('.dlg-scroll'); return [t.top - d.top, d.bottom - a.bottom, sc.scrollHeight > sc.clientHeight, !document.querySelector('.dlg-bar').hidden, d.height <= innerHeight * 0.87]; });
+ok(Math.abs(lg[0] - lg[1]) <= 1 && lg[2] && lg[3] && lg[4], 'long popup: same top/bottom padding, inner scroll, visible scroll bar', lg);
+await p.keyboard.press('Escape');
 summary(); await browser.close(); srv.close();
