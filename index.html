@@ -252,7 +252,8 @@ dialog{ overflow:hidden; }
 .dlg-mid{ position:relative; flex:1 1 auto; min-height:0; display:flex; }
 .dlg-scroll{ flex:1; min-width:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
 .dlg-scroll::-webkit-scrollbar{ display:none; }
-.dlg-bar{ position:absolute; top:0; bottom:0; right:-0.75rem; width:4px; border-radius:2px; background:var(--line); }
+.dlg-bar{ position:absolute; top:0; bottom:0; right:-0.75rem; width:4px; opacity:0; transition:opacity .6s ease; pointer-events:none; }
+.dlg-bar.on{ opacity:1; transition:opacity .15s ease; }
 .dlg-bar[hidden]{ display:none; }
 .dlg-thumb{ width:100%; border-radius:2px; background:light-dark(rgba(91,42,78,.55),rgba(230,189,219,.6)); }
 .dlg-in h2{ font-size:1.125rem; font-weight:600; color:var(--plum); }
@@ -980,7 +981,9 @@ function openDlg(title, body, acts) {
     const th = Math.max(24, ch * ch / sh), max = sh - ch;
     thumb.style.height = th + 'px'; thumb.style.transform = 'translateY(' + ((ch - th) * sc.scrollTop / max) + 'px)';
   };
-  sc.addEventListener('scroll', paint, { passive: true });
+  // 넘기는 동안만 보이고, 멈추면 서서히 사라져요
+  let hideT = 0;
+  sc.addEventListener('scroll', () => { paint(); bar.classList.add('on'); clearTimeout(hideT); hideT = setTimeout(() => bar.classList.remove('on'), 700); }, { passive: true });
   if (window.ResizeObserver) { const ro = new ResizeObserver(paint); ro.observe(sc); ro.observe(body); }
   if (!dlg.open) dlg.showModal();
   sc.scrollTop = keep; paint();
