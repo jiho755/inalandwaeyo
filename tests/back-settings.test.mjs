@@ -20,4 +20,14 @@ for (const [fk, page] of [['s-terms', 'terms'], ['s-privacy', 'privacy']]) {
 }
 await p.reload(); await p.waitForSelector('nav');
 ok(await p.locator('nav button[aria-current=page]').innerText() !== '설정', 'normal start is not 설정');
+// 화면 스크롤 막대: 팝업과 같은 모양, 넘길 때만 보임
+await p.locator('nav button', { hasText: '팀 관리' }).click(); await p.locator('.tcard').first().click(); await p.waitForTimeout(300);
+const pb = () => p.evaluate(() => { const b = document.getElementById('pbar'), i = b.firstElementChild, cs = getComputedStyle(b); return { hidden: b.hidden, op: +cs.opacity, w: b.getBoundingClientRect().width, bg: cs.backgroundColor, th: getComputedStyle(i).backgroundColor, dlgTh: null }; });
+let st = await pb(); ok(!st.hidden && st.op === 0 && st.w === 4 && st.bg === 'rgba(0, 0, 0, 0)', 'page bar ready, hidden while still, 4px, no track', st);
+await p.mouse.wheel(0, 600); await p.waitForTimeout(250); const on = await pb();
+await p.waitForTimeout(1600); const off = await pb();
+ok(on.op > 0.9 && off.op === 0, 'page bar shows while scrolling and fades after', [on.op, off.op]);
+const nativeW = await p.evaluate(() => window.innerWidth - document.documentElement.clientWidth);
+ok(nativeW === 0, 'no native page scrollbar', nativeW);
+await p.mouse.wheel(0, 300); await p.waitForTimeout(150); await p.screenshot({ path: '/home/claude/rota/shots12/pagebar.png' });
 summary(); await browser.close(); srv.close();

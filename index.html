@@ -255,6 +255,13 @@ dialog{ overflow:hidden; }
 .dlg-bar{ position:absolute; top:0; bottom:0; right:-0.75rem; width:4px; opacity:0; transition:opacity .6s ease; pointer-events:none; }
 .dlg-bar.on{ opacity:1; transition:opacity .15s ease; }
 .dlg-bar[hidden]{ display:none; }
+/* 화면 스크롤 막대: 팝업과 같은 모양(얇은 막대, 길 색 없음, 넘길 때만 보였다 서서히 사라짐) */
+html{ scrollbar-width:none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
+#pbar{ position:fixed; right:3px; top:calc(env(safe-area-inset-top) + 4px); width:4px; z-index:6; opacity:0; transition:opacity .6s ease; pointer-events:none; }
+#pbar.on{ opacity:1; transition:opacity .15s ease; }
+#pbar[hidden]{ display:none; }
+#pbar i{ display:block; width:100%; border-radius:2px; background:light-dark(rgba(91,42,78,.55),rgba(230,189,219,.6)); }
 .dlg-thumb{ width:100%; border-radius:2px; background:light-dark(rgba(91,42,78,.55),rgba(230,189,219,.6)); }
 .dlg-in h2{ font-size:1.125rem; font-weight:600; color:var(--plum); }
 .dlg-list{ overflow-y:auto; display:grid; gap:0.375rem; padding:1px; }
@@ -342,6 +349,7 @@ html.veil body > .app, html.veil #dlg, html.veil #toast{ visibility:hidden; }
 <div class="app">
   <main id="main" tabindex="-1"></main>
   <nav class="tabs" id="tabs" aria-label="화면 이동"></nav>
+  <div id="pbar" aria-hidden="true" hidden><i></i></div>
 </div>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
@@ -986,7 +994,7 @@ function openDlg(title, body, acts) {
   };
   // 넘기는 동안만 보이고, 멈추면 서서히 사라져요
   let hideT = 0;
-  sc.addEventListener('scroll', () => { paint(); bar.classList.add('on'); clearTimeout(hideT); hideT = setTimeout(() => bar.classList.remove('on'), 700); }, { passive: true });
+  sc.addEventListener('scroll', () => { paint(); if (!userScrolling() && !bar.classList.contains('on')) return; bar.classList.add('on'); clearTimeout(hideT); hideT = setTimeout(() => bar.classList.remove('on'), 700); }, { passive: true });
   if (window.ResizeObserver) { const ro = new ResizeObserver(paint); ro.observe(sc); ro.observe(body); }
   if (!dlg.open) dlg.showModal();
   sc.scrollTop = keep; paint();
@@ -1682,6 +1690,28 @@ kbCheck();
 // 넣은 뒤 이어서 적도록 칸에 포커스를 돌려줄 때: 터치 기기에서 키보드가 내려가 있으면 그대로 둬요
 function refocusField(el) { if (el && (!touchKb() || kbOpen)) el.focus({ preventScroll: true }); }
 
+/* ---- 화면 스크롤 막대 (팝업 막대와 같은 모양) ---- */
+// 사람이 직접 넘길 때만 막대를 보여요 (탭을 옮기며 맨 위로 갈 때 같은 자동 스크롤에는 안 보여요)
+let userScrollT = 0;
+['touchmove', 'wheel'].forEach(ev => window.addEventListener(ev, () => { userScrollT = Date.now(); }, { passive: true, capture: true }));
+window.addEventListener('keydown', e => { if (/^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(e.key) && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) userScrollT = Date.now(); }, true);
+function userScrolling() { return Date.now() - userScrollT < 1000; }
+(() => {
+  const bar = document.getElementById('pbar'); if (!bar) return;
+  const th = bar.firstElementChild; let hideT = 0;
+  const paint = () => {
+    const de = document.documentElement, sh = de.scrollHeight, ch = window.innerHeight, max = sh - ch;
+    if (max <= 1) { bar.hidden = true; return; }
+    bar.hidden = false;
+    const nav = document.getElementById('tabs'), top = bar.getBoundingClientRect().top, bottom = (nav ? nav.getBoundingClientRect().top : ch) - 4;
+    const track = Math.max(40, bottom - top), view = track * ch / sh, h = Math.max(24, view);
+    bar.style.height = track + 'px'; th.style.height = h + 'px';
+    th.style.transform = 'translateY(' + ((track - h) * Math.min(1, Math.max(0, window.scrollY / max))) + 'px)';
+  };
+  window.addEventListener('scroll', () => { paint(); if (!userScrolling() && !bar.classList.contains('on')) return; bar.classList.add('on'); clearTimeout(hideT); hideT = setTimeout(() => bar.classList.remove('on'), 700); }, { passive: true });
+  window.addEventListener('resize', paint);
+  if (window.ResizeObserver) new ResizeObserver(paint).observe(document.body);
+})();
 /* ---- 도구 ---- */
 function hash(s) { let x = 5381; for (let i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x.toString(36) + '.' + s.length.toString(36); }
 const ALNUM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';

@@ -85,7 +85,7 @@ const lg = await p.evaluate(() => { const d = document.querySelector('#dlg').get
 ok(Math.abs(lg[0] - lg[1]) <= 1 && lg[2] && lg[3] && lg[4], 'long popup: same top/bottom padding, inner scroll, scroll bar ready', lg);
 const op = () => p.locator('.dlg-bar').evaluate(e => +getComputedStyle(e).opacity);
 ok(await op() === 0, 'scroll bar hidden while still');
-await p.locator('.dlg-scroll').evaluate(e => { e.scrollTop = 200; }); await p.waitForTimeout(250);
+await p.locator('.dlg-scroll').hover(); await p.mouse.wheel(0, 200); await p.waitForTimeout(250);
 const mid = await op(); await p.waitForTimeout(1600); const end = await op();
 ok(mid > 0.9 && end === 0 && await p.locator('.dlg-bar').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgba(0, 0, 0, 0)', 'bar shows while scrolling, fades after stop, no track color', [mid, end]);
 await p.keyboard.press('Escape');

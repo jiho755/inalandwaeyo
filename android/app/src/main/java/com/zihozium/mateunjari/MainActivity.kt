@@ -110,6 +110,9 @@ class MainActivity : AppCompatActivity() {
         val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         WebView.setWebContentsDebuggingEnabled(debuggable)
         web.setBackgroundColor(Color.TRANSPARENT)
+        // 기본 스크롤 막대는 끄고, 웹 화면이 직접 그리는 막대(팝업과 같은 모양)만 보여요
+        web.isVerticalScrollBarEnabled = false
+        web.isHorizontalScrollBarEnabled = false
 
         val s = web.settings
         s.javaScriptEnabled = true
