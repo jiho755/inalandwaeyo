@@ -237,6 +237,7 @@ window.ROTA_EN = {
   "로그인했어요": "Signed in",
   "로그아웃": "Sign out",
   "확인": "OK",
+  "로그아웃하는 중이에요…": "Signing out…",
   "계정 삭제": "Delete account",
   "이 폰에 있는 팀, 팀원, 배정표를 모두 지워요. 되돌릴 수 없어요.": "Deletes all teams, members, and schedules on this phone. This can't be undone.",
   "지우기": "Clear",

@@ -266,7 +266,9 @@ await mv.evaluate(h => { location.hash = h; }, pid); ok(await until(async () => 
 
 /* ===== 15. 계정 바꾸기 ===== */
 await tab(lp, '설정'); await click(lp, '로그아웃'); await lp.waitForSelector('dialog[open]'); await lp.locator('dialog[open] button[data-fk=logout-go]').click();
+ok((await lp.locator('dialog[open]').innerText().catch(() => '')).includes('로그아웃하는 중이에요') || (await lp.locator('main').innerText()).includes('구글로 로그인'), 'shows 로그아웃하는 중이에요 while signing out');
 ok(await until(async () => (await lp.locator('main').innerText()).includes('구글로 로그인')), 'logout');
+ok((await lp.locator('dialog[open]').count()) === 0, 'progress popup closes after logout');
 ok((await gs(lp)).team !== '운영팀 오프' && !(await gs(lp)).members.length, 'logout always clears this phone');
 ok(!(await lp.locator('[data-fk=localwipe]').count()) && !(await lp.locator('main').innerText()).includes('지금처럼 쓸 수 있어요'), 'no local wipe row / extra hints when signed out');
 const before = JSON.stringify(store.get('leaders/u1'));

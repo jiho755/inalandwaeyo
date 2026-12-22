@@ -338,6 +338,9 @@ dialog#lockdlg::backdrop{ background:var(--bg); }
 .key.blank{ visibility:hidden; }
 .padmsg{ min-height:1.5rem; font-size:max(13px,0.9375rem); color:var(--acc-ink); }
 .padwrap.shake .dots{ animation:shake .35s; }
+.busy-line{ display:flex; align-items:center; gap:0.625rem; }
+.spinner{ width:1.125rem; height:1.125rem; border-radius:50%; border:2px solid var(--line); border-top-color:var(--plum); animation:spin .8s linear infinite; flex:none; }
+@keyframes spin{ to{ transform:rotate(360deg); } }
 @keyframes shake{ 20%{ transform:translateX(-0.5rem); } 40%{ transform:translateX(0.5rem); } 60%{ transform:translateX(-0.375rem); } 80%{ transform:translateX(0.375rem); } }
 html.veil body > .app, html.veil #dlg, html.veil #toast{ visibility:hidden; }
 .ul{ margin:0.25rem 0 0; padding-left:1.25rem; }
@@ -1558,8 +1561,9 @@ const backend = (() => {
     signOut() {
       return run((async () => {
         init();
-        if (native) { try { await native.call('signOut', {}, 5000); } catch (e) { /* 앱 쪽 정리는 못 해도 계속해요 */ } }
+        // 계정 로그아웃은 바로 하고, 앱(폰) 쪽 정리는 기다리지 않고 뒤에서 해요 (예전엔 이걸 최대 5초 기다려서 느렸어요)
         await F.signOut(auth);
+        if (native) native.call('signOut', {}, 5000).catch(() => { /* 앱 쪽 정리는 못 해도 괜찮아요 */ });
       })());
     },
     async leaderGet(uid) {
@@ -1887,11 +1891,18 @@ function askLogout() {
     h('button', { class: 'btn fill', fk: 'logout-go', text: T('확인'), onclick: () => doLogout() })]);
 }
 // 로그아웃하면 이 폰의 자료는 늘 지워요. 계정에 아직 저장 못 한 고침이 있으면 지우지 않고 멈춰요
+let logoutBusy = false;
+dlg.addEventListener('cancel', e => { if (logoutBusy) e.preventDefault(); });
 async function doLogout() {
-  closeDlg();
+  // 끝날 때까지 '로그아웃하는 중이에요'를 보여 줘요
+  logoutBusy = true;
+  openDlg(T('로그아웃'), h('p', { class: 'busy-line', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), T('로그아웃하는 중이에요…')), null);
+  try { await doLogout2(); } finally { logoutBusy = false; closeDlg(); render(); }
+}
+async function doLogout2() {
   for (let i = 0; i < 50 && sync.saving; i++) await new Promise(r => setTimeout(r, 100));
   if (sync.ready && sync.status !== 'conflict' && localDirty()) { try { await flush(); } catch (e) { /* 아래에서 확인 */ } }
-  if (sync.ready && localDirty()) { sync.note = T('아직 계정에 저장하지 못한 고친 내용이 있어서 로그아웃하지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요.'); render(); return; }
+  if (sync.ready && localDirty()) { sync.note = T('아직 계정에 저장하지 못한 고친 내용이 있어서 로그아웃하지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요.'); return; }
   Object.keys(live.unsub).forEach(stopWatch);
   try { await backend.signOut(); } catch (e) { /* 이미 로그아웃된 것으로 봐요 */ }
   sync.user = null; sync.ready = false; sync.status = 'off'; clearTimeout(sync.timer); clearTimeout(sync.retry);
