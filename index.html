@@ -2027,7 +2027,7 @@ async function forgetPush() {
   const all = Promise.all(Array.from(ids, id => backend.pushTokenDelete(uid, id))).catch(() => { /* 못 지워도 계속해요 */ });
   await Promise.race([all, new Promise(r => setTimeout(r, 3000))]);
 }
-// 알림 허용은 앱에서 링크를 처음 만든 뒤에 한 번만 물어요
+// 알림 허용은 앱에서 로그인한 직후에 한 번만 물어요 (이미 로그인돼 있던 폰은 앱을 켤 때 한 번)
 function askPushPermission() {
   if (!native || pushAsking) return;
   try { if (localStorage.getItem(PUSH_ASKED_KEY)) return; } catch (e) { return; }
@@ -2089,7 +2089,7 @@ async function doLogout2() {
   render();
 }
 function startCloud() {
-  backend.onAuth(u => { sync.user = u && u.google ? u : null; if (u && !u.google) backend.signOut().catch(() => {}); if (sync.user) { reconcile(); syncPush(); } else { sync.ready = false; sync.status = 'off'; render(); } });
+  backend.onAuth(u => { sync.user = u && u.google ? u : null; if (u && !u.google) backend.signOut().catch(() => {}); if (sync.user) { reconcile(); syncPush(); askPushPermission(); } else { sync.ready = false; sync.status = 'off'; render(); } });
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !sync.user || !sync.ready || Date.now() - sync.checkedAt < 20000) return;
@@ -2203,7 +2203,6 @@ async function createPoll(from) {
     live.hash[id] = hash(JSON.stringify(doc)); live.busy = false;
     save(); startWatch(id, st.id, month);
     say('', false); made = true; toast(T('링크를 만들었어요'));
-    askPushPermission();
   } catch (e) {
     live.busy = false; delete st.polls[month];
     say(T('링크를 만들지 못했어요. {reason}', { reason: errText(e) }), true);

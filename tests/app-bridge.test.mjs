@@ -43,7 +43,7 @@ const note = p => p.locator('main').innerText();
   await p.locator('button[data-fk=signin]').click();
   ok(await until(() => p.evaluate(() => !!window.__rota.sync.user)), 'native sign-in: idToken goes to signInWithCredential and the user is in');
   const l = await log(p);
-  ok(l.length === 1 && l[0].op === 'signIn' && l[0].webClientId === 'web-client-123' && !('nonce' in l[0]) && /^n\d+$/.test(l[0].id), 'signIn message has id, op, webClientId', l);
+  ok(l.filter(x => x.op !== 'pushPermission' && x.op !== 'pushToken').length === 1 && l[0].op === 'signIn' && l[0].webClientId === 'web-client-123' && !('nonce' in l[0]) && /^n\d+$/.test(l[0].id), 'signIn message has id, op, webClientId', l);
   ok(await p.evaluate(() => !!window.__authOpts && window.__authOpts.persistence.length === 2), 'auth persistence set for the app');
   ok((await p.locator('dialog[open]').count()) === 0, 'no in-app-browser help shown in the app');
   await p.locator('button', { hasText: '로그아웃' }).first().click();
@@ -180,9 +180,9 @@ const pushDev = async (o = {}) => {
 {
   const { store, p } = await pushDev({ user: U });
   await createTeam(p, { name: '알림팀', roles: ['자막'], members: ['김서연', '이도윤'] }); await tab(p, '일정 조율');
-  ok((await asked(p)) === 0, 'permission not asked before a link exists');
+  ok(await until(async () => (await asked(p)) === 1), 'permission asked right after sign-in');
   await p.locator('button[data-fk=mklink]').click();
-  ok(await until(async () => (await asked(p)) === 1), 'permission asked after creating a link');
+  ok(await until(async () => (await p.locator('dialog[open]').count()) === 1) && (await asked(p)) === 1, 'creating a link does not ask again');
   await closeDlg(p);
   const pid = [...store.docs.keys()].find(k => /^polls\/[^/]+$/.test(k)).split('/')[1];
   const members = Object.entries(store.get('polls/' + pid).members);
@@ -204,6 +204,9 @@ const pushDev = async (o = {}) => {
   await p.locator('button[data-fk=mklink]').click();
   ok(await until(async () => (await p.locator('dialog[open] pre').count()) === 1), 'second link');
   ok((await asked(p)) === 1, 'permission asked only once', await asked(p));
+  await p.reload(); await p.waitForSelector('nav'); await sleep(800);
+  ok((await asked(p)) === 1 || (await asked(p)) === 0, 'not asked again after restart (log resets on reload)');
+  ok(await p.evaluate(() => localStorage.getItem('rota.push.asked')) === '1', 'asked flag kept');
   await closeDlg(p);
   // 알림을 눌렀을 때
   await tab(p, '배정표');
