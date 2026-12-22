@@ -76,6 +76,7 @@ h1,h2,h3,p{ margin:0; }
 .btn.ghost{ color:var(--plum); border-color:var(--line); }
 .btn.link{ border-color:transparent; background:none; color:var(--plum); text-decoration:none; padding:0 0.5rem; }
 .btn.fill{ background:var(--plum-fill); color:var(--on-plum); border-color:transparent; font-weight:600; }
+.btn.fill.red, .btn.fill.red:not(:disabled):active{ background:light-dark(#b3261e,#ffb4ab); color:light-dark(#fff,#410e0b); }
 .btn.wide{ width:100%; }
 .btn:disabled{ opacity:.45; cursor:default; }
 .icon-btn{ width:max(44px,2.75rem); height:max(44px,2.75rem); flex:none; border:0; background:none; color:var(--plum); border-radius:0.75rem; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; }
@@ -1043,10 +1044,10 @@ function calGrid(month, cellOf) {
   return h('div', { class: 'cal' }, head, g);
 }
 const calCls = d => 'cal-d' + (dowOf(d) === 0 ? ' su' : dowOf(d) === 6 ? ' sa' : '') + (d === todayStr() ? ' today' : '');
-function confirmDlg(title, msg, yesLabel, onYes) {
+function confirmDlg(title, msg, yesLabel, onYes, danger) {
   openDlg(title, h('p', { text: msg }), [
     h('button', { class: 'btn ghost', text: T('취소'), onclick: closeDlg }),
-    h('button', { class: 'btn fill', text: yesLabel, onclick: () => { closeDlg(); onYes(); } })
+    h('button', { class: 'btn fill' + (danger ? ' red' : ''), text: yesLabel, onclick: () => { closeDlg(); onYes(); } })
   ]);
 }
 
@@ -2182,7 +2183,7 @@ function wipeLocal(allBackups) {
   ui.note = ''; ui.onote = ''; ui.tnote = ''; ui.sel = null; ui.pday = null; ui.peopleTeam = null; ui.nt = null;
 }
 function askWipeLocal() {
-  confirmDlg(T('이 폰 자료 지우기'), T('이 폰에 있는 팀, 팀원, 배정표를 모두 지워요. 되돌릴 수 없어요.'), T('삭제'), () => { wipeLocal(true); sync.note = T('이 폰의 자료를 지웠어요.'); render(); });
+  confirmDlg(T('이 폰 자료 지우기'), T('이 폰에 있는 팀, 팀원, 배정표를 모두 지워요. 되돌릴 수 없어요.'), T('삭제'), () => { wipeLocal(true); sync.note = T('이 폰의 자료를 지웠어요.'); render(); }, true);
 }
 const del = { busy: false, paused: false, finished: false, step: '', polls: 0, pollsTotal: null, leader: false, auth: false, err: '' };
 const delWord = () => isEn() ? 'DELETE' : '삭제';

@@ -89,4 +89,9 @@ await p.locator('.dlg-scroll').hover(); await p.mouse.wheel(0, 200); await p.wai
 const mid = await op(); await p.waitForTimeout(1600); const end = await op();
 ok(mid > 0.9 && end === 0 && await p.locator('.dlg-bar').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgba(0, 0, 0, 0)', 'bar shows while scrolling, fades after stop, no track color', [mid, end]);
 await p.keyboard.press('Escape');
+// 이 폰 자료 지우기: 삭제 버튼 빨간색
+await nav(p, '설정'); await p.locator('[data-fk=localwipe]').click(); await p.waitForTimeout(300);
+ok(await p.locator('dialog[open] .btn.fill').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(179, 38, 30)', 'wipe confirm 삭제 button is red');
+await p.screenshot({ path: '/home/claude/rota/shots12/wipe.png' });
+await p.locator('dialog[open] .btn.ghost').click();
 summary(); await browser.close(); srv.close();
