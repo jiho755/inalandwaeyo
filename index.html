@@ -208,10 +208,9 @@ input[aria-invalid=true],textarea[aria-invalid=true]{ border-color:var(--acc-lin
 .cal-h span{ text-align:center; font-size:max(13px,0.8125rem); color:var(--muted); padding:0.25rem 0; }
 .cal-h span.su,.cal-d.su .n{ color:light-dark(#b3261e,#ff9d94); }
 .cal-h span.sa,.cal-d.sa .n{ color:light-dark(#1a5db0,#9cc2ff); }
-.cal-d{ position:relative; min-height:max(44px,2.75rem); padding:2px 0; border-radius:0.625rem; border:1px solid transparent; background:none; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.15; font:inherit; color:var(--text); }
+.cal-d{ min-height:max(44px,2.75rem); padding:2px 0; border-radius:0.625rem; border:1px solid transparent; background:none; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.15; font:inherit; color:var(--text); }
 .cal-d .n{ font-size:0.9375rem; font-weight:500; }
-/* 날짜 숫자는 칸 정가운데, 표시(✓, 빈칸 수, !)는 아래쪽에 따로 얹어요 */
-.cal-d .s{ position:absolute; left:0; right:0; bottom:0; text-align:center; font-size:max(13px,0.8125rem); line-height:1; color:var(--muted); white-space:nowrap; }
+.cal-d .s{ font-size:max(13px,0.8125rem); color:var(--muted); min-height:0.9375rem; white-space:nowrap; }
 .cal-d .s.vac,.cal-d .s.bad{ color:var(--acc-ink); font-weight:600; }
 .cal-d .s .x{ color:light-dark(#d32f2f,#ff8a80); font-weight:800; }
 .cal-d[aria-pressed=true] .s .x{ color:#ffb4ab; }

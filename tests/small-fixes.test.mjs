@@ -25,10 +25,8 @@ await p.locator('button[data-fk=hand]').click();
 ok(!(await main()).includes('일이에요') && !(await p.locator('button[data-fk=nextun]').count()), 'no count sentence / next-person button');
 const red = 'rgb(179, 38, 30)';
 ok(await color(p.locator('.sumrow .d.sun')) === red && await color(p.locator('.dbtn[aria-pressed=false] .a.sun')) === red, 'Sunday dates red in 일정 조율');
-// 배정표: 숫자 가운데, 팀원 넣기, 인원 조정 위·아래 간격
+// 배정표: 팀원 넣기, 인원 조정 위·아래 간격
 await nav(p, '배정표');
-const off = await p.evaluate(() => [...document.querySelectorAll('#main .cal-d:not(.cal-e)')].map(c => { const a = c.getBoundingClientRect(), n = c.querySelector('.n').getBoundingClientRect(); return Math.abs((n.top + n.bottom) / 2 - (a.top + a.bottom) / 2); }));
-ok(off.length > 27 && off.every(x => x <= 1), 'day numbers centered', Math.max(...off));
 const g = await p.evaluate(() => { const c = document.querySelector('#daycard'), b = c.querySelector('[data-fk^="need:"]').getBoundingClientRect(); return [b.top - c.getBoundingClientRect().top - 1, c.querySelector('.role').getBoundingClientRect().top - b.bottom]; });
 ok(Math.abs(g[0] - g[1]) <= 0.5, '인원 조정 spacing equal', g);
 ok(await color(p.locator('#daycard h3 span.sun')) === red, 'Sunday red in day card');
