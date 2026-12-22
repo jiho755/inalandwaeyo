@@ -69,8 +69,7 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   await answerOne(p); await p.locator('button[data-fk=share]').click();
   if ((await dlgText(p)).includes('그래도')) await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click();
   ok(await until(async () => (await dlgText(p).catch(() => '')).includes('팀원이 링크에서 내 날짜를 볼 수 있어요')), 'share dialog opens');
-  ok((await toastText(p)) === '배정 결과를 공유했어요', 'toast after sharing');
-  await sleep(1900); ok((await toastText(p)) === '', 'toast is gone after ~1.5 s');
+  ok((await toastText(p)) === '', 'no toast after sharing (the share popup says it)');
   await p.locator('dialog[open] button', { hasText: '닫기' }).click();
   await stubClip(p);
   await answerOne(p); await p.locator('button[data-fk=share]').click();

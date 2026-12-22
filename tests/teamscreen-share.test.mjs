@@ -212,7 +212,7 @@ for (const w of [320, 360]) {
   await answerOne(p); await p.locator('button[data-fk=share]').click();
   ok(await until(async () => (await dlgText(p).catch(() => '')).includes('팀원이 링크에서 내 날짜를 볼 수 있어요')), 'no link: created as confirmed, result dialog');
   const pid = (await gs(p)).polls['2027-01'].id; const text = await p.locator('dialog[open] .pre').innerText();
-  ok(text === `[상태팀] 1월 배정이 나왔어요. 링크에서 내 날짜를 확인하고 달력에 넣어 주세요.\n${await p.evaluate(p2 => window.__rota.pollLink(p2), pid)}` && store.get('polls/' + pid).status === 'confirmed', 'result text', text);
+  ok(text === `[상태팀] 1월 배정이 나왔어요.\n링크에서 내 배정 날짜를 확인 후 캘린더 앱에 저장해주세요.\n${await p.evaluate(p2 => window.__rota.pollLink(p2), pid)}` && store.get('polls/' + pid).status === 'confirmed', 'result text', text);
   await closeDlg(p);
   // published + unchanged -> dialog again, text copied
   await p.evaluate(() => { window.__copied = null; });

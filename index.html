@@ -148,7 +148,9 @@ textarea{ min-height:6rem; resize:vertical; }
 #daycard .role:last-child{ padding-bottom:0; }
 .btn.sm{ padding:0 0.75rem; font-size:0.9375rem; }
 .need-row{ display:flex; align-items:center; justify-content:space-between; gap:0.5rem; padding:0.25rem 0; border-top:1px solid var(--line); }
-.need-row:first-child{ border-top:0; }
+/* 배정 상세처럼: 첫 줄 위에도 구분선, 구분선은 위아래 내용 사이 가운데 */
+.dlg-list.need-list{ gap:0; }
+.need-list .need-row{ padding:0.375rem 0; }
 .need-total{ font-weight:600; font-size:1.0625rem; }
 .chip.sm{ border-radius:0.75rem; padding:0 0.875rem; }
 .chip.mc{ border-radius:0.875rem; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0.25rem 0.875rem; line-height:1.3; min-height:max(44px,3.25rem); }
@@ -308,6 +310,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
 .pick{ display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.5rem; } .pick .chip{ border-radius:0.75rem; padding:0 0.875rem; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
 .tcard{ display:grid; gap:0.25rem; width:100%; text-align:left; cursor:pointer; font:inherit; color:var(--text); }
 .top + .tcard{ margin-top:0.25rem; }   /* '0개 팀 · 00명' 줄은 첫 카드에 붙여요 */
+.top:has(+ .tcard) .sub{ margin-top:4px; }   /* 팀 목록: 제목과 '0개 팀 · 00명' 사이는 두 배(2px → 4px) */
 .tc-roles{ display:flex; flex-wrap:wrap; gap:0.25rem; margin-top:0.125rem; }
 .tc-roles .dow{ margin-left:0; max-width:100%; }
 .tcard .tc-h{ font-size:1.0625rem; } .tcard .tc-n{ font-size:0.9375rem; line-height:1.5; word-break:keep-all; overflow-wrap:break-word; }
@@ -1203,7 +1206,7 @@ function setNeed(date, role, n, fk) {
 function openNeed(date, fk) {
   const st = state, total = st.roles.reduce((a, r) => a + needFor(st, date, r), 0);
   const over = !!(st.needBy[date] && Object.keys(st.needBy[date]).length);
-  const list = h('div', { class: 'dlg-list' });
+  const list = h('div', { class: 'dlg-list need-list' });
   st.roles.forEach(r => {
     const n = needFor(st, date, r), ov = st.needBy[date] && st.needBy[date][r.id] != null;
     list.append(h('div', { class: 'need-row' }, h('div', {}, h('div', { class: 'nm', text: r.name }), ov ? h('div', { class: 'hint', text: T('평소 {n}명', { n: r.need }) }) : null),
@@ -1364,7 +1367,7 @@ function allOk(mem) {
     if (keep.length) s.off[mem.id] = keep; else delete s.off[mem.id];
     markAnswered(s, mem.id);
   }, { quiet: true });
-  ui.onote = T('{name} 님은 다 된다고 적었어요.', { name: mem.name }); ui.oattn = false; render();
+  ui.onote = ''; render();
 }
 function viewOff() {
   const st = state, dates = monthDates(st, st.month), root = h('div');
@@ -2157,7 +2160,7 @@ function shareDialog(title, intro, text, scope) {
 }
 function pollShareText(month) {
   const p = state.polls[month], dl = state.deadline[month], lines = [T('[{team}] {mon}에 안 되는 날을 알려 주세요', { team: teamName(), mon: monthName(parseM(month).m) })];
-  if (p.status === 'confirmed') lines[0] = T('[{team}] {mon} 배정이 나왔어요. 링크에서 내 날짜를 확인하고 달력에 안되는 날을 체크해주세요.', { team: teamName(), mon: monthName(parseM(month).m) });
+  if (p.status === 'confirmed') lines[0] = T('[{team}] {mon} 배정이 나왔어요.', { team: teamName(), mon: monthName(parseM(month).m) }) + '\n' + T('링크에서 내 배정 날짜를 확인 후 캘린더 앱에 저장해주세요.');
   else if (dl) lines.push(T('{when}까지 답해 주세요', { when: dlShort(dl) }));
   lines.push(pollLink(p.id));
   return lines.join('\n');
@@ -2223,7 +2226,7 @@ const publishedText = (month, again, people) => {
   const link = pollLink(state.polls[month].id), mm = parseM(month).m;
   const mon = monthName(mm);
   return again ? T('[{team}] {mon} 배정이 바뀌었어요. 링크에서 다시 확인해 주세요.', { team: teamName(), mon }) + '\n' + T('바뀐 사람: {names}', { names: (people || []).join(', ') || T('없음') }) + '\n' + link
-    : T('[{team}] {mon} 배정이 나왔어요. 링크에서 내 날짜를 확인하고 달력에 넣어 주세요.', { team: teamName(), mon }) + '\n' + link;
+    : T('[{team}] {mon} 배정이 나왔어요.', { team: teamName(), mon }) + '\n' + T('링크에서 내 배정 날짜를 확인 후 캘린더 앱에 저장해주세요.') + '\n' + link;
 };
 const pubIntro = () => T('팀원이 링크에서 내 날짜를 볼 수 있어요. 아래 글을 단톡방에 보내 주세요.');
 function shareResult() {
@@ -2255,7 +2258,7 @@ async function doCreateConfirmed() {
     ui.note = T('배정 결과를 공유하지 못했어요. {reason}', { reason: errText(e) }); ui.attn = true;
   }
   render();
-  if (made) { toast(T('배정 결과를 공유했어요')); shareDialog(T('배정결과 공유'), pubIntro(), publishedText(month, false)); }
+  if (made) { shareDialog(T('배정결과 공유'), pubIntro(), publishedText(month, false)); }
 }
 async function doPublish(again, title) {
   const st = state;
@@ -2270,7 +2273,7 @@ async function doPublish(again, title) {
   try {
     await backend.pollUpdate(p.id, doc);
     live.hash[p.id] = hash(JSON.stringify(doc)); live.busy = false; save();
-    toast(T('배정 결과를 공유했어요')); shareDialog(title || T('배정결과 공유'), pubIntro(), publishedText(month, again, people));
+    shareDialog(title || T('배정결과 공유'), pubIntro(), publishedText(month, again, people));
   } catch (e) {
     live.busy = false; p.status = old.status; if (old.pub) st.published[month] = old.pub; else delete st.published[month];
     ui.note = T('배정 결과를 공유하지 못했어요. {reason}', { reason: errText(e) }); ui.attn = true;

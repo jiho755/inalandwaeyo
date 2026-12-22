@@ -156,7 +156,7 @@ ok(store.get('polls/' + pid).status === 'confirmed', 'poll confirmed');
 const confirmed = store.get('polls/' + pid);
 ok(Object.keys(confirmed.assignments).length >= 1 && Object.values(confirmed.assignments).every(l => l.every(a => a.role && a.memberId && a.name)), 'assignments uploaded');
 const pubText = (await lp.locator('dialog[open] .pre').innerText());
-ok(pubText === `[운영팀] 1월 배정이 나왔어요. 링크에서 내 날짜를 확인하고 달력에 넣어 주세요.\n${link}`, 'publish copy text', pubText);
+ok(pubText === `[운영팀] 1월 배정이 나왔어요.\n링크에서 내 배정 날짜를 확인 후 캘린더 앱에 저장해주세요.\n${link}`, 'publish copy text', pubText);
 await click(lp, '문구 복사', 'dialog[open]');
 // 팀원 보기
 const someDuty = Object.entries(confirmed.assignments)[0]; const dutyMember = someDuty[1][0];

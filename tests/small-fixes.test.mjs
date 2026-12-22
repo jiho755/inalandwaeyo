@@ -139,12 +139,23 @@ await p.keyboard.press('Escape');
   await q.locator('button[data-fk=mklink]').click(); await q.waitForSelector('dialog[open]'); await closeDlg(q);
   ok(!(await q.locator('#relink').count()), 'hint gone after remaking the link');
   const share = await q.evaluate(() => { const R = window.__rota, s = R.getState(); s.polls[s.month].status = 'confirmed'; return R.pollShareText(s.month); });
-  ok(share.includes('링크에서 내 날짜를 확인하고 달력에 안되는 날을 체크해주세요.'), 'confirmed link share text', share);
+  ok(share.includes('배정이 나왔어요.\n링크에서 내 배정 날짜를 확인 후 캘린더 앱에 저장해주세요.'), 'confirmed link share text', share);
   await nav(q, '팀 관리'); if (!(await q.locator('button[data-fk=teamdel]').count())) await q.locator('.tcard', { hasText: '안내팀' }).click();
   await q.locator('button[data-fk=teamdel]').click();
   const dt = await q.locator('dialog[open]').innerText();
   ok(!dt.includes('되돌리기') && dt.includes('지울까요?'), 'team delete text without undo sentence', dt);
   ok(q.errs.length === 0, 'no errors', q.errs);
   await x.ctx.close();
+}
+// 팀 목록: 제목과 '0개 팀 · 00명' 사이 4px
+await nav(p, '설정'); await nav(p, '팀 관리'); if (await p.locator('button[data-fk=pback]').count()) await p.locator('button[data-fk=pback]').click();
+ok(await p.evaluate(() => { const h = document.querySelector('main .top h1').getBoundingClientRect(), s = document.querySelector('main .top .sub').getBoundingClientRect(); return Math.abs((s.top - h.bottom) - 4) <= 1; }), 'team list: subline 4px below the title');
+// 인원 조정: 첫 줄 위에도 구분선, 구분선은 위아래 가운데
+await nav(p, '배정표'); await p.locator('.cal-d.has, .cal-d').filter({ has: p.locator('.s') }).first().click().catch(() => {});
+if (await p.locator('#daycard [data-fk^="need:"]').count()) {
+  await p.locator('#daycard [data-fk^="need:"]').click(); await p.waitForTimeout(300);
+  const nd = await p.evaluate(() => { const rows = [...document.querySelectorAll('.need-list .need-row')]; const cs = getComputedStyle(rows[0]); const a = rows[0].getBoundingClientRect(), b = rows[1].getBoundingClientRect(); return [cs.borderTopWidth, Math.round(b.top - a.bottom), cs.paddingTop === cs.paddingBottom]; });
+  ok(nd[0] === '1px' && nd[1] === 0 && nd[2], 'need popup: divider above first row, centred dividers', nd);
+  await p.keyboard.press('Escape');
 }
 summary(); await browser.close(); srv.close();

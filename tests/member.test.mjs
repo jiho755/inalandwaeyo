@@ -130,7 +130,9 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   ok(body.startsWith('BEGIN:VCALENDAR') && (body.match(/BEGIN:VEVENT/g) || []).length === 2 && body.includes('LOCATION:본당 2층') && body.includes('DTSTART;TZID=Asia/Seoul:20270103T090000'), 'downloaded ics valid');
   ok(body.includes('접수') && body.includes('안내') && !body.includes('이도윤') && (body.match(/SUMMARY:/g) || []).length === 2, 'ics holds only my own duties');
   ok((await page.locator('details, summary, .all').count()) === 0 && !(await page.locator('main').innerText()).includes('전체 배정 보기'), 'no full schedule list');
-  ok((await page.locator('button[data-date]').count()) === 2 && (await page.locator('button[data-date="2027-01-03"]').getAttribute('aria-pressed')) === 'true' && (await page.locator('#dayinfo').innerText()).includes('1월 3일'), 'assigned dates are buttons, my next one is open');
+  ok((await page.locator('button[data-date]').count()) === 6 && (await page.locator('button[data-date="2027-01-03"]').getAttribute('aria-pressed')) === 'true' && (await page.locator('#dayinfo').innerText()).includes('1월 3일'), 'every meeting date is a button, my next one is open');
+  await page.locator('button[data-date="2027-01-24"]').click(); ok((await page.locator('#dayinfo').innerText()).includes('이 날은 아직 배정된 사람이 없어요.'), 'a meeting date with no one assigned says so');
+  await page.locator('button[data-date="2027-01-03"]').click();
   await page.click('button[data-date="2027-01-17"]');
   const info = await page.locator('#dayinfo').innerText();
   ok(info.includes('1월 17일') && info.includes('안내 김서연, 이도윤') && (await page.locator('#dayinfo .me').allInnerTexts()).join() === '김서연', 'tapping a date shows that day, me highlighted', info);
@@ -139,9 +141,9 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   await overflow(page, 'day detail');
   await page.screenshot({ path: '/home/claude/rota/shots13/member-mine-day.png', fullPage: true });
   await page.getByRole('button', { name: '이름 다시 고르기' }).click(); await page.locator('.nm', { hasText: '박지우' }).click();
-  ok((await page.locator('button[data-date]').count()) === 2 && (await page.locator('.day.mine').count()) === 0 && (await page.locator('#dayinfo .me').count()) === 0, 'no duty: can still look at assigned dates');
+  ok((await page.locator('button[data-date]').count()) === 6 && (await page.locator('.day.mine').count()) === 0 && (await page.locator('#dayinfo .me').count()) === 0, 'no duty: can still look at assigned dates');
   ok((await page.locator('main').innerText()).includes('이번 달은 맡은 자리가 없어요.'), 'no duty message');
-  for (const [ua, label, hint] of [['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', '아이폰 캘린더에 모두 넣기', '모두 추가'], ['Mozilla/5.0 (Linux; Android 15; K) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36', '폰 캘린더에 모두 넣기', '삼성 캘린더']]) {
+  for (const [ua, label, hint] of [['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', '아이폰 캘린더에 모두 넣기', '모두 추가'], ['Mozilla/5.0 (Linux; Android 15; K) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36', '파일 받기', '받은 파일을 열고 캘린더를 골라 주세요.']]) {
     const q = await mpage(id, { ua }); await q.locator('.nm', { hasText: '김서연' }).click(); await q.waitForSelector('.day.mine');
     ok((await q.locator('#icsbtn').innerText()) === label && (await q.locator('main').innerText()).includes(hint), 'calendar button for ' + label);
   }

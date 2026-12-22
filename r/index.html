@@ -49,7 +49,7 @@ button,input,textarea{ font:inherit; color:inherit; }
 h1,h2,h3,p{ margin:0; }
 /* 화면 높이를 억지로 채우지 않아요: 내용이 다 보이면 스크롤이 생기지 않고, 버튼은 내용 바로 아래에 와요 (내용이 길면 아래에 붙어 따라와요) */
 .app{ display:flex; flex-direction:column; max-width:520px; margin:0 auto; }
-main{ flex:1; padding:20px 16px 8px; min-width:0; }
+main{ flex:1; padding:12px 16px 8px; min-width:0; }
 h1{ font-size:24px; line-height:1.3; font-weight:600; color:var(--plum); }
 .sub{ font-size:15px; color:var(--muted); margin-top:4px; }
 .sub.attn{ color:var(--acc-ink); }
@@ -81,10 +81,10 @@ input[type=text]{
 /* calendar */
 table.cal{ width:100%; border-collapse:separate; border-spacing:2px; table-layout:fixed; margin-top:12px; }
 .cal th{ font-size:14px; font-weight:600; padding:6px 0; text-align:center; }
-.cal td{ padding:0; height:58px; vertical-align:top; }
+.cal td{ padding:0; height:50px; vertical-align:top; }
 .cal .sun{ color:var(--sun); }
 .cal .sat{ color:var(--sat); }
-.day{ width:100%; height:58px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; border-radius:10px; border:1px solid transparent; background:none; line-height:1.25; padding:0; font-size:16px; }
+.day{ width:100%; height:50px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; border-radius:10px; border:1px solid transparent; background:none; line-height:1.25; padding:0; font-size:16px; }
 .day .n{ display:flex; align-items:center; gap:2px; }
 .day .l{ font-size:13px; font-weight:500; min-height:16px; display:flex; align-items:center; gap:1px; white-space:nowrap; }
 button.day.svc{ background:var(--plum-soft); font-weight:700; cursor:pointer; border-color:var(--line); }
@@ -146,10 +146,10 @@ const DOWF = EN ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 const mdText = (m, d) => EN ? MON_EN[m - 1] + ' ' + d : m + '월 ' + d + '일';
 Object.assign(EN_DICT, {
   "아이폰 캘린더에 모두 넣기": "Add all to iPhone Calendar",
-  "폰 캘린더에 모두 넣기": "Add all to phone calendar",
+  "파일 받기": "Get the file",
   "캘린더 파일 받기": "Get calendar file",
   "받은 파일을 누르고 모두 추가를 골라 주세요.": "Tap the downloaded file and choose Add All.",
-  "받은 파일을 열고 삼성 캘린더를 골라 주세요. 다른 캘린더 앱도 돼요.": "Open the downloaded file and choose Samsung Calendar. Other calendar apps work too.",
+  "받은 파일을 열고 캘린더를 골라 주세요.": "Open the downloaded file and choose a calendar.",
   "받은 파일을 캘린더 앱에서 열어 주세요.": "Open the downloaded file in your calendar app.",
   "{md} {role} 맡은 날이에요.": "{role} duty on {md}.",
   "내일 맡은 자리가 있어요.": "You have a duty tomorrow.",
@@ -195,7 +195,8 @@ Object.assign(EN_DICT, {
   "내가 맡은 자리 {n}번": p => p.n==1?'1 duty for me':'{n} duties for me',
   "배정결과를 캘린더 앱에 저장할 수 있어요.": "You can save your schedule to your calendar app.",
   "찾는 이름이 없어요. 팀장님께 말씀해 주세요.": "We can't find that name. Please tell your leader.",
-  "캘린더에 넣기": "Add to calendar",
+  "이 날은 아직 배정된 사람이 없어요.": "No one is assigned on this day yet.",
+  "캘린더에 저장": "Save to calendar",
   "파일을 저장하지 못했어요. Chrome이나 Safari에서 이 링크를 다시 열어 주세요.": "Couldn't save the file. Open this link again in Chrome or Safari.",
   "다시 불러오기": "Load again",
   "불러오는 중이에요": "Loading",
@@ -212,8 +213,8 @@ Object.assign(EN_DICT, {
 const IN_KAKAO = /KAKAOTALK/i.test(navigator.userAgent || '');
 const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (/Macintosh/.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
 const IS_ANDROID = /Android/i.test(navigator.userAgent || '');
-const calLabel = () => IS_IOS ? t('아이폰 캘린더에 모두 넣기') : IS_ANDROID ? t('폰 캘린더에 모두 넣기') : t('캘린더 파일 받기');
-const calHint = () => IS_IOS ? t('받은 파일을 누르고 모두 추가를 골라 주세요.') : IS_ANDROID ? t('받은 파일을 열고 삼성 캘린더를 골라 주세요. 다른 캘린더 앱도 돼요.') : t('받은 파일을 캘린더 앱에서 열어 주세요.');
+const calLabel = () => IS_IOS ? t('아이폰 캘린더에 모두 넣기') : IS_ANDROID ? t('파일 받기') : t('캘린더 파일 받기');
+const calHint = () => IS_IOS ? t('받은 파일을 누르고 모두 추가를 골라 주세요.') : IS_ANDROID ? t('받은 파일을 열고 캘린더를 골라 주세요.') : t('받은 파일을 캘린더 앱에서 열어 주세요.');
 
 /* ---------- local dates ---------- */
 const pad = n => String(n).padStart(2, '0');
@@ -509,7 +510,7 @@ function buildCalendar(month, opt) {
       const duty = opt.mine.get(date);
       const inner = duty ? [n, h('span', { class: 'l', text: t('배정') }), h('span', { class: 'sr', text: ', ' + duty })] : [n, h('span', { class: 'l', text: t('일정') })];
       const c = 'day ' + (duty ? 'mine' : 'other');
-      if (opt.assigned.has(date)) return h('td', { class: cls }, h('button', { type: 'button', class: c, 'data-date': date, 'aria-pressed': date === opt.selected ? 'true' : 'false', 'aria-controls': 'dayinfo', onclick: () => opt.onPick(date) }, inner));
+      if (opt.assigned.has(date) || isSvc) return h('td', { class: cls }, h('button', { type: 'button', class: c, 'data-date': date, 'aria-pressed': date === opt.selected ? 'true' : 'false', 'aria-controls': 'dayinfo', onclick: () => opt.onPick(date) }, inner));
       if (duty || isSvc) return h('td', { class: cls }, h('div', { class: c, 'data-date': date }, inner));
     }
     return h('td', { class: cls }, h('div', { class: 'day', 'data-date': date }, n, h('span', { class: 'l' })));
@@ -610,6 +611,7 @@ function dayInfo(date) {
   const box = h('section', { class: 'card', id: 'dayinfo', 'aria-live': 'polite' }, h('h2', {}, dateEl(date)));
   const byRole = new Map();
   (app.data.assignments[date] || []).forEach(a => { if (!byRole.has(a.role)) byRole.set(a.role, []); byRole.get(a.role).push(a); });
+  if (!byRole.size) box.append(h('p', { class: 'hint', text: t('이 날은 아직 배정된 사람이 없어요.') }));
   byRole.forEach((list, role) => box.append(h('p', {}, role + ' ', list.map((a, i) => [i ? ', ' : '', h('span', { class: a.memberId === app.meId ? 'me' : '' }, a.name)]))));
   return box;
 }
@@ -618,9 +620,11 @@ function viewMine() {
   root.append(h('button', { class: 'btn link', style: 'margin:-8px 0 4px -8px', text: t('이름 다시 고르기'), onclick: toWho }), head(t('{name} 님', { name: meName() })));
   const mine = new Map(duties.map(x => [x.date, x.role]));
   // 배정이 있는 날은 눌러서 그날 누가 무엇을 맡는지 봐요. 처음에는 다가오는 내 날짜(없으면 다가오는 배정 날짜)를 골라 둬요
+  // 배정된 사람이 없는 모이는 날도 눌러서 '아직 배정된 사람이 없어요'를 볼 수 있어요
   const assigned = Object.keys(d.assignments || {}).filter(x => x.startsWith(d.month + '-') && (d.assignments[x] || []).length).sort();
+  const tappable = [...new Set(assigned.concat(d.dates || []))].sort();
   const today = todayStr(), next = list => list.find(x => x >= today) || list[0];
-  if (!assigned.includes(app.day)) app.day = next(duties.map(x => x.date).filter(x => assigned.includes(x))) || next(assigned) || '';
+  if (!tappable.includes(app.day)) app.day = next(duties.map(x => x.date).filter(x => assigned.includes(x))) || next(assigned) || '';
   root.append(buildCalendar(d.month, { mode: 'mine', svc: new Set(d.dates), mine, assigned: new Set(assigned), selected: app.day,
     onPick: date => { app.day = date; render(); const b = document.querySelector('button[data-date="' + date + '"]'); if (b) b.focus({ preventScroll: true }); } }));
   if (app.day) root.append(dayInfo(app.day));
@@ -634,7 +638,7 @@ function viewMine() {
     root.append(card);
     if (IN_KAKAO) {
       root.append(h('div', { class: 'card', id: 'kakaonote' }, h('p', { text: t('배정결과를 캘린더 앱에 저장할 수 있어요.') }),
-        h('a', { class: 'btn fill wide', style: 'margin-top:10px', id: 'openext', href: externalUrl(), text: t('캘린더에 넣기') })));
+        h('a', { class: 'btn fill wide', style: 'margin-top:10px', id: 'openext', href: externalUrl(), text: t('캘린더에 저장') })));
     } else {
       root.append(h('button', { class: 'btn fill big', id: 'icsbtn', style: 'margin-top:16px', text: calLabel(), onclick: saveIcs }), h('p', { class: 'hint', style: 'margin-top:8px', text: calHint() }));
       if (app.saveErr) root.append(h('p', { class: 'err', role: 'alert', text: app.saveErr }));
