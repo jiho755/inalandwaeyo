@@ -47,5 +47,9 @@ jobs:
           create_credentials_file: true
           export_environment_variables: true
 
+      # 배포 도구가 결제 상태(Blaze)를 확인할 때 쓰는 API를 켜 둬요 (이미 켜져 있으면 그냥 넘어가요)
+      - name: 필요한 API 켜기
+        run: gcloud services enable cloudbilling.googleapis.com --project service-rota-f45ef
+
       - name: 배포 (함수 + 데이터 규칙)
         run: npx -y firebase-tools@14 deploy --only functions,firestore:rules --project service-rota-f45ef --non-interactive --force
