@@ -85,7 +85,8 @@ for (const [code, text] of [['cancelled', '로그인을 취소했어요'], ['no-
   ok((await log(p)).find(x => x.op === 'share').text === text, 'share text is the dialog text');
   ok((await p.locator('dialog[open]').count()) === 0, 'dialog closed after share');
   await p.locator('button[data-fk=linkrow]').click();
-  ok(await until(async () => (await log(p)).some(x => x.op === 'copy') && (await note(p)).includes('복사했어요')), 'link row uses native copy and says so');
+  ok(await until(async () => (await log(p)).some(x => x.op === 'copy') ), 'link row uses native copy');
+  await p.waitForTimeout(300); ok(!(await p.locator('main').innerText()).includes('링크와 문구를 복사했어요'), 'link row shows no copy note');
   await reply(p, d => d.op === 'copy' ? { ok: false, code: 'error' } : { ok: true });
   await p.locator('button[data-fk=linkrow]').click();
   ok(await until(async () => (await p.locator('dialog[open] textarea').count()) === 1), 'native copy failure -> manual copy dialog'); await closeDlg(p);

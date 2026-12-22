@@ -1,5 +1,5 @@
 import { chromium, startServer, makeStore, device, ok, summary, createTeam, closeDlg } from './harness.mjs';
-const SHOT = '/home/claude/rota/shots15/'; (await import('node:fs')).mkdirSync(SHOT, { recursive: true });
+const SHOT = '/home/claude/rota/shots16/'; (await import('node:fs')).mkdirSync(SHOT, { recursive: true });
 const { srv, base } = await startServer();
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const d = await device(browser, makeStore(), { w: 360, h: 800 }), p = d.page;
@@ -130,13 +130,38 @@ await p.keyboard.press('Escape');
     ok(!(await body()).includes('추가했어요'), 'and gone when coming back');
   }
   await nav(q, '일정 조율'); await q.locator('button[data-fk=mklink]').click(); await q.waitForSelector('dialog[open]'); await closeDlg(q);
-  // 링크 칸 위 안내: 위 내용과 16px, 링크 칸과 8px
-  const HINT = '날짜 및 팀원을 수정한 경우에 링크지우기 후 다시 링크 만들기를 통해 단톡방에 공유해주세요.';
-  ok((await q.locator('#redohint').innerText()) === HINT && !(await q.locator('#relink').count()) && await q.locator('#redohint').evaluate(e => e.className === 'hint'), 'hint above the link field');
+  // 링크 칸 위 안내: 만든 직후에는 없고, 날짜·팀원이 바뀌면 보여요
+  const HINT = '수정된 정보가 있습니다. 아래 링크를 복사한 후 단톡방에 다시 공유해주세요.';
+  const stub = () => q.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); });
+  const hint = () => q.locator('#redohint').count();
+  const top16 = () => q.locator('#linkbox').evaluate(e => e.getBoundingClientRect().top - e.previousElementSibling.getBoundingClientRect().bottom);
+  const bline = () => q.evaluate(() => { const s = window.__rota.getState(); return s.polls[s.month].base; });
+  const copyRow = async () => { await stub(); await q.locator('#linkbox').click(); await q.waitForFunction(() => window.__copied); return q.evaluate(() => window.__copied); };
+  const change = fn => q.evaluate(fn).then(async () => { await nav(q, '배정표'); await nav(q, '일정 조율'); });
+  ok(!(await hint()) && Math.abs(await top16() - 16) <= 0.5 && (await bline()).dates.length > 0, 'no hint right after making the link, link field keeps 16px');
+  ok(!(await body()).includes('답을 불러오는 중'), 'no loading text');
+  const extra = await q.evaluate(() => { const s = window.__rota.getState(); return s.month + '-' + ['04', '05'].find(d => new Date(s.month + '-' + d).getDay() !== 0); });
+  await change(`(() => { const s = window.__rota.getState(); s.extra[s.month] = ['${extra}']; })()`);
+  ok(await hint() === 1 && (await q.locator('#redohint').innerText()) === HINT && await q.locator('#redohint').evaluate(e => e.className === 'hint attn'), 'added date: hint shows');
   const hg = await q.evaluate(() => { const h = document.querySelector('#redohint').getBoundingClientRect(), a = document.querySelector('#redohint').previousElementSibling.getBoundingClientRect(), l = document.querySelector('#linkbox').getBoundingClientRect(); return [h.top - a.bottom, l.top - h.bottom]; });
   ok(Math.abs(hg[0] - 16) <= 0.5 && Math.abs(hg[1] - 8) <= 0.5, 'hint: 16px above, 8px to the link field', hg);
-  ok(!(await body()).includes('답을 불러오는 중'), 'no loading text');
   await q.locator('#redohint').evaluate(e => e.scrollIntoView({ block: 'center' })); await q.waitForTimeout(3200); await q.screenshot({ path: SHOT + 'off-link-hint.png' });
+  const c1 = await copyRow(), day = +extra.slice(8);
+  ok(new RegExp('\n수정된 정보가 있어요\.\n추가된 날: \\d+/' + day + '\\(.\\)\nhttp').test(c1) && !c1.includes('새 팀원'), 'copied text lists the added date', c1);
+  await q.waitForTimeout(300);
+  ok(!(await hint()) && !(await body()).includes('복사했어요') && (await q.locator('#toast.on').filter({ hasText: '복사' }).count()) === 0, 'after copy: hint gone, no note, no toast', await body());
+  ok(!(await copyRow()).includes('수정된 정보'), 'next copy has no change lines');
+  await change(() => { const s = window.__rota.getState(); s.members.push({ id: 'm_new1', name: '다솜', roleIds: [] }); s.members.splice(0, 1); s.extra[s.month] = []; });
+  ok(await hint() === 1, 'member change: hint shows');
+  const c2 = await copyRow();
+  ok(c2.includes('빠진 날: ') && c2.includes('\n새 팀원: 다솜\n빠진 팀원: 가람\n'), 'copied text lists members and removed date', c2);
+  await q.waitForTimeout(2500); await q.reload(); await q.waitForSelector('.tsw'); await nav(q, '일정 조율'); await q.waitForSelector('#linkbox');
+  ok(!(await hint()) && (await bline()).members.m_new1 === '다솜', 'reload keeps the baseline, no hint');
+  await change(() => { const s = window.__rota.getState(); s.members[0].name = '새이름'; });
+  ok(!(await hint()), 'rename is not a change');
+  await change(() => { const s = window.__rota.getState(); delete s.polls[s.month].base; s.members.push({ id: 'm_new2', name: '마루', roleIds: [] }); });
+  ok(!(await hint()), 'old link without a baseline: no hint');
+  ok(!(await copyRow()).includes('수정된 정보') && !!(await bline()), 'first copy of an old link sets the baseline');
   // 배정표: 열린 링크가 있으면 보내기
   await q.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); });
   await nav(q, '배정표');
@@ -144,8 +169,13 @@ await p.keyboard.press('Escape');
   ok((await send.innerText()).trim() === '답 받는 링크 보내기' && !(await q.locator('button[data-fk=planmklink], button[data-fk=undo]').count()) && await send.evaluate(e => e.classList.contains('ghost') && e.classList.contains('wide')), 'send-link button on 배정표 (canShare false)', await body());
   ok(!(await q.locator('button[data-fk=share]').count()), 'no share button before any answer');
   await q.evaluate(() => window.scrollTo(0, 9999)); await q.waitForTimeout(3200); await q.screenshot({ path: SHOT + 'plan-send-link.png' });
+  const expected = await q.evaluate(() => window.__rota.pollShareText(window.__rota.getState().month));
   await send.click(); await q.waitForFunction(() => window.__copied);
-  ok(await q.evaluate(() => window.__copied === window.__rota.pollShareText(window.__rota.getState().month)) && (await body()).includes('링크와 문구를 복사했어요'), 'copies the same text as 일정 조율');
+  ok(await q.evaluate(() => window.__copied) === expected && (await body()).includes('링크와 문구를 복사했어요'), 'copies the same text as 일정 조율');
+  const ng = await q.evaluate(() => { const n = document.querySelector('#linknote'), b = document.querySelector('[data-fk=plansendlink]'); return [n.getBoundingClientRect().top - b.getBoundingClientRect().bottom, n.textContent]; });
+  ok(ng[0] >= 5.5 && ng[0] <= 8.5 && ng[1].includes('복사했어요'), 'send note right below the button', ng);
+  await q.locator('#linknote').evaluate(e => e.scrollIntoView({ block: 'center' })); await q.waitForTimeout(3200); await q.screenshot({ path: SHOT + 'plan-send-note.png' });
+  await nav(q, '일정 조율'); await nav(q, '배정표'); ok(!(await q.locator('#linknote').count()), 'note cleared on the next action');
   // 링크가 없으면 만들기
   await nav(q, '일정 조율'); await q.locator('button[data-fk=dellink]').click(); await q.locator('dialog[open] .btn.fill').click(); await q.waitForSelector('button[data-fk=mklink]');
   await nav(q, '배정표');

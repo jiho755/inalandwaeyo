@@ -161,7 +161,7 @@ for (const w of [320, 360]) {
   const row = p.locator('button[data-fk=linkrow]');
   ok((await row.getAttribute('aria-label')) === '링크와 문구 복사' && (await row.innerText()).includes('/r/#' + pid) && (await p.locator('input[readonly]').count()) === 0, 'link row: one button with the link and aria-label 링크와 문구 복사');
   await row.click();
-  ok(await until(async () => !!(await p.evaluate(() => window.__copied))) && (await p.evaluate(() => window.__copied)) === c1 && (await main(p)).includes('링크와 문구를 복사했어요'), 'link row copies the same text and gives the note');
+  ok(await until(async () => !!(await p.evaluate(() => window.__copied))) && (await p.evaluate(() => window.__copied)) === c1 && !(await main(p)).includes('복사했어요'), 'link row copies the same text, no note');
   const t = await main(p);
   ok(!(await p.locator('main button', { hasText: '마감 없애기' }).count()) && (await p.locator('main button', { hasText: /^링크와 문구 복사$/ }).count()) === 0 && (await p.locator('button[data-fk=dellink]').count()) === 1, 'no 마감 없애기 / 링크와 문구 복사 button; 링크 지우기 kept');
   ok((await p.locator('button[data-fk=nudge]').count()) === 1 && (await p.locator('button[data-fk=nudge]').innerText()).includes('안 한 사람에게 보낼 문구 복사'), 'nudge button stays');
