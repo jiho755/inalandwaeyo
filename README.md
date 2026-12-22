@@ -70,7 +70,7 @@ npm run build
 
 1. Firebase 요금제를 Blaze로 바꿔요(함수 배포에 필요).
 2. Firebase 콘솔 > 프로젝트 설정에서 Android 앱 두 개(`com.zihozium.mateunjari`, `com.zihozium.mateunjari.test`)를 등록하고, **두 앱이 모두 들어 있는** `google-services.json`을 내려받아 `android/app/`에 넣어 올려요. 한쪽이 빠지면 그 앱의 빌드가 실패해요. 파일이 없어도 앱은 만들어지고, 알림만 꺼져요.
-3. GitHub 저장소 Settings > Secrets and variables > Actions에 `FIREBASE_SERVICE_ACCOUNT`(서비스 계정 키 JSON 전체)를 넣어요. 그 뒤 Actions의 "Firebase 배포"를 실행해요.
+3. 배포는 키 없이 GitHub 신원으로 로그인해요(Workload Identity Federation, 저장소 번호 1500236470에 묶임). Google Cloud Shell에서 배포 계정 github-deploy와 연결을 한 번 만들어 두면, functions·firestore.rules가 바뀔 때 "Firebase 배포"가 자동으로 올려요.
 
 ## 시험
 

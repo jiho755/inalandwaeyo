@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write   # 키 없이 Google Cloud에 로그인 (Workload Identity Federation)
 
 concurrency:
   group: firebase-deploy
@@ -37,16 +38,14 @@ jobs:
         run: npm test
         working-directory: functions
 
-      - name: 배포 (FIREBASE_SERVICE_ACCOUNT 비밀 값이 있을 때만)
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
-            echo "::notice::FIREBASE_SERVICE_ACCOUNT 비밀 값이 없어서 배포를 건너뛰었어요."
-            exit 0
-          fi
-          key="$RUNNER_TEMP/firebase-sa.json"
-          trap 'rm -f "$key"' EXIT
-          (umask 077; printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$key")
-          export GOOGLE_APPLICATION_CREDENTIALS="$key"
-          npx -y firebase-tools@13 deploy --only functions,firestore:rules --project service-rota-f45ef --non-interactive --force
+      # 조직 정책으로 서비스 계정 키를 만들 수 없어서, 키 없이 GitHub 신원으로 로그인해요
+      - name: Google Cloud 로그인 (키 없이)
+        uses: google-github-actions/auth@v2.1.10
+        with:
+          workload_identity_provider: projects/544560953810/locations/global/workloadIdentityPools/github/providers/github-provider
+          service_account: github-deploy@service-rota-f45ef.iam.gserviceaccount.com
+          create_credentials_file: true
+          export_environment_variables: true
+
+      - name: 배포 (함수 + 데이터 규칙)
+        run: npx -y firebase-tools@14 deploy --only functions,firestore:rules --project service-rota-f45ef --non-interactive --force
