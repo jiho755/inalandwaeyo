@@ -5,6 +5,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 async function pg(url, o = {}) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, locale: 'ko-KR', ...o });
   await ctx.route(u => !/^http:\/\/127\.0\.0\.1/.test(u.href), r => r.abort());
+  await ctx.addInitScript(() => { try { if (location.pathname.indexOf('/r/') < 0) localStorage.setItem('rota.tour.v1', '1'); } catch (e) {} }); 
   const p = await ctx.newPage(); p.errs = []; p.reqs = [];
   p.on('pageerror', e => p.errs.push('pageerror ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|Failed to load resource|net::|@firebase\//.test(m.text())) p.errs.push('console ' + m.text()); });
@@ -39,6 +40,7 @@ ok(bad.length === 0, 'no analytics requests', bad);
 const S = await browser.newContext({ viewport: { width: 360, height: 800 } });
 await S.addInitScript(() => { const f = () => { throw new DOMException('denied', 'SecurityError'); }; Object.defineProperty(window, 'localStorage', { get: f }); });
 await S.route(u => !/^http:\/\/127\.0\.0\.1/.test(u.href), r => r.abort());
+await S.addInitScript(() => { try { if (location.pathname.indexOf('/r/') < 0) localStorage.setItem('rota.tour.v1', '1'); } catch (e) {} }); 
 const sp = await S.newPage(); sp.errs = []; sp.on('pageerror', e => sp.errs.push(e.message));
 await sp.goto(base); await sp.waitForSelector('.sample, .card, .err');
 ok(sp.errs.length === 0, 'leader loads when localStorage is blocked', sp.errs);

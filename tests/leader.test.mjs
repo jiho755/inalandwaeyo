@@ -12,6 +12,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 async function newPage(w = 390, h = 844, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale: 'ko-KR', ...opts });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+  await ctx.addInitScript(() => { try { if (location.pathname.indexOf('/r/') < 0) localStorage.setItem('rota.tour.v1', '1'); } catch (e) {} }); 
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push('pageerror: ' + e.message));

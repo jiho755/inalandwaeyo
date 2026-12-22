@@ -256,6 +256,24 @@ dialog{ overflow:hidden; }
 .dlg-bar{ position:absolute; top:0; bottom:0; right:-0.75rem; width:4px; opacity:0; transition:opacity .6s ease; pointer-events:none; }
 .dlg-bar.on{ opacity:1; transition:opacity .15s ease; }
 .dlg-bar[hidden]{ display:none; }
+/* ---- 첫 실행 가이드 (생명나무 앱과 같은 방식: 어둡게 덮고 한 곳만 비추며 말풍선으로 설명) ---- */
+.tour{ position:fixed; inset:0; z-index:940; touch-action:none; }
+.tour-sp{ position:fixed; border-radius:1rem; box-shadow:0 0 0 9999px rgba(0,0,0,.58); pointer-events:none; }
+.tour.anim .tour-sp,.tour.anim .tour-b{ transition:top .3s ease,left .3s ease,width .3s ease,height .3s ease; }
+.tour-b{ position:fixed; box-sizing:border-box; background:var(--surface); color:var(--text); border-radius:1.2rem; padding:.95rem 1.1rem .85rem; box-shadow:0 8px 30px rgba(0,0,0,.28); outline:none; }
+.tour-ar{ position:absolute; width:14px; height:14px; background:var(--surface); border-radius:3px; transform:rotate(45deg); }
+.tour-h{ display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; margin:0 0 .4rem; }
+.tour-h b{ font-size:1rem; line-height:1.4; color:var(--plum); }
+.tour-x{ flex:none; width:1.9rem; height:1.9rem; margin:-.3rem -.5rem 0 0; border:0; border-radius:50%; background:none; color:var(--muted); font:inherit; font-size:1.05rem; line-height:1; cursor:pointer; display:grid; place-items:center; }
+.tour-b p{ margin:0 0 .9rem; font-size:.88rem; line-height:1.6; word-break:keep-all; }
+.tour-f{ display:flex; align-items:center; gap:.5rem; }
+.tour-n{ flex:1; font-size:.8rem; color:var(--muted); }
+.tour-b button{ font:inherit; cursor:pointer; }
+.tour-b .pri{ font-weight:600; background:var(--plum-fill); color:var(--on-plum); border:1px solid var(--plum-fill); font-size:.8rem; padding:.35rem .95rem; min-width:3.8rem; min-height:2rem; border-radius:.8rem; }
+.tour-pv{ width:2rem; height:2rem; border-radius:50%; border:1px solid var(--line); background:var(--surface); color:var(--text); font-size:1.15rem; line-height:1; display:grid; place-items:center; padding:0; }
+.tour-pv[hidden]{ display:none; }
+.tour-b button:focus-visible{ outline:2px solid var(--plum); outline-offset:2px; }
+@media (prefers-reduced-motion:reduce){ .tour.anim .tour-sp,.tour.anim .tour-b{ transition:none; } }
 /* 화면 스크롤 막대: 팝업과 같은 모양(얇은 막대, 길 색 없음, 넘길 때만 보였다 서서히 사라짐) */
 html{ scrollbar-width:none; }
 html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
@@ -1417,6 +1435,7 @@ function viewSettings() {
   root.append(lockGroup());
   const ver = appVersion();
   root.append(settingsGroup(T('정보'), [
+    srow(T('가이드 다시 보기'), '', { fk: 's-tour', chev: true, onclick: tourAgain }),
     srow(T('문의하기'), CONTACT, { fk: 's-contact', chev: true, onclick: openContact }),
     srow(T('이용약관'), '', { fk: 's-terms', chev: true, href: infoUrl('terms.html'), onclick: keepUnlocked }),
     srow(T('개인정보처리방침'), '', { fk: 's-privacy', chev: true, href: infoUrl('privacy.html'), onclick: keepUnlocked }),
@@ -1495,6 +1514,7 @@ const native = (() => {
 })();
 window.__appBack = () => {
   if (locked) return true;
+  if (tourEl) { const xb = tourEl.querySelector('.tour-x'); if (xb) xb.click(); return true; }
   if (dlg.open) { closeDlg(); return true; }
   if (ui.nt) { leaveNew(() => { render(); window.scrollTo(0, 0); }); return true; }
   if (ui.tab === 'people' && ui.peopleTeam) { ui.peopleTeam = null; ui.search = ''; ui.rfilter = ''; render(); return true; }
@@ -1696,6 +1716,95 @@ kbCheck();
 // 넣은 뒤 이어서 적도록 칸에 포커스를 돌려줄 때: 터치 기기에서 키보드가 내려가 있으면 그대로 둬요
 function refocusField(el) { if (el && (!touchKb() || kbOpen)) el.focus({ preventScroll: true }); }
 
+/* ---- 첫 실행 가이드 ---- */
+const TOUR_KEY = 'rota.tour.v1';
+let tourEl = null;
+const tourDone = () => { try { return localStorage.getItem(TOUR_KEY) === '1'; } catch (e) { return true; } };
+const tourMark = () => { try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) { /* ignore */ } };
+function tourSteps() {
+  const login = backend.available && !sync.user;
+  return [
+    { t: T('팀 선택'), d: T('여러 팀을 만들었다면 여기서 골라요. 처음에는 예시 팀이 보여요.'), q: ['main .tsw'], tab: 'plan' },
+    { t: T('배정표'), d: T('모이는 날마다 누가 어떤 역할을 맡는지 보여요. 날짜를 누르면 사람을 바꾸거나 날짜를 더할 수 있어요.'), q: ['main .cal-h', 'main .cal-g'], tab: 'plan' },
+    { t: T('팀 관리'), d: T('팀을 만들고 역할과 팀원을 넣어요. 팀원마다 맡을 수 있는 역할을 골라 둬요.'), q: ['nav [data-tab=people]'], tab: 'plan' },
+    { t: T('일정 조율'), d: T('모이는 요일을 정하고, 링크를 단톡방에 보내 팀원들이 안 되는 날을 받아요.'), q: ['nav [data-tab=off]'], tab: 'plan' },
+    login
+      ? { t: T('설정에서 로그인'), d: T('구글로 로그인하면 자료가 계정에 저장되고, 링크로 팀원 답을 받을 수 있어요. 이 가이드는 설정에서 다시 볼 수 있어요.'), q: ['main [data-fk=signin]'], tab: 'settings', last: T('로그인하기'), act: () => startSignIn() }
+      : { t: T('설정'), d: T('계정, 화면 모드, 글자 크기, 앱 잠금이 있어요. 이 가이드는 설정에서 다시 볼 수 있어요.'), q: ['nav [data-tab=settings]'], tab: 'plan' }
+  ];
+}
+function tourRect(q) {
+  let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9, n = 0;
+  q.forEach(sel => { const e = document.querySelector(sel); if (!e) return; const r = e.getBoundingClientRect(); if (!r.width || !r.height) return; n++; x1 = Math.min(x1, r.left); y1 = Math.min(y1, r.top); x2 = Math.max(x2, r.right); y2 = Math.max(y2, r.bottom); });
+  return n ? { left: x1, top: y1, right: x2, bottom: y2, width: x2 - x1, height: y2 - y1 } : null;
+}
+function tourOpen(manual) {
+  if (tourEl || document.querySelector('.tour')) return;
+  const all = tourSteps();
+  let st = all, idx = 0, anim = 0;
+  const root = h('div', { class: 'tour' }), sp = h('div', { class: 'tour-sp' }), ar = h('span', { class: 'tour-ar', 'aria-hidden': 'true' });
+  const ti = h('b', { id: 'tourT' }), p = h('p'), n = h('span', { class: 'tour-n' });
+  const x = h('button', { type: 'button', class: 'tour-x', fk: 'tour-x', 'aria-label': T('가이드 닫기'), text: '✕' });
+  const pv = h('button', { type: 'button', class: 'tour-pv', fk: 'tour-prev', 'aria-label': T('이전'), text: '‹' });
+  const nx = h('button', { type: 'button', class: 'pri', fk: 'tour-next' });
+  const b = h('div', { class: 'tour-b', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tourT', tabindex: '-1' }, ar, h('div', { class: 'tour-h' }, ti, x), p, h('div', { class: 'tour-f' }, n, pv, nx));
+  root.append(sp, b);
+  function place() {
+    const s = st[idx], r = tourRect(s.q); if (!r) return;
+    const P = 6, vw = document.documentElement.clientWidth, vh = window.innerHeight, bw = Math.min(304, vw - 24), G = 14;
+    sp.style.left = (r.left - P) + 'px'; sp.style.top = (r.top - P) + 'px'; sp.style.width = (r.width + 2 * P) + 'px'; sp.style.height = (r.height + 2 * P) + 'px';
+    b.style.width = bw + 'px';
+    const bh = b.offsetHeight; let top = r.bottom + P + G, up = false, room = true;
+    if (top + bh > vh - 12) { top = r.top - P - G - bh; up = true; if (top < 12) { top = Math.max(12, vh - 12 - bh); room = false; } }
+    const left = Math.max(12, Math.min(r.left + r.width / 2 - bw / 2, vw - bw - 12)), ax = Math.max(18, Math.min(r.left + r.width / 2 - left - 7, bw - 32));
+    b.style.left = left + 'px'; b.style.top = top + 'px';
+    ar.style.display = room ? '' : 'none'; ar.style.left = ax + 'px'; ar.style.top = up ? '' : '-6px'; ar.style.bottom = up ? '-6px' : '';
+  }
+  function show(i, first) {
+    idx = i; const s = st[i];
+    if (ui.tab !== s.tab) { dlg.open && closeDlg(); go(s.tab); }
+    ti.textContent = s.t; p.textContent = s.d; n.textContent = (i + 1) + '/' + st.length;
+    pv.hidden = i === 0; nx.textContent = i === st.length - 1 ? (s.last || T('완료')) : T('다음');
+    const e = document.querySelector(s.q[0]);
+    if (e && !e.closest('nav')) { try { e.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (z) { e.scrollIntoView(); } }
+    if (!first) { root.classList.add('anim'); clearTimeout(anim); anim = setTimeout(() => root.classList.remove('anim'), 350); }
+    place();
+  }
+  function close(fin, then) {
+    document.removeEventListener('keydown', key, true); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); clearTimeout(anim);
+    root.remove(); tourEl = null; if (fin) tourMark();
+    if (then) then();
+  }
+  function key(e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
+    else if (e.key === 'Tab') { const l = [x, pv, nx].filter(q => !q.hidden), a = document.activeElement; let j = l.indexOf(a); e.preventDefault(); if (j < 0) j = e.shiftKey ? 0 : -1; l[(j + (e.shiftKey ? l.length - 1 : 1)) % l.length].focus(); }
+  }
+  x.onclick = () => close(true);
+  pv.onclick = () => { if (idx > 0) show(idx - 1); };
+  nx.onclick = () => { const s = st[idx]; if (idx >= st.length - 1) close(true, s.act); else show(idx + 1); };
+  // 예시 팀이 아니고 팀원이 없으면 달력이 없으니, 그 단계는 빼요
+  st = all.filter(s => s.tab !== ui.tab || tourRect(s.q));
+  if (!st.length) return;
+  document.body.appendChild(root); tourEl = root;
+  document.addEventListener('keydown', key, true); window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
+  show(0, true); try { b.focus({ preventScroll: true }); } catch (z) { /* ignore */ }
+  void manual;
+}
+// 처음 설치하고 연 사람에게만 한 번 보여요. 이미 쓰던 사람(우리 팀이 있거나 로그인한 사람)에게는 띄우지 않아요
+function tourAuto() {
+  if (tourDone()) return;
+  if (sync.user || R.teams.some(t => !t.sample)) { tourMark(); return; }
+  let tries = 0;
+  const tick = () => {
+    if (tourDone() || tourEl) return;
+    if (sync.user || R.teams.some(t => !t.sample)) { tourMark(); return; }
+    if (locked || dlg.open || document.hidden || ui.nt || document.documentElement.classList.contains('veil')) { if (++tries < 400) setTimeout(tick, 300); return; }
+    if (ui.tab !== 'plan') go('plan');
+    tourOpen(false);
+  };
+  setTimeout(tick, 600);
+}
+function tourAgain() { closeDlg(); go('plan'); window.scrollTo(0, 0); setTimeout(() => tourOpen(true), 50); }
 /* ---- 화면 스크롤 막대 (팝업 막대와 같은 모양) ---- */
 // 사람이 직접 넘길 때만 막대를 보여요 (탭을 옮기며 맨 위로 갈 때 같은 자동 스크롤에는 안 보여요)
 let userScrollT = 0;
@@ -3081,6 +3190,7 @@ setInterval(() => {
   dlSig = g; if (ui.tab === 'off' || ui.tab === 'plan') render();
 }, 1000);
 startCloud();
+tourAuto();
 })();
 </script>
 </body>

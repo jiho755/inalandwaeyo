@@ -145,7 +145,7 @@ export function makeStore() {
 
 /* ---------- 기기(브라우저 컨텍스트) 하나 ---------- */
 const FAKE = fs.readFileSync(new URL('./fakesdk.js', import.meta.url), 'utf8');
-export async function device(browser, store, { w = 360, h = 800, date = new Date(2026, 11, 17, 12), user = null, sdk = true, ua, colorScheme, tz, clock = false, locale = 'ko-KR', touch = false } = {}) {
+export async function device(browser, store, { w = 360, h = 800, date = new Date(2026, 11, 17, 12), user = null, sdk = true, ua, colorScheme, tz, clock = false, locale = 'ko-KR', touch = false, tour = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale, timezoneId: tz, acceptDownloads: true, userAgent: ua, colorScheme, hasTouch: touch, isMobile: touch, permissions: [] });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   if (sdk) {
@@ -153,6 +153,8 @@ export async function device(browser, store, { w = 360, h = 800, date = new Date
     if (user) await ctx.addInitScript(u => { if (!localStorage.getItem('__fbUser')) localStorage.setItem('__fbUser', JSON.stringify({ uid: u.uid, email: u.email, providerData: [{ providerId: 'google.com' }] })); }, user);
     await ctx.addInitScript(FAKE);
   }
+  // 첫 실행 가이드는 기본으로 끄고, 가이드를 보는 검사에서만 켜요
+  if (!tour) await ctx.addInitScript(() => { try { if (location.pathname.indexOf('/r/') < 0) localStorage.setItem('rota.tour.v1', '1'); } catch (e) { /* ignore */ } });
   const page = await ctx.newPage();
   page.errs = [];
   page.on('pageerror', e => page.errs.push('pageerror: ' + e.message));
