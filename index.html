@@ -208,7 +208,7 @@ nav.tabs{
 .ferr:empty{ display:none; }
 .dlg-form{ display:grid; gap:20px; padding-bottom:24px; }  /* 아래 버튼과는 12px → 36px */
 .fgrp{ display:grid; gap:6px; }
-.fgrp > .ferr, .fgrp > .fld, .fgrp > .pick{ margin:0; }
+.fgrp > .ferr, .fgrp > .fld, .fgrp > .pick, .fgrp > .rolechips{ margin:0; }
 input[aria-invalid=true],textarea[aria-invalid=true]{ border-color:var(--acc-line); }
 .cal{ margin-top:0.75rem; }
 .cal-h,.cal-g{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; }
@@ -308,6 +308,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
 .tcard .tc-h{ font-size:1.0625rem; } .tcard .tc-n{ font-size:0.9375rem; line-height:1.5; word-break:keep-all; overflow-wrap:break-word; }
 .tag{ display:inline-block; padding:0 0.375rem; border-radius:0.375rem; background:var(--soft); color:var(--plum); font-size:max(13px,0.8125rem); font-weight:600; }
 .back{ min-height:max(44px,2.75rem); padding:0; }
+.fillv > .back{ align-self:flex-start; }   /* 화면 아래로 버튼을 미는 레이아웃에서도 왼쪽에 붙여요 */
 .mnav.small{ background:none; padding:0; min-height:max(44px,2.75rem); }
 .mnav.small h2{ font-size:1.0625rem; }
 .btn.danger{ color:light-dark(#b3261e, #ffb4ab); }
@@ -2697,8 +2698,10 @@ function linkSection() {
     return sec;
   }
   const open = pollOpenNow(month), n = live.counts[p.id];
-  const state1 = p.status === 'confirmed' ? T('배정 결과를 공유했어요. 더 이상 답을 받지 않아요.') : open ? T('답 받는 중이에요.') : T('마감돼서 더 이상 답을 받지 않아요.');
-  sec.append(h('p', { style: 'margin-top:8px', role: 'status', text: state1 }),
+  // 팀원이 모두 답했으면 '답 받는 중이에요.'는 보여 주지 않아요
+  const allIn = st.members.length > 0 && st.members.every(m => isAnswered(st, m.id, month));
+  const state1 = p.status === 'confirmed' ? T('배정 결과를 공유했어요. 더 이상 답을 받지 않아요.') : open ? (allIn ? '' : T('답 받는 중이에요.')) : T('마감돼서 더 이상 답을 받지 않아요.');
+  sec.append(state1 ? h('p', { style: 'margin-top:8px', role: 'status', text: state1 }) : null,
     ...countLines());
   if (n == null) sec.append(h('p', { class: 'hint', text: live.err[p.id] ? T('답을 불러오지 못했어요. 인터넷을 확인해 주세요.') : T('답을 불러오는 중이에요.') }));
   if (live.err[p.id]) sec.append(h('p', { class: 'hint attn', text: live.err[p.id] === 'permission-denied' ? T('답을 읽을 권한이 없어요. 로그아웃했다가 다시 로그인해 보세요.') : T('실시간 답을 받지 못하고 있어요. 인터넷이 돌아오면 이어서 받아요.') }));
@@ -2943,10 +2946,10 @@ function askEditMember(st, m) {
   const chips = h('div', { class: 'rolechips', role: 'group', 'aria-label': T('맡는 역할') });
   st.roles.forEach(r => { const b = h('button', { class: 'chip sm', 'aria-pressed': sel.has(r.id) ? 'true' : 'false', fk: 'mr:' + m.id + ':' + r.id, text: r.name }); b.onclick = () => { if (sel.has(r.id)) sel.delete(r.id); else sel.add(r.id); b.setAttribute('aria-pressed', sel.has(r.id) ? 'true' : 'false'); }; chips.append(b); });
   const peers = peerSlots(st, m), pt = [...new Set(peers.map(x => x.t.team.trim()))];
-  const body = h('div', { style: 'display:grid;gap:10px' }, h('label', { class: 'fld', for: 'editName', text: T('이름') }), name,
-    h('p', { class: 'fld', text: T('맡는 역할') }), st.roles.length ? chips : h('p', { class: 'hint attn', text: T('팀 관리의 역할에서 먼저 역할을 만들어 주세요.') }),
-    pt.length ? h('p', { class: 'hint', text: T('{teams}도 해요', { teams: pt.join(', ') }) }) : null);
-  body.insertBefore(errBox('editName'), name.nextSibling);
+  // 항목 이름은 자기 값 바로 위에 붙이고(6px), 항목끼리는 더 띄워요(20px) — 임시 멤버 창과 같아요
+  const body = h('div', { style: 'display:grid;gap:20px' }, h('div', { class: 'fgrp' }, h('label', { class: 'fld', for: 'editName', text: T('이름') }), name, errBox('editName')),
+    h('div', { class: 'fgrp' }, h('p', { class: 'fld', text: T('맡는 역할') }), st.roles.length ? chips : h('p', { class: 'hint attn', text: T('팀 관리의 역할에서 먼저 역할을 만들어 주세요.') }),
+      pt.length ? h('p', { class: 'hint', text: T('{teams}도 해요', { teams: pt.join(', ') }) }) : null));
   const save = () => {
     const v = name.value.trim().slice(0, 20);
     if (!v) { setFieldErr('editName', T('이름을 적어 주세요.')); return; }

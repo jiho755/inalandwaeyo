@@ -100,13 +100,6 @@ button.day.svc[aria-pressed=true] .n, button.day.svc[aria-pressed=true] .l{ colo
 .dow{ display:inline-block; font-size:13px; font-weight:500; color:var(--plum); background:var(--plum-soft); border-radius:8px; padding:0 8px; margin-left:4px; line-height:22px; }
 .dow.sun{ color:var(--sun); }
 .sumline{ margin-top:8px; font-weight:500; min-height:24px; }
-/* 화면 스크롤 막대: 리더 앱과 같은 모양(얇은 막대, 길 색 없음, 넘길 때만 보였다 서서히 사라짐) */
-html{ scrollbar-width:none; }
-html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
-#pbar{ position:fixed; right:3px; top:calc(env(safe-area-inset-top) + 4px); width:4px; z-index:6; opacity:0; transition:opacity .6s ease; pointer-events:none; }
-#pbar.on{ opacity:1; transition:opacity .15s ease; }
-#pbar[hidden]{ display:none; }
-#pbar i{ display:block; width:100%; border-radius:2px; background:light-dark(rgba(91,42,78,.55),rgba(230,189,219,.6)); }
 .bar{ position:sticky; bottom:0; z-index:5; background:var(--bg); border-top:1px solid var(--line); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
 .bar:empty{ display:none; }
 .duty{ padding:10px 0; border-top:1px solid var(--line); display:grid; gap:6px; }
@@ -131,32 +124,10 @@ body{ word-break:keep-all; overflow-wrap:anywhere; }
 <body>
 <div class="app">
   <main id="main" tabindex="-1"></main>
-  <div id="pbar" aria-hidden="true" hidden><i></i></div>
   <div class="bar" id="bar"></div>
 </div>
 <script src="../vendor/firebase-member.js"></script>
 <script>
-/* ---- 화면 스크롤 막대 (리더 앱과 같은 모양) ---- */
-(() => {
-  const bar = document.getElementById('pbar'); if (!bar) return;
-  const th = bar.firstElementChild; let hideT = 0, userT = 0;
-  // 사람이 끌어서 넘길 때만 보여요 (자동으로 맨 위로 갈 때는 안 보여요)
-  ['touchmove', 'wheel'].forEach(ev => window.addEventListener(ev, () => { userT = Date.now(); }, { passive: true, capture: true }));
-  window.addEventListener('keydown', e => { if (/^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(e.key) && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) userT = Date.now(); }, true);
-  const paint = () => {
-    const sh = document.documentElement.scrollHeight, ch = window.innerHeight, max = sh - ch;
-    if (max <= 1) { bar.hidden = true; return; }
-    bar.hidden = false;
-    const foot = document.querySelector('.bar'), top = bar.getBoundingClientRect().top;
-    const fr = foot && foot.getBoundingClientRect(), bottom = (fr && fr.top < ch && fr.bottom >= ch - 1 ? fr.top : ch) - 4;
-    const track = Math.max(40, bottom - top), h = Math.max(24, track * ch / sh);
-    bar.style.height = track + 'px'; th.style.height = h + 'px';
-    th.style.transform = 'translateY(' + ((track - h) * Math.min(1, Math.max(0, window.scrollY / max))) + 'px)';
-  };
-  window.addEventListener('scroll', () => { paint(); if (Date.now() - userT >= 1000 && !bar.classList.contains('on')) return; bar.classList.add('on'); clearTimeout(hideT); hideT = setTimeout(() => bar.classList.remove('on'), 700); }, { passive: true });
-  window.addEventListener('resize', paint);
-  if (window.ResizeObserver) new ResizeObserver(paint).observe(document.body);
-})();
 (() => {
 'use strict';
 const FIREBASE_CONFIG = { apiKey: 'AIzaSyB35CvsePk3-lMS9IXX_bRMWxJjHOnkh54', authDomain: 'service-rota-f45ef.firebaseapp.com', projectId: 'service-rota-f45ef', storageBucket: 'service-rota-f45ef.firebasestorage.app', messagingSenderId: '544560953810', appId: '1:544560953810:web:858a02f22e0b4adb1af00b' };
@@ -628,7 +599,6 @@ function viewPick() {
   const dl = deadlineText();
   root.append(h('button', { class: 'btn link', style: 'margin:-8px 0 4px -8px', text: t('이름 다시 고르기'), onclick: toWho }), head(null));
   root.append(h('p', { class: 'sub', style: 'margin-top:2px' }, t('{name} 님', { name: meName() }), ...(dl.t.length ? [' · ', ...dl.t] : [])));
-  if (member(app.meId) && !myAnswer()) root.append(h('p', { class: 'hint', id: 'notknown', style: 'margin-top:6px', text: t('이 폰에는 보낸 답이 없어요. 다른 폰에서 보냈다면 다시 보내 주세요. 새 답으로 바뀌어요.') }));
   root.append(h('p', { class: 'lead', text: t('안 되는 날을 눌러 주세요.') }));
   if (!d.dates.length) { root.append(h('p', { class: 'hint', style: 'margin-top:12px', text: t('이 달에는 정해진 날짜가 없어요.') })); return root; }
   const sum = h('p', { class: 'sumline', id: 'sumline', 'aria-live': 'polite' }, ...sumText());

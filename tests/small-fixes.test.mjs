@@ -99,4 +99,11 @@ ok(await p.locator('dialog[open] .btn.fill').evaluate(e => getComputedStyle(e).b
 await p.locator('dialog[open] .btn.ghost').click();
 // 팀 삭제 버튼은 화면 아래 (목록이 길면 끝)
 ok(await p.evaluate(() => { const b = document.querySelector('button[data-fk=teamdel]'); return !!b.closest('.bottom-act') && b.getBoundingClientRect().width > 300; }), 'team delete at the bottom, full width');
+// 팀 상세: ← 팀 목록은 왼쪽, 팀원 창 항목 이름은 값에 붙음
+await nav(p, '팀 관리'); if (await p.locator('.tcard').count()) await p.locator('.tcard').first().click();
+ok(await p.evaluate(() => { const b = document.querySelector('button[data-fk=pback]').getBoundingClientRect(); return b.left < 30 && b.width < 150; }), 'back to team list is left aligned');
+await p.locator('button[data-fk^="medit:"]').first().click(); await p.waitForTimeout(300);
+const mg = await p.evaluate(() => { const f = [...document.querySelectorAll('.dlg-in .fld')]; const a = f[0], b = f[1]; return [a.nextElementSibling.getBoundingClientRect().top - a.getBoundingClientRect().bottom, b.nextElementSibling.getBoundingClientRect().top - b.getBoundingClientRect().bottom, b.getBoundingClientRect().top - document.querySelector('#editName').getBoundingClientRect().bottom]; });
+ok(mg[0] <= 7 && mg[1] <= 7 && mg[2] >= 19, 'member dialog: labels close to their fields', mg);
+await p.keyboard.press('Escape');
 summary(); await browser.close(); srv.close();

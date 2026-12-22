@@ -77,12 +77,10 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   ok(await page.evaluate(() => document.activeElement.dataset.date) === '2027-01-17', 'Tab moves between service dates only');
   await page.keyboard.press('Space'); ok((await page.locator('[data-date="2027-01-17"]').getAttribute('aria-pressed')) === 'true', 'Space toggles');
   await page.screenshot({ path: SHOT + 'm-2-pick.png' });
-  { const pb = () => page.evaluate(() => { const b = document.getElementById('pbar'); return { hidden: b.hidden, op: +getComputedStyle(b).opacity, w: b.getBoundingClientRect().width, bg: getComputedStyle(b).backgroundColor, nat: window.innerWidth - document.documentElement.clientWidth }; });
-    await page.setViewportSize({ width: 360, height: 560 }); await page.waitForTimeout(300);
-    const s0 = await pb(); ok(!s0.hidden && s0.op === 0 && s0.w === 4 && s0.bg === 'rgba(0, 0, 0, 0)' && s0.nat === 0, 'member page: same scroll bar, hidden while still, no native bar', s0);
-    await page.mouse.move(180, 300); await page.mouse.wheel(0, 300); await page.waitForTimeout(250); const s1 = await pb(); await page.waitForTimeout(1600); const s2 = await pb();
-    ok(s1.op > 0.9 && s2.op === 0, 'member page: bar shows while scrolling, fades after', [s1.op, s2.op]);
-    await page.screenshot({ path: SHOT + 'm-2b-scrollbar.png' }); await page.mouse.wheel(0, -600); await page.waitForTimeout(1600); await page.setViewportSize({ width: 360, height: 800 }); await page.waitForTimeout(300); }
+  { await page.setViewportSize({ width: 360, height: 560 }); await page.waitForTimeout(300);
+    ok(!(await page.locator('#pbar').count()), 'member page: only the browser scroll bar (no second bar)');
+    const y0 = await page.evaluate(() => scrollY); await page.mouse.move(180, 300); await page.mouse.wheel(0, 300); await page.waitForTimeout(300);
+    ok(await page.evaluate(() => scrollY) > y0, 'member page scrolls'); await page.mouse.wheel(0, -600); await page.setViewportSize({ width: 360, height: 800 }); await page.waitForTimeout(300); }
   await page.click('#sendbtn'); await page.waitForSelector('h1:has-text("답을 보냈어요")');
   ok((await page.locator('main').innerText()).includes('1월 17일'), 'done shows what was sent');
   await page.screenshot({ path: SHOT + 'm-3-done.png' });

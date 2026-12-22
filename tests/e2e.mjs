@@ -61,7 +61,7 @@ ok(!(await m1.locator('main').innerText()).includes('답했어요') && !(await m
 await m1.locator('.nm', { hasText: '김서연' }).click(); await m1.waitForSelector('table.cal');
 const dateBtns = await m1.locator('button.svc').evaluateAll(b => b.map(x => x.dataset.date));
 ok(dateBtns.length === 5, 'member calendar shows 5 service dates', dateBtns);
-ok((await m1.locator('#notknown').count()) === 1, 'short line: answer not known on this device');
+ok((await m1.locator('#notknown').count()) === 0 && !(await m1.locator('main').innerText()).includes('이 폰에는 보낸 답이 없어요'), 'no "nothing sent from this phone" line');
 await m1.locator(`[data-date="${dateBtns[1]}"]`).click(); await m1.click('#sendbtn');
 await m1.waitForSelector('h1:has-text("답을 보냈어요")');
 const mid = st0.members.find(m => m.name === '김서연').id;
