@@ -33,9 +33,9 @@ async function leader(opts = {}) {
   const top = await p.evaluate(() => { const g = document.querySelector('#gsum').getBoundingClientRect().top, n = document.querySelector('.mnav').getBoundingClientRect().bottom; return g - n; });
   ok(top >= 0 && top < 120, 'directly under the month selector', top);
   ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 시간과 장소 없음', 'summary without time/place', await p.locator('#gsum').innerText());
-  ok((await p.locator('#tStart').count()) === 1 && (await p.locator('button[data-fk=gather]').getAttribute('aria-expanded')) === 'true', 'open by default, also when a weekday exists');
+  ok((await p.locator('#tStart').count()) === 1 && (await p.locator('button[data-fk=gather]').getAttribute('aria-expanded')) === 'true', 'open by default while the team has not edited 모이는 날');
   await p.locator('button[data-fk=gather]').click(); ok((await p.locator('#tStart').count()) === 0, '바꾸기 folds it');
-  await tab(p, '배정표'); await tab(p, '일정 조율'); ok((await p.locator('#tStart').count()) === 1, 'open again when coming back to the tab');
+  await tab(p, '배정표'); await tab(p, '일정 조율'); ok((await p.locator('#tStart').count()) === 1, 'still unedited: open again when coming back');
   await newTeam(p);
   ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 시간과 장소 없음', 'new team summary');
   ok((await p.locator('#tStart').count()) === 1, 'editors open by default for the new team');
@@ -49,7 +49,8 @@ async function leader(opts = {}) {
   await p.locator('#place').fill(''); await p.locator('#place').blur();
   ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 시간과 장소 없음', 'cleared again');
   await tab(p, '배정표'); await tab(p, '일정 조율');
-  ok((await p.locator('#tStart').count()) === 1, 'open again after leaving the tab');
+  ok((await p.locator('#tStart').count()) === 0, 'after editing 모이는 날 it starts folded');
+  await p.locator('button[data-fk=gather]').click();
   await p.locator('button[data-fk="wd:0"]').click();
   await tab(p, '배정표'); ok((await main(p)).includes('일정 조율 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해주세요.'), '배정표 empty state points to 일정 조율');
   await tab(p, '일정 조율');

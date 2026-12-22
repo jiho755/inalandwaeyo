@@ -420,7 +420,7 @@ let uidn = 0;
 const uid = p => p + Date.now().toString(36) + (uidn++).toString(36) + Math.floor(Math.random() * 1296).toString(36);
 
 function emptyState() {
-  return { id: '', team: '', roles: [], members: [], gone: [], temps: [], weekdays: [0], extra: {}, removed: {}, off: {}, answered: {}, deadline: {}, needBy: {}, time: null, place: '', polls: {}, seen: {}, answerInfo: {}, pending: {}, published: {}, plan: {}, month: nextMonthNow(), sample: false };
+  return { id: '', team: '', roles: [], members: [], gone: [], temps: [], weekdays: [0], extra: {}, removed: {}, off: {}, answered: {}, deadline: {}, needBy: {}, time: null, place: '', gatherSet: false, polls: {}, seen: {}, answerInfo: {}, pending: {}, published: {}, plan: {}, month: nextMonthNow(), sample: false };
 }
 function newTeam(name) { const t = emptyState(); t.id = uid('t'); t.team = name || ''; return t; }
 
@@ -548,6 +548,8 @@ function sanitizeTeam(raw) {
   const isTime = x => typeof x === 'string' && /^\d{2}:\d{2}$/.test(x);
   st.time = isObj(raw.time) && isTime(raw.time.start) && isTime(raw.time.end) ? { start: raw.time.start, end: raw.time.end } : null;
   st.place = String(raw.place || '').slice(0, 60);
+  // 모이는 날을 직접 고친 적이 있는지. 예전 자료는 기본값(매주 일요일, 시간·장소 없음)과 다르면 고친 것으로 봐요
+  st.gatherSet = typeof raw.gatherSet === 'boolean' ? raw.gatherSet : !!(st.time || st.place || st.weekdays.join() !== '0' || Object.values(st.extra).some(a => a.length) || Object.values(st.removed).some(a => a.length));
   st.polls = {};
   if (isObj(raw.polls)) Object.keys(raw.polls).forEach(k => { const p = raw.polls[k]; if (/^\d{4}-\d{2}$/.test(k) && isObj(p) && /^[A-Za-z0-9]{20,40}$/.test(p.id || '')) st.polls[k] = { id: p.id, status: p.status === 'confirmed' ? 'confirmed' : 'open' }; });
   st.seen = {};
@@ -2384,31 +2386,31 @@ function gatherSummary(st) {
 }
 function gatherSection() {
   const st = state;
-  if (ui.gatherOpen == null) ui.gatherOpen = true;   // 처음에는 펼쳐서 보여주고, 접으면 이 탭에 있는 동안 접힌 채로 있어요
+  if (ui.gatherOpen == null) ui.gatherOpen = !st.gatherSet || (!st.weekdays.length && !monthDates(st, st.month).length);   // 요일·시간·장소를 아직 안 고친 팀, 또는 모이는 날이 하나도 없을 때 펼쳐요
   const open = !!ui.gatherOpen;
   const a = h('input', { type: 'time', id: 'tStart', value: st.time ? st.time.start : '', 'aria-label': T('시작 시간'), fk: 'tStart' });
   const b = h('input', { type: 'time', id: 'tEnd', value: st.time ? st.time.end : '', 'aria-label': T('끝나는 시간'), fk: 'tEnd' });
   const msg = errBox('tEnd');
   const upd = () => {
     const x = a.value, y = b.value;
-    if (!x && !y) { if (state.time) commit(s => { s.time = null; }); clearFieldErr('tEnd'); return; }
+    if (!x && !y) { if (state.time) commit(s => { s.time = null; s.gatherSet = true; }); clearFieldErr('tEnd'); return; }
     if (!x || !y) { setFieldErr('tEnd', T('시작과 끝을 모두 넣어 주세요.'), false); return; }
     if (x >= y) { setFieldErr('tEnd', T('끝나는 시간이 시작보다 늦어야 해요.'), false); return; }
     clearFieldErr('tEnd');
-    if (!state.time || state.time.start !== x || state.time.end !== y) commit(s => { s.time = { start: x, end: y }; });
+    if (!state.time || state.time.start !== x || state.time.end !== y) commit(s => { s.time = { start: x, end: y }; s.gatherSet = true; });
   };
   a.addEventListener('change', upd); b.addEventListener('change', upd);
   const pl = h('input', { type: 'text', id: 'place', value: st.place || '', maxlength: '60', placeholder: T('예: 2층 회의실'), 'aria-label': T('장소'), fk: 'place' });
-  pl.addEventListener('change', () => { const v = pl.value.trim().slice(0, 60); if (v !== state.place) commit(s => { s.place = v; }); });
+  pl.addEventListener('change', () => { const v = pl.value.trim().slice(0, 60); if (v !== state.place) commit(s => { s.place = v; s.gatherSet = true; }); });
   const wk = h('div', { class: 'wk', role: 'group', 'aria-label': T('정해진 요일') });
-  DOW.forEach((n, i) => wk.append(h('button', { class: 'chip', 'aria-pressed': st.weekdays.includes(i) ? 'true' : 'false', fk: 'wd:' + i, text: n, 'aria-label': dowLong(i), onclick: () => commit(s => { s.weekdays = s.weekdays.includes(i) ? s.weekdays.filter(x => x !== i) : s.weekdays.concat(i).sort(); }) })));
+  DOW.forEach((n, i) => wk.append(h('button', { class: 'chip', 'aria-pressed': st.weekdays.includes(i) ? 'true' : 'false', fk: 'wd:' + i, text: n, 'aria-label': dowLong(i), onclick: () => commit(s => { s.weekdays = s.weekdays.includes(i) ? s.weekdays.filter(x => x !== i) : s.weekdays.concat(i).sort(); s.gatherSet = true; }) })));
   const sec = h('section', { class: 'sec first' }, h('h2', { text: T('모이는 날') }),
     h('div', { class: 'row', style: 'margin-top:6px' }, h('p', { class: 'grow', id: 'gsum', style: 'margin:0', text: gatherSummary(st) }),
       h('button', { class: 'btn ghost', fk: 'gather', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': 'gbody', onclick: () => { ui.gatherOpen = !open; render(); } }, h('span', { text: T('바꾸기') }), icon('chev', 'sm'))));
   if (open) sec.append(h('div', { id: 'gbody', style: 'margin-top:10px' }, h('p', { class: 'fld', text: T('정해진 요일') }), h('p', { class: 'hint', text: T('고른 요일이 매달 모이는 날이 돼요.') }), wk,
     h('p', { class: 'fld', style: 'margin-top:12px', text: T('모이는 시간과 장소') }), h('p', { class: 'hint', text: T('정하지 않아도 돼요. 팀원 달력에 넣을 때 쓰여요.') }),
     h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tStart', text: T('시작') }), a), h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tEnd', text: T('끝') }), b)),
-    st.time ? h('button', { class: 'btn ghost', style: 'margin-top:8px', text: T('시간 없애기'), fk: 'tclear', onclick: () => commit(s => { s.time = null; }) }) : null,
+    st.time ? h('button', { class: 'btn ghost', style: 'margin-top:8px', text: T('시간 없애기'), fk: 'tclear', onclick: () => commit(s => { s.time = null; s.gatherSet = true; }) }) : null,
     msg, h('div', { style: 'margin-top:8px' }, h('label', { class: 'fld', for: 'place', text: T('장소') }), pl)));
   return sec;
 }
