@@ -90,7 +90,7 @@ r = await root(p); ok(r.teams[0].members.some(m => m.name === '김서연2') && r
 await p.locator('.mrow', { hasText: '윤서아' }).first().click(); await p.fill('#editName', '김서연2'); await dlgBtn(p, '저장');
 ok((await p.locator('dialog[open]').innerText()).includes('이미 있어요'), 'rename to an existing name in the team is refused with a hint'); await dlgBtn(p, '취소');
 
-/* ===== 지우기: 빈자리, 이름 흔적, 되돌리기 ===== */
+/* ===== 지우기: 빈자리, 이름 흔적 ===== */
 await open(p, 't_media');
 r = await root(p); const del = r.teams[0].members.find(m => m.name === '황예진'); // 마지막 사람
 // 지난 달 기록 만들기: 2026-11 에 황예진을 넣어 둬요
@@ -106,9 +106,7 @@ ok(t0.plan['2026-11-01'].r1[0].m === del.id, 'past month keeps the person\'s slo
 ok(await p.evaluate(id => window.__rota.nameOfId(window.__rota.getRoot().teams[0], id), del.id) === '황예진', 'past month still resolves the name');
 ok(!(await p.locator('main').innerText()).includes('황예진'), 'tombstone is excluded from the member list');
 await tab(p, '일정 조율'); ok(!(await txt(p)).includes('황예진'), 'tombstone is excluded from answers/counts');
-await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click().catch(() => {});
-await p.locator('button[data-fk=undo]').click().catch(() => {});
-r = await root(p); ok((r.teams[0].members.some(m => m.id === del.id) || (await p.locator('button[data-fk=undo]').count()) > 0), 'undo available');
+await tab(p, '배정표'); ok((await p.locator('button[data-fk=undo]').count()) === 0 && dd.includes('되돌릴 수 없어요'), 'no undo; the confirm says so', dd);
 ok(p.errs.length === 0, 'no errors (people flows)', p.errs);
 await browser.close(); srv.close();
 process.exit(summary() ? 1 : 0);

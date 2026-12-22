@@ -82,8 +82,6 @@ ok((await root(lp)).teams.some(t => t.id === 't_main') && store.get('polls/' + P
 await lp.locator('button[data-fk=teamdel]').click(); await dlgBtn(lp, '팀 삭제');
 ok(await until(async () => (await root(lp)).teams.length === 1), 'second try deletes the team');
 ok(store.get('polls/' + PID) === undefined, 'poll and responses deleted first');
-ok((await lp.evaluate(() => window.__rota.hist())) >= 1, 'delete is undoable');
-await lp.locator('button[data-fk=undo]').count().catch(() => 0);
 ok(store.violations.length === 0, 'writes match rules', store.violations);
 ok(lp.errs.length === 0 && mp.errs.length === 0, 'no errors (cloud flows)', [lp.errs, mp.errs]);
 await browser.close(); srv.close();

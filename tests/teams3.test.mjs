@@ -82,20 +82,20 @@ await mp.locator('.nm', { hasText: '번개' }).click(); await mp.waitForSelector
 ok((await mp.locator('.duty .d').first().innerText()).includes('1월 10일'), 'temp opens /r/ and sees their date and calendar buttons');
 await tab(p, '배정표'); ok((await p.getByRole('button', { name: '답 다시 받기' }).count()) === 0, 'no reopen button on the plan');
 // 정식 팀원으로
+const rootBeforePromote = await p.evaluate(() => JSON.stringify(window.__rota.getRoot()));
 await plist(p); await p.locator('button[data-fk="tcard:t1"]').click(); await p.locator('button[data-fk="tedit:' + tid + '"]').click(); await p.locator('dialog[open] button[data-fk=tpromote]').click(); await dlgBtn(p, '정식 팀원으로 바꾸기');
 r = await root(p); const nm = r.teams[0].members.find(x => x.name === '번개');
 ok(nm && nm.id !== tid && !r.teams[0].temps.some(x => x.id === tid) && r.teams[0].plan['2027-01-10'].r1[0].m === nm.id, 'promote: regular member created, existing assignment remapped');
-await tab(p, '배정표'); await tab(p, '팀 관리'); await p.locator('button[data-fk=undo]').count();
-await p.evaluate(() => document.querySelector('[data-fk=undo]') && 0);
-// 되돌리기: 배정표 탭의 버튼
-await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click();
-r = await root(p); ok(r.teams[0].temps.some(x => x.id === tid) && !r.teams[0].members.some(x => x.name === '번개') && r.teams[0].plan['2027-01-10'].r1[0].m === tid, 'undo promote restores the temp and its slot');
+await tab(p, '배정표'); ok((await p.locator('button[data-fk=undo]').count()) === 0, 'no undo button');
+await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), rootBeforePromote);
 // 지우기 / 날짜 빼기
+const rootBeforeDel = await p.evaluate(() => JSON.stringify(window.__rota.getRoot()));
 await plist(p); await p.locator('button[data-fk="tcard:t1"]').click(); await p.locator('button[data-fk="tedit:' + tid + '"]').click(); await p.locator('dialog[open] button[data-fk=tdel]').click();
 ok((await p.locator('dialog[open]').innerText()).includes('1자리가 빈자리'), 'delete temp confirm says slots become empty'); await dlgBtn(p, '삭제');
 r = await root(p); ok(!r.teams[0].temps.some(x => x.id === tid) && r.teams[0].plan['2027-01-10'].r1[0].m === null, 'deleting a temp empties their slots');
-await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click();
-await p.locator('button[data-fk="cal:2027-01-10"]').click(); await p.locator('button[data-fk="rm:2027-01-10"]').click();
+await tab(p, '배정표');
+await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), rootBeforeDel);
+await p.locator('button[data-fk="cal:2027-01-10"]').click(); await p.locator('button[data-fk="rm:2027-01-10"]').click(); if (await p.locator('dialog[open]').count()) await p.locator('dialog[open] .btn.fill').click();
 ok((await txt(p)).includes('번개 님은 오는 날이 없어졌어요'), 'removing a date tells which temp has no dates left');
 ok(store.violations.length === 0, 'writes match rules', store.violations);
 ok(p.errs.length === 0 && mp.errs.length === 0, 'no errors (temps)', [p.errs, mp.errs]);

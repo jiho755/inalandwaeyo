@@ -73,7 +73,7 @@ node tests/member.test.mjs          # 팀원 페이지 (달력, 답하기, 내�
 node tests/real.test.mjs            # 진짜 Firebase 묶음으로 열기 (네트워크 막고)
 node tests/shots.test.mjs           # 화면 크기, 글자 크기, 스크린샷
 node tests/teams.test.mjs           # 옮기기(로컬/클라우드+링크), 다른 팀 화면일 때 답 도착, 팀 지우기, 클라우드 쓰기 없음
-node tests/teams2.test.mjs          # 같은 날 다른 팀, 같은 사람 묻기, 이름 겹침/바꾸기, 지우기와 되돌리기
+node tests/teams2.test.mjs          # 같은 날 다른 팀, 같은 사람 묻기, 이름 겹침/바꾸기, 지우기
 node tests/teams3.test.mjs          # 임시 멤버, 두 기기 충돌(v2), 360px, 스크린샷(shots3)
 node tests/offtab.test.mjs         # 일정 조율 탭: 링크로만 받기, 재촉 문구, 직접 고치기
 node tests/teamscreen-share.test.mjs # 팀 추가 화면, 역할, 모든 날에 적용, 링크 창/줄, 배정결과 공유

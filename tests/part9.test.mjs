@@ -129,34 +129,34 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   await p.locator(sel('2027-01-14')).click();
   ok((await p.locator(sel('2027-01-14')).getAttribute('aria-pressed')) === 'true' && !(await p.locator('#daycard').innerText()).includes('모이는 날이 아니에요') && (await p.locator('button[data-fk=addday]').getAttribute('aria-label')) === '1월 14일 목요일 추가' && (await p.locator('button[data-fk=addday]').innerText()) === '이 날 추가', 'free day shows the compact card with the primary button');
   await p.screenshot({ path: SHOT.replace('shots9', 'shots10') + 'add-day.png' });
-  const hb = (await gs(p)).hist ? 0 : 0;
+const rootBeforeAdd = await p.evaluate(() => JSON.stringify(window.__rota.getRoot()));
   await p.locator('button[data-fk=addday]').click();
   ok((await gs(p)).extra['2027-01'].join() === '2027-01-14' && (await p.locator(sel('2027-01-14')).getAttribute('aria-pressed')) === 'true' && (await p.locator('button[data-fk=addday]').count()) === 0 && (await p.locator('#daycard h3').innerText()).includes('1월 14일'), 'add: date added, stays selected, normal detail card shown');
   ok((await main(p)).includes('1월 14일을 추가했어요'), 'confirmation note');
   ok(await p.locator('button.slot').count() >= 1, 'people can be placed right away');
-  await p.locator('button[data-fk=undo]').click();
-  ok(((await gs(p)).extra['2027-01'] || []).length === 0, 'one undo step removes the added date');
-  ok((await p.locator('button[data-fk=addday]').count()) === 1 || (await p.locator(sel('2027-01-14')).getAttribute('aria-label')).includes('모이는 날 아님'), 'after undo the day is a free day again');
+  ok((await p.locator('button[data-fk=undo]').count()) === 0, 'no undo button');
+await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), rootBeforeAdd);
+  ok((await p.locator('button[data-fk=addday]').count()) === 1 || (await p.locator(sel('2027-01-14')).getAttribute('aria-label')).includes('모이는 날 아님'), 'before adding, the day is a free day');
   // 지난 날도 추가 가능, 평일 칸이 아닌 서비스 요일 제거 후 다시 추가
-  await p.locator(sel('2027-01-03')).click(); await p.locator('button[data-fk="rm:2027-01-03"]').click();
+  await p.locator(sel('2027-01-03')).click(); await p.locator('button[data-fk="rm:2027-01-03"]').click(); if (await p.locator('dialog[open]').count()) await p.locator('dialog[open] .btn.fill').click();
   ok((await p.locator(sel('2027-01-03')).getAttribute('aria-label')).includes('모이는 날 아님'), 'removed weekday becomes a free day');
   await p.locator('button[data-fk=addday]').click();   // 뺀 날은 눌러 둔 채라 카드가 이미 열려 있어요
   ok(!((await gs(p)).removed['2027-01'] || []).includes('2027-01-03') && ((await gs(p)).extra['2027-01'] || []).length === 0, 're-adding a removed weekday clears the removal');
-  // 안내 문구 없음, 도구줄에는 되돌리기만
-  ok(!(await main(p)).includes('빈 날을 누르면') && (await p.locator('.tabrow button:not([data-fk=dayauto])').count()) === 1 && (await p.locator('button[data-fk=auto]').count()) === 0, 'no hint under the calendar; toolbar has 되돌리기 (and 이 날 자동으로 채우기 only for the chosen day), no month-wide auto');
+  // 안내 문구 없음, 되돌리기 없음
+  ok(!(await main(p)).includes('빈 날을 누르면') && (await p.locator('.tabrow button:not([data-fk=dayauto]), button[data-fk=undo]').count()) === 0 && (await p.locator('button[data-fk=auto]').count()) === 0, 'no hint under the calendar; no undo, no month-wide auto');
   // 이 날 추가 직후: 그 날 카드에 자동 채우기 버튼
   await p.locator(sel('2027-01-14')).click(); await p.locator('button[data-fk=addday]').click();
-  ok((await p.locator('#daycard button[data-fk=dayauto]').count()) === 0 && (await p.locator('.tabrow button[data-fk=dayauto]').innerText()).includes('이 날 자동으로 채우기'), 'after adding a day 이 날 자동으로 채우기 sits in the undo row');
-  ok(await p.evaluate(() => { const u = document.querySelector('.tabrow [data-fk=undo]').getBoundingClientRect(), a = document.querySelector('.tabrow [data-fk=dayauto]').getBoundingClientRect(); return a.left >= u.right - 1 && Math.abs(a.top - u.top) < 4; }), '이 날 자동으로 채우기 is to the right of 되돌리기');
+  ok((await p.locator('#daycard button[data-fk=dayauto]').count()) === 0 && (await p.locator('.tabrow button[data-fk=dayauto]').innerText()).includes('이 날 자동으로 채우기'), 'after adding a day 이 날 자동으로 채우기 sits in the row under the card');
+  ok(await p.evaluate(() => { const r = document.querySelector('.tabrow').getBoundingClientRect(), a = document.querySelector('.tabrow [data-fk=dayauto]').getBoundingClientRect(); return Math.abs(a.right - r.right) < 1; }), '이 날 자동으로 채우기 is right-aligned');
   await p.screenshot({ path: SHOT.replace('shots9', 'shots10') + 'add-day2.png' });
   const other = await p.evaluate(() => JSON.stringify(window.__rota.getState().plan['2027-01-03'] || {}));
+  const rootBeforeFill = await p.evaluate(() => JSON.stringify(window.__rota.getRoot()));
   await p.locator('button[data-fk=dayauto]').click();
   const g1 = await gs(p), plan14 = g1.plan['2027-01-14'] || {};
   ok(Object.values(plan14).flat().filter(x => x.m).length >= 1 && JSON.stringify(g1.plan['2027-01-03'] || {}) === other, 'fills only the selected day');
   ok((await main(p)).includes('빈자리 없이 채웠어요.') && (await p.locator('button[data-fk=dayauto]').count()) === 0, 'result note for the day; button hidden when no empty slot');
 
-  await p.locator('button[data-fk=undo]').click();
-  ok(!Object.values((await gs(p)).plan['2027-01-14'] || {}).flat().some(x => x.m), 'one undo reverts the day fill');
+  await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), rootBeforeFill);
   {
     // 빈자리 안내는 다음 변경(팀원 넣기, 임시 멤버 넣기) 때 사라져요
     const d14 = await p.evaluate(() => { const R = window.__rota, st = R.getState(), d = '2027-01-14', r = st.roles[0]; st.needBy[d] = Object.assign(st.needBy[d] || {}, { [r.id]: st.members.length + 3 }); R.normalize(st); R.runDayAuto(d); return document.querySelector('main').innerText; });
@@ -166,10 +166,10 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
     const after = await main(p);
     ok(after.includes('임시가') && !/빈자리 \d+곳이 남았어요/.test(after), 'vacancy note gone after putting a temp member in', after.slice(0, 200));
   }  // 날짜 빼기: 안내 문구 없음
-  await p.locator('button[data-fk="rm:2027-01-14"]').click();
+  await p.locator('button[data-fk="rm:2027-01-14"]').click(); if (await p.locator('dialog[open]').count()) await p.locator('dialog[open] .btn.fill').click();
   ok(!/뺐어요|되돌리기를 눌러/.test(await p.locator('p.note').innerText()), 'removing a date shows no note');
-  await p.locator('button[data-fk=undo]').click();
-  ok(((await gs(p)).extra['2027-01'] || []).includes('2027-01-14'), 'undo after removing still works');
+  await p.locator('button[data-fk=addday]').click();
+  ok(((await gs(p)).extra['2027-01'] || []).includes('2027-01-14'), 're-add after removing works');
   // 키보드
   await p.locator(sel('2027-01-20')).focus(); await p.keyboard.press('Enter');
   ok((await p.locator('button[data-fk=addday]').count()) === 1, 'keyboard: Enter on a free day opens the card');

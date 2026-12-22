@@ -1,4 +1,5 @@
 import { chromium, startServer, makeStore, device, ok, summary, createTeam, closeDlg } from './harness.mjs';
+const SHOT = '/home/claude/rota/shots15/'; (await import('node:fs')).mkdirSync(SHOT, { recursive: true });
 const { srv, base } = await startServer();
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const d = await device(browser, makeStore(), { w: 360, h: 800 }), p = d.page;
@@ -114,7 +115,7 @@ await p.locator('button[data-fk^="medit:"]').first().click(); await p.waitForTim
 const mg = await p.evaluate(() => { const f = [...document.querySelectorAll('.dlg-in .fld')]; const a = f[0], b = f[1]; return [a.nextElementSibling.getBoundingClientRect().top - a.getBoundingClientRect().bottom, b.nextElementSibling.getBoundingClientRect().top - b.getBoundingClientRect().bottom, b.getBoundingClientRect().top - document.querySelector('#editName').getBoundingClientRect().bottom]; });
 ok(mg[0] <= 7 && mg[1] <= 7 && mg[2] >= 19, 'member dialog: labels close to their fields', mg);
 await p.keyboard.press('Escape');
-// 팀원 추가 안내는 팀 상세에서만, 링크를 만든 뒤 추가한 팀원 안내, 삭제 문구, 확정 공유 글
+// 팀원 추가 안내는 팀 상세에서만, 링크 칸 위 안내, 삭제 문구, 확정 공유 글
 {
   const st = makeStore(), x = await device(browser, st, { w: 360, h: 800, user: { uid: 'u1', email: 'a@b.c' } }), q = x.page;
   await q.goto(base); await q.waitForSelector('.tsw');
@@ -129,22 +130,56 @@ await p.keyboard.press('Escape');
     ok(!(await body()).includes('추가했어요'), 'and gone when coming back');
   }
   await nav(q, '일정 조율'); await q.locator('button[data-fk=mklink]').click(); await q.waitForSelector('dialog[open]'); await closeDlg(q);
-  ok(!(await q.locator('#relink').count()), 'no relink hint right after making the link');
-  await nav(q, '팀 관리'); if (!(await q.locator('#newMember').count())) await q.locator('.tcard', { hasText: '안내팀' }).click();
-  await add('마루'); await nav(q, '일정 조율');
-  ok((await q.locator('#relink').innerText()).includes('추가한 팀원도 이 링크에서 답할 수 있어요'), 'relink hint after adding a member');
-  await q.reload(); await q.waitForSelector('.tsw'); await nav(q, '일정 조율');
-  ok(await q.locator('#relink').count() === 1, 'relink hint survives reload');
-  await q.locator('button[data-fk=dellink]').click(); await q.locator('dialog[open] .btn.fill').click();
-  await q.locator('button[data-fk=mklink]').click(); await q.waitForSelector('dialog[open]'); await closeDlg(q);
-  ok(!(await q.locator('#relink').count()), 'hint gone after remaking the link');
+  // 링크 칸 위 안내: 위 내용과 16px, 링크 칸과 8px
+  const HINT = '날짜 및 팀원을 수정한 경우에 링크지우기 후 다시 링크 만들기를 통해 단톡방에 공유해주세요.';
+  ok((await q.locator('#redohint').innerText()) === HINT && !(await q.locator('#relink').count()) && await q.locator('#redohint').evaluate(e => e.className === 'hint'), 'hint above the link field');
+  const hg = await q.evaluate(() => { const h = document.querySelector('#redohint').getBoundingClientRect(), a = document.querySelector('#redohint').previousElementSibling.getBoundingClientRect(), l = document.querySelector('#linkbox').getBoundingClientRect(); return [h.top - a.bottom, l.top - h.bottom]; });
+  ok(Math.abs(hg[0] - 16) <= 0.5 && Math.abs(hg[1] - 8) <= 0.5, 'hint: 16px above, 8px to the link field', hg);
+  ok(!(await body()).includes('답을 불러오는 중'), 'no loading text');
+  await q.locator('#redohint').evaluate(e => e.scrollIntoView({ block: 'center' })); await q.waitForTimeout(3200); await q.screenshot({ path: SHOT + 'off-link-hint.png' });
+  // 배정표: 열린 링크가 있으면 보내기
+  await q.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); });
+  await nav(q, '배정표');
+  const send = q.locator('button[data-fk=plansendlink]');
+  ok((await send.innerText()).trim() === '답 받는 링크 보내기' && !(await q.locator('button[data-fk=planmklink], button[data-fk=undo]').count()) && await send.evaluate(e => e.classList.contains('ghost') && e.classList.contains('wide')), 'send-link button on 배정표 (canShare false)', await body());
+  ok(!(await q.locator('button[data-fk=share]').count()), 'no share button before any answer');
+  await q.evaluate(() => window.scrollTo(0, 9999)); await q.waitForTimeout(3200); await q.screenshot({ path: SHOT + 'plan-send-link.png' });
+  await send.click(); await q.waitForFunction(() => window.__copied);
+  ok(await q.evaluate(() => window.__copied === window.__rota.pollShareText(window.__rota.getState().month)) && (await body()).includes('링크와 문구를 복사했어요'), 'copies the same text as 일정 조율');
+  // 링크가 없으면 만들기
+  await nav(q, '일정 조율'); await q.locator('button[data-fk=dellink]').click(); await q.locator('dialog[open] .btn.fill').click(); await q.waitForSelector('button[data-fk=mklink]');
+  await nav(q, '배정표');
+  const mk = q.locator('button[data-fk=planmklink]');
+  ok((await mk.innerText()).trim() === '답 받는 링크 만들기' && !(await send.count()), 'make-link button on 배정표');
+  await q.evaluate(() => window.scrollTo(0, 9999)); await q.waitForTimeout(3200); await q.screenshot({ path: SHOT + 'plan-make-link.png' });
+  await mk.click(); await q.waitForSelector('dialog[open]');
+  ok((await q.locator('dialog[open] h2').innerText()) === '답 받는 링크 만들기', 'dialog title = button label');
+  await closeDlg(q);
+  ok(await send.count() === 1 && await q.locator('nav button[aria-current=page]').innerText() === '배정표', 'stays on 배정표, button becomes 보내기');
+  // 공유를 마친 달에는 없어요
   const share = await q.evaluate(() => { const R = window.__rota, s = R.getState(); s.polls[s.month].status = 'confirmed'; return R.pollShareText(s.month); });
+  await nav(q, '일정 조율'); ok(!(await q.locator('#redohint').count()) && await q.locator('#linkbox').evaluate(e => getComputedStyle(e).marginTop) === '16px', 'confirmed: no hint, link field keeps 16px');
+  await nav(q, '배정표'); ok(!(await q.locator('button[data-fk=plansendlink], button[data-fk=planmklink]').count()), 'confirmed month: no link button');
   ok(share.includes('배정이 나왔어요.\n링크에서 내 배정 날짜를 확인 후 캘린더 앱에 저장해주세요.'), 'confirmed link share text', share);
   await nav(q, '팀 관리'); if (!(await q.locator('button[data-fk=teamdel]').count())) await q.locator('.tcard', { hasText: '안내팀' }).click();
   await q.locator('button[data-fk=teamdel]').click();
   const dt = await q.locator('dialog[open]').innerText();
   ok(!dt.includes('되돌리기') && dt.includes('지울까요?'), 'team delete text without undo sentence', dt);
   ok(q.errs.length === 0, 'no errors', q.errs);
+  await x.ctx.close();
+}
+// 배정표 링크 만들기: 예시 팀에는 없고, 로그인 전이면 로그인한 뒤 배정표에서 이어져요
+{
+  const x = await device(browser, makeStore(), { w: 360, h: 800 }), q = x.page;
+  await q.goto(base); await q.waitForSelector('.tsw');
+  ok(!(await q.locator('button[data-fk=planmklink], button[data-fk=plansendlink]').count()), 'sample team: no link button');
+  await createTeam(q, { name: '로그인팀', roles: ['접수'], members: ['가람'] });
+  await nav(q, '배정표'); await q.locator('button[data-fk=planmklink]').click();
+  await q.evaluate(() => { window.__nextSignIn = { uid: 'u9', email: 'z@b.c' }; });
+  await q.locator('dialog[open] button[data-fk=login-go]').click();
+  await q.waitForSelector('dialog[open] button[data-fk=sharecopy]');
+  ok((await q.locator('dialog[open] h2').innerText()) === '답 받는 링크 만들기' && await q.locator('nav button[aria-current=page]').innerText() === '배정표', 'after sign-in the link is made from 배정표');
+  ok(q.errs.filter(e => !/403|Failed to load/.test(e)).length === 0, 'no errors', q.errs);
   await x.ctx.close();
 }
 // 팀 목록: 제목과 '0개 팀 · 00명' 사이 4px
@@ -158,4 +193,10 @@ if (await p.locator('#daycard [data-fk^="need:"]').count()) {
   ok(nd[0] === '1px' && nd[1] === 0 && nd[2], 'need popup: divider above first row, centred dividers', nd);
   await p.keyboard.press('Escape');
 }
+// ✕로 날짜를 뺄 때도 배정된 사람이 있으면 먼저 물어봐요
+await nav(p, '배정표');
+{ const d = await p.evaluate(() => { const st = window.__rota.getState(); return Object.keys(st.plan).find(k => Object.values(st.plan[k]).some(a => a.some(x => x && x.m != null)) && k.startsWith(st.month)); });
+  if (d) { await p.locator('button[data-fk="cal:' + d + '"]').click(); await p.locator('button[data-fk="rm:' + d + '"]').click(); await p.waitForTimeout(200);
+    ok((await p.locator('dialog[open]').count()) === 1 && (await p.locator('dialog[open]').innerText()).includes('되돌릴 수 없어요'), '✕ on a date with people asks first');
+    await p.locator('dialog[open] .btn.ghost').click(); } }
 summary(); await browser.close(); srv.close();

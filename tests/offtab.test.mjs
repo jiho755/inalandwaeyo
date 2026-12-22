@@ -8,7 +8,8 @@ const store = makeStore();
 const gs = p => p.evaluate(() => window.__rota.getState());
 const tab = (p, t) => p.locator('nav button', { hasText: t }).click();
 const main = p => p.locator('main').innerText();
-const undoFromPlan = async (p, reopen) => { await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click(); await tab(p, '일정 조율'); if (reopen) await p.locator('button[data-fk=hand]').click(); };
+const keep = p => p.evaluate(() => JSON.stringify(window.__rota.getRoot()));
+const back = async (p, snap, reopen) => { await tab(p, '배정표'); await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), snap); await tab(p, '일정 조율'); if (reopen) await p.locator('button[data-fk=hand]').click(); };   // 되돌리기가 없어서 시험에서 직접 되돌려요
 const NAMES = ['김서연', '이도윤', '박지우', '최민준', '정하은', '강현우', '윤서아', '조은우'];
 const stubClip = p => p.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); });
 const shot = async (p, n) => { await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + n + '.png', fullPage: true }); };
@@ -34,14 +35,14 @@ const lbl = await lp.locator('button[data-fk=hand]').innerText();
 ok(lbl.trim() === '설정' && (await lp.locator('main h2', { hasText: '팀장이 직접 고치기' }).innerText()) === '팀장이 직접 고치기', 'header without count, button labelled 설정', lbl);
 await lp.locator('button[data-fk=hand]').click();
 ok((await lp.locator('.chip.mc').count()) === 8 && (await lp.locator('button[data-fk=hand]').getAttribute('aria-expanded')) === 'true', 'opens to the member grid');
+const r1 = await keep(lp);
 await lp.locator('.chip.mc', { hasText: '김서연' }).click(); await lp.locator('.dbtn').first().click();
 t = await main(lp);
 ok(/8명 중 1명 답했어요/.test(t) && t.includes('아직 안 한 사람: ') && !t.includes('아직 안 한 사람: 김서연'), 'no link: count + unanswered list once an answer exists');
 ok((await lp.locator('.chip.mc').count()) === 8, 'stays open after the action');
 ok((await lp.locator('button[data-fk=undo-off]').count()) === 0 && !/되돌리기|초기화/.test(await main(lp)), 'no undo/reset button on the off tab');
 await shot(lp, 'a-nolink-light');
-await undoFromPlan(lp, true);
-ok(!/명 중 \d+명 답했어요/.test(await main(lp)) && (await lp.locator('.chip.mc').count()) === 8, 'undo (from 배정표) works');
+await back(lp, r1, true);
 await tab(lp, '배정표'); await tab(lp, '일정 조율');
 ok((await lp.locator('.chip.mc').count()) === 0, 'collapsed again after leaving the tab');
 
@@ -78,10 +79,10 @@ await lp.locator('#deadline').fill('2026-12-20'); await lp.locator('#deadline').
 await shot(lp, 'b-open-light');
 // leader correction while a link exists
 await lp.locator('button[data-fk=hand]').click();
+const r2 = await keep(lp);
 await lp.locator('.chip.mc', { hasText: '윤서아' }).click(); await lp.locator('button', { hasText: '다 돼요' }).last().click();
 ok(/8명 중 7명 답했어요/.test(await main(lp)), 'leader correction marks answered');
-await undoFromPlan(lp, true);
-ok(/8명 중 6명 답했어요/.test(await main(lp)), 'undo after leader correction');
+await back(lp, r2, true);
 await lp.locator('.chip.mc', { hasText: '윤서아' }).click(); await lp.locator('button', { hasText: '다 돼요' }).last().click();
 await lp.locator('.chip.mc', { hasText: '조은우' }).click(); await lp.locator('button', { hasText: '다 돼요' }).last().click();
 t = await main(lp);

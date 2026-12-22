@@ -13,6 +13,7 @@
 <meta property="og:description" content="안 되는 날을 고르고 배정 결과를 확인해요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" href="../vendor/firebase-member.js" as="script">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
 <style>
 :root{
@@ -227,8 +228,6 @@ const todayStr = () => { const n = new Date(); return ymd(n.getFullYear(), n.get
 const dayDiff = (a, b) => { const x = parseD(a), y = parseD(b); return Math.round((Date.UTC(y.y, y.m - 1, y.d) - Date.UTC(x.y, x.m - 1, x.d)) / 864e5); };
 const kstToday = () => { const k = new Date(Date.now() + 9 * 3600 * 1000); return ymd(k.getUTCFullYear(), k.getUTCMonth() + 1, k.getUTCDate()); };
 const timeKo = tm => { const hh = +tm.slice(0, 2), mm = +tm.slice(3, 5); return EN ? (hh % 12 || 12) + (mm ? ':' + pad(mm) : '') + (hh < 12 ? ' AM' : ' PM') : (hh < 12 ? '오전 ' : '오후 ') + (hh % 12 || 12) + '시' + (mm ? ' ' + mm + '분' : ''); };
-const shortD = s => { const p = parseD(s); return EN ? MON_EN[p.m - 1] + ' ' + p.d + ' (' + DOWS[dowOf(s)] + ')' : p.m + '/' + p.d + '(' + DOWS[dowOf(s)] + ')'; };
-const dlShort = dl => shortD(dl.slice(0, 10)) + (dl.length > 10 ? ' ' + timeKo(dl.slice(11, 16)) : '');
 // 화면에 보이는 날짜는 리더 앱과 같은 '2월 7일 [일]' 모양: 날짜 글자 + 요일 배지 (일요일은 빨간색)
 const dateEl = s => { const su = dowOf(s) === 0 ? 'sun' : ''; const p = parseD(s); return h('span', { class: 'dlab' }, h('span', { class: su, text: mdText(p.m, p.d) }), h('span', { class: 'dow ' + su, text: DOWS[dowOf(s)] })); };
 const dlEl = dl => [dateEl(dl.slice(0, 10)), dl.length > 10 ? ' ' + timeKo(dl.slice(11, 16)) : ''];

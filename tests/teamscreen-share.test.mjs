@@ -56,7 +56,7 @@ for (const w of [320, 360]) {
   await p.locator('#ntName').fill('운영팀'); await p.locator('button[data-fk=ntcreate]').click();
   ok((await main(p)).includes('같은 이름의 팀이 있어요') && (await root(p)).teams.length === 2, 'name must be unique');
   await p.locator('#ntName').fill('신규팀');
-  const before = await p.evaluate(() => localStorage.getItem('rota.v1')), h0 = await p.evaluate(() => window.__rota.hist());
+  const before = await p.evaluate(() => localStorage.getItem('rota.v1'));
   for (const r of ['진행', '건반', '찬양']) { await p.locator('#ntRole').fill(r); await p.locator('#ntRole').press('Enter'); }
   await p.locator('button[aria-label="찬양 역할 빼기"]').click();
   await p.locator('#ntMember').fill('김서연'); await p.locator('#ntMember').press('Enter');
@@ -64,7 +64,7 @@ for (const w of [320, 360]) {
   ok((await p.locator('#ntMemberErr').innerText()).includes('이미 있는 이름이에요'), 'duplicate draft member skipped (inline under the field)');
   await p.locator('button[data-fk=ntbulk]').click(); await p.locator('#bulk').fill('김지우, 최지호'); await p.locator('dialog[open] button[data-fk=addbulk]').click();
   ok((await p.locator('.rolechips:not(#ntRoleChips) .chip').count()) === 3 && (await p.locator('#ntRoleChips .chip').count()) === 2, 'draft shows 2 role chips (one removed) and 3 member chips');
-  ok((await p.evaluate(() => localStorage.getItem('rota.v1'))) === before && (await root(p)).teams.length === 2 && (await p.evaluate(() => window.__rota.hist())) === h0, 'nothing saved before 팀 만들기');
+  ok((await p.evaluate(() => localStorage.getItem('rota.v1'))) === before && (await root(p)).teams.length === 2, 'nothing saved before 팀 만들기');
   // leaving with content asks once
   await tab(p, '배정표');
   ok((await dlgText(p)).includes('만들던 팀을 버릴까요?'), 'leaving by tab asks to discard');
@@ -75,25 +75,23 @@ for (const w of [320, 360]) {
   await p.locator('button[data-fk=ntcreate]').click();
   const r1 = await root(p), nt = r1.teams.find(x => x.team === '신규팀');
   ok(r1.teams.length === 3 && nt && nt.roles.map(x => x.name).join() === '진행,건반' && nt.roles.every(x => x.need === 1) && nt.members.map(m => m.name).join() === '김서연,김지우,최지호', 'team created with roles (need 1) and members', nt);
-  ok((await p.locator('#teamName').inputValue()) === '신규팀' && (await p.evaluate(() => window.__rota.hist())) === h0 + 1, 'lands on the new team screen; one undo step');
+  ok((await p.locator('#teamName').inputValue()) === '신규팀' && (await p.locator('button[data-fk=undo]').count()) === 0, 'lands on the new team screen');
   ok(!!nt.members[0].personId && r1.people.filter(x => x.name === '김서연').length === 1, 'new team gets a person for each member');
-  await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click();
-  ok((await root(p)).teams.length === 2, 'one undo removes the whole new team');
+  await tab(p, '배정표'); ok((await p.locator('button[data-fk=undo]').count()) === 0, 'no undo button');
   // clean screen: no prompt
   await tab(p, '팀 관리'); await p.locator('button[data-fk=pback]').count().then(async c => { if (c) await p.locator('button[data-fk=pback]').click(); });
   await p.locator('button[data-fk=teamadd]').click(); await tab(p, '배정표');
   ok((await p.locator('dialog[open]').count()) === 0 && (await p.locator('h1').first().innerText()) !== '', 'empty draft leaves without asking');
   ok(p.errs.length === 0, 'no errors', p.errs);
 }
-{ // 새로 시작 -> same screen, replaces samples only on 팀 만들기, undo brings samples back
+{ // 새로 시작 -> same screen, replaces samples only on 팀 만들기, no undo afterwards
   const { p } = await dev();
   await p.locator('main button', { hasText: '새로 시작' }).first().click(); await p.locator('dialog[open] button', { hasText: '새로 시작' }).click();
   ok((await p.locator('#ntName').count()) === 1 && (await root(p)).teams.every(t => t.sample), '새로 시작 opens 팀 추가; samples still there');
   await p.locator('button[data-fk=ntback]').click(); ok((await p.locator('#ntName').count()) === 0 && (await root(p)).teams.length === 2, 'back without typing: nothing changed');
   await createTeam(p, { name: '우리팀', roles: ['접수'], members: ['가나'] });
   const r = await root(p); ok(r.teams.length === 1 && r.teams[0].team === '우리팀' && !r.teams[0].sample && r.people.length === 1, 'samples replaced by the new team');
-  await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click();
-  ok((await root(p)).teams.length === 2, 'undo returns the sample teams');
+  await tab(p, '배정표'); ok((await p.locator('button[data-fk=undo]').count()) === 0, 'no undo button');
 }
 { // same name in another team -> same person
   const { p } = await dev();
@@ -136,7 +134,6 @@ for (const w of [320, 360]) {
   for (let i = 0; i < 2; i++) await p.locator('dialog button[aria-label="자막 늘리기"]').click();
   await p.locator('dialog button[aria-label="카메라 늘리기"]').click();
   ok((await dlgText(p)).includes('5명'), 'dialog shows 3+2');
-  const h0 = await p.evaluate(() => window.__rota.hist());
   await p.locator('dialog button[data-fk=needall]').click();
   const c = await dlgText(p);
   ok(c.includes('자막 3명') && c.includes('카메라 2명') && c.includes('지난달 배정표는 그대로예요') && c.includes('따로 정한 인원은 지워져요'), 'short confirm says what changes', c);
@@ -145,9 +142,7 @@ for (const w of [320, 360]) {
   ok(s.roles[0].need === 3 && s.roles[1].need === 2, 'role.need updated', s.roles.map(r => r.need));
   ok(!Object.keys(s.needBy).some(d => d >= '2027-01-01'), 'overrides from the shown month on are cleared', s.needBy);
   ok(await p.evaluate(() => { const R = window.__rota, st = R.getState(); return R.getSlots(st, '2026-12-20', st.roles[0]).length === 1 && R.getSlots(st, '2026-12-20', st.roles[1]).length === 1 && R.getSlots(st, '2027-01-10', st.roles[0]).length === 3; }), 'earlier months keep their numbers (pinned), later months use the new default');
-  ok((await p.evaluate(() => window.__rota.hist())) === h0 + 1, 'one undo step');
-  await p.locator('button[data-fk=undo]').click();
-  const s3 = await gs(p); ok(s3.roles[0].need === 1 && s3.needBy['2027-01-10'] && s3.needBy['2027-01-10'][s3.roles[0].id] === 5, 'undo restores need and the overrides');
+  ok((await p.locator('button[data-fk=undo]').count()) === 0 && c.includes('되돌릴 수 없어요'), 'no undo; the confirm says so');
   // 평소대로 stays
   await p.locator('button[data-fk="cal:2027-01-10"]').click(); await p.locator('button[aria-label="1월 10일 인원 조정"]').click(); ok((await p.locator('dialog[open] button[data-fk=needreset]').count()) === 1, '평소대로 still there');
 }

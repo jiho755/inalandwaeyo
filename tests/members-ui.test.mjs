@@ -31,19 +31,16 @@ ok((await rows.first().getAttribute('aria-label')).endsWith('고치기') && (awa
 ok((await p.locator('#newMember').isVisible()) && (await p.locator('button[data-fk=bulkopen]').isVisible()) && (await p.locator('button[data-fk=tmpadd]').isVisible()), 'add field, bulk and temp buttons are always at the top');
 ok((await p.locator('button[data-fk=goadd], button[data-fk=gotmp]').count()) === 0, 'shortcut buttons removed');
 // 취소는 아무것도 안 바꿔요
-const before = JSON.stringify(await root(p)); const hb = await p.evaluate(() => window.__rota.hist());
+const before = JSON.stringify(await root(p));
 await rows.nth(3).click(); await p.fill('#editName', '바꾸려는이름'); await p.locator('dialog[open] .chip').first().click(); await dlgBtn(p, '취소');
-ok(JSON.stringify(await root(p)) === before && (await p.evaluate(() => window.__rota.hist())) === hb, 'cancel changes nothing (no history step)');
-// 저장은 되돌리기 한 번
+ok(JSON.stringify(await root(p)) === before, 'cancel changes nothing');
+// 저장
+const rootBeforeSave = await p.evaluate(() => JSON.stringify(window.__rota.getRoot()));
 const m3 = (await root(p)).teams[0].members.find(m => m.name === names[3]);
 await p.locator(`button[data-fk="medit:${m3.id}"]`).click(); await p.fill('#editName', '새이름'); await p.locator(`dialog[open] button[data-fk="mr:${m3.id}:r2"]`).click(); await dlgBtn(p, '저장');
 let m3n = (await root(p)).teams[0].members.find(m => m.id === m3.id);
 ok(m3n.name === '새이름' && m3n.roleIds.includes('r2') !== m3.roleIds.includes('r2'), 'save applies name and roles');
-ok((await p.evaluate(() => window.__rota.hist())) === hb + 1, 'save is ONE undo step');
-await p.evaluate(() => window.__rota.undoLast && 0);
-await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click(); await tab(p, '팀 관리');
-m3n = (await root(p)).teams[0].members.find(m => m.id === m3.id);
-ok(m3n.name === m3.name && JSON.stringify(m3n.roleIds) === JSON.stringify(m3.roleIds), 'one undo restores both name and roles');
+await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), rootBeforeSave);
 // 이름 겹침
 await p.locator('button[data-fk="medit:' + m3.id + '"]').click(); await p.fill('#editName', names[0]); await dlgBtn(p, '저장');
 ok((await p.locator('dialog[open]').innerText()).includes('이미 있어요') && (await root(p)).teams[0].members.find(m => m.id === m3.id).name === m3.name, 'rename to an existing name is refused'); await dlgBtn(p, '취소');

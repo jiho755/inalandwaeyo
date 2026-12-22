@@ -83,7 +83,7 @@ async function leader(opts = {}) {
   await p.locator('button.slot').first().click();
   ok(/이번 달 \d+번/.test(await p.locator('dialog[open]').innerText()), 'candidate dialog keeps 이번 달 n번');
   await p.keyboard.press('Escape');
-  ok((await p.locator('button[data-fk=undo]').count()) === 1, '배정표 keeps 되돌리기');
+  ok((await p.locator('button[data-fk=undo]').count()) === 0 && !(await main(p)).includes('되돌리기'), '배정표 has no 되돌리기');
 }
 
 /* ===== 3. 답장 마감 날짜+시간 ===== */

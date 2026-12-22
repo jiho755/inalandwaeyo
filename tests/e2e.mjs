@@ -84,7 +84,7 @@ const planned = await gs(lp);
 const busy = Object.entries(planned.plan).filter(([d, e]) => Object.values(e).some(a => a.some(s => s.m === mid))).map(([d]) => d);
 ok(!busy.includes(dateBtns[1]) && !busy.includes(dateBtns[2]), 'auto assign avoids the answered days', busy);
 
-/* ===== 6. 되돌리기와 들어온 답 ===== */
+/* ===== 6. 팀장이 고친 것과 들어온 답 ===== */
 await tab(lp, '일정 조율');
 const m2id = st0.members.find(m => m.name === '이도윤').id, m3id = st0.members.find(m => m.name === '박지우').id;
 await lp.locator('button[data-fk="hand"]').click(); await lp.locator('.chip.mc', { hasText: '박지우' }).click(); await lp.locator(`button.dbtn[data-fk="off:${dateBtns[0]}"]`).click();
@@ -94,13 +94,9 @@ await m2.goto(link); await m2.waitForSelector('.nm'); await m2.locator('.nm', { 
 await m2.locator(`[data-date="${dateBtns[3]}"]`).click(); await m2.click('#sendbtn'); await m2.waitForSelector('h1:has-text("답을 보냈어요")');
 ok(await until(async () => ((await gs(lp)).off[m2id] || []).includes(dateBtns[3])), 'second response arrives');
 const seenBefore = JSON.stringify((await gs(lp)).seen);
-await tab(lp, '배정표'); await lp.locator('button[data-fk="undo"]').click(); await tab(lp, '일정 조율');
+await tab(lp, '배정표'); ok((await lp.locator('button[data-fk="undo"]').count()) === 0, 'no undo button'); await tab(lp, '일정 조율');
 let sU = await gs(lp);
-ok(!(sU.off[m3id] || []).includes(dateBtns[0]) && (sU.off[m2id] || []).includes(dateBtns[3]) && JSON.stringify(sU.off[mid]) === JSON.stringify([dateBtns[1], dateBtns[2]]), 'undo reverts my edit but keeps incoming answers');
-ok(JSON.stringify(sU.seen) === seenBefore, 'undo does not touch seen');
-await tab(lp, '배정표'); await lp.locator('button[data-fk="undo"]').click(); await tab(lp, '일정 조율');
-sU = await gs(lp);
-ok((sU.off[m2id] || []).includes(dateBtns[3]) && (sU.off[mid] || []).length === 2, 'undoing everything still keeps incoming answers');
+ok((sU.off[m3id] || []).includes(dateBtns[0]) && (sU.off[m2id] || []).includes(dateBtns[3]) && JSON.stringify(sU.off[mid]) === JSON.stringify([dateBtns[1], dateBtns[2]]) && JSON.stringify(sU.seen) === seenBefore, 'my edit and incoming answers both kept');
 await sleep(400);
 ok((await gs(lp)).seen[pid][m2id] === store.get(`polls/${pid}/responses/${m2id}`).at.$ts, 'no reapply loop (seen equals server time)');
 
@@ -142,8 +138,8 @@ await until(async () => (await lp.locator('button[data-fk^="pign:"]').count()) =
 await lp.locator('button[data-fk^="puse:"]').click(); await lp.locator('dialog[open] .cand', { hasText: '조은우' }).click();
 const jid = (await gs(lp)).members.find(m => m.name === '조은우').id;
 ok(JSON.stringify((await gs(lp)).off[jid]) === JSON.stringify([dateBtns[0]]), 'used as an existing member answer');
-await tab(lp, '배정표'); await lp.locator('button[data-fk="undo"]').click(); await tab(lp, '일정 조율');
-ok((await lp.locator('button[data-fk^="pign:"]').count()) === 1, 'undo brings the pending entry back (not lost)');
+await sendNew('new_' + 'c'.repeat(20), '또손님', [dateBtns[0]]);
+await until(async () => (await lp.locator('button[data-fk^="pign:"]').count()) === 1);
 await lp.locator('button[data-fk^="pign:"]').click();
 ok((await lp.locator('button[data-fk^="pign:"]').count()) === 0, 'ignore removes it');
 
