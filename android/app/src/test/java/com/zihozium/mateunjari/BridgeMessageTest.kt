@@ -25,6 +25,7 @@ class BridgeMessageTest {
     @Test fun parsesPushOpsAndReplies() {
         assertEquals(BridgeRequest.PushToken("n8"), ok("""{"id":"n8","op":"pushToken"}"""))
         assertEquals(BridgeRequest.PushPermission("n9"), ok("""{"id":"n9","op":"pushPermission"}"""))
+        assertEquals(BridgeRequest.NotifySettings("n10"), ok("""{"id":"n10","op":"notifySettings"}"""))
         assertEquals("abc", JSONObject(BridgeMessage.tokenReply("n8", "abc")).getString("token"))
         val none = JSONObject(BridgeMessage.tokenReply("n8", null, "not-configured"))
         assertTrue(none.getBoolean("ok")); assertTrue(none.isNull("token")); assertEquals("not-configured", none.getString("reason"))

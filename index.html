@@ -1439,7 +1439,9 @@ function viewSettings() {
     srow(T('글자 크기'), fontLabel(prefs.font), { fk: 's-font', chev: true, onclick: () => openChoose(T('글자 크기'), FONTS.map(v => ({ v, label: fontLabel(v), note: { s: '90%', m: '100%', l: '115%', x: '130%' }[v] })), prefs.font, v => setPref('font', v), 'opt:') })]));
   root.append(settingsGroup(T('일반'), [
     srow(T('시작 화면'), startLabel(prefs.start), { fk: 's-start', chev: true, onclick: () => openChoose(T('시작 화면'), STARTS.map(v => ({ v, label: startLabel(v) })), prefs.start, v => setPref('start', v), 'opt:') }),
-    srow(T('언어'), langLabel(LANG), { fk: 's-lang', chev: true, onclick: () => openChoose(T('언어'), LANGS.map(v => ({ v, label: langLabel(v) })), LANG, v => setLang(v), 'opt:') })]));
+    srow(T('언어'), langLabel(LANG), { fk: 's-lang', chev: true, onclick: () => openChoose(T('언어'), LANGS.map(v => ({ v, label: langLabel(v) })), LANG, v => setLang(v), 'opt:') }),
+    // 앱에서만: '답 알림'의 소리·진동을 고르는 폰 설정 화면을 바로 열어요
+    native ? srow(T('알림 소리'), '', { fk: 's-notify', chev: true, onclick: openNotifySettings }) : null]));
   root.append(lockGroup());
   const ver = appVersion();
   root.append(settingsGroup(T('정보'), [
@@ -2037,7 +2039,8 @@ function askPushPermission() {
     .catch(() => { /* 알림을 쓸 수 없는 앱이에요 */ })
     .then(() => { pushAsking = false; });
 }
-window.__pushToken = () => { syncPush(); };   // 앱이 새 토큰을 받았을 때 불러요
+window.__pushToken = () => { syncPush(); };
+function openNotifySettings() { native.call('notifySettings', {}, 10000).catch(() => toast(T('앱을 새 버전으로 바꾸면 쓸 수 있어요.'))); }   // 앱이 새 토큰을 받았을 때 불러요
 
 /* ---- 로그인/로그아웃 ---- */
 function showInAppHelp() {

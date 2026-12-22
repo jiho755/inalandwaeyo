@@ -37,6 +37,27 @@ object Push {
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
     }
 
+    /** '답 알림'의 소리·진동을 고르는 폰 설정 화면을 열어요. 안 되면 앱 알림 설정 화면을 열어요. */
+    fun openSettings(context: Context): Boolean {
+        val pkg = context.packageName
+        val tries = mutableListOf<android.content.Intent>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            tries += android.content.Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, pkg)
+                .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, CHANNEL)
+            tries += android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, pkg)
+        }
+        tries += android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$pkg"))
+        for (i in tries) {
+            try {
+                context.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                return true
+            } catch (e: Exception) { /* 다음 방법을 써 봐요 */ }
+        }
+        return false
+    }
+
     fun saveToken(context: Context, token: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_TOKEN, token).apply()
     }

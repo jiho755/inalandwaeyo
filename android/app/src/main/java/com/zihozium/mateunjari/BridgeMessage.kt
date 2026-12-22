@@ -22,6 +22,7 @@ sealed class BridgeRequest {
 
     /** 알림 허용 묻기. */
     data class PushPermission(override val id: String) : BridgeRequest()
+    data class NotifySettings(override val id: String) : BridgeRequest()
 }
 
 sealed class ParseResult {
@@ -74,6 +75,7 @@ object BridgeMessage {
             }
             "pushToken" -> ParseResult.Ok(BridgeRequest.PushToken(id))
             "pushPermission" -> ParseResult.Ok(BridgeRequest.PushPermission(id))
+            "notifySettings" -> ParseResult.Ok(BridgeRequest.NotifySettings(id))
             else -> ParseResult.Invalid(id)
         }
     }

@@ -224,6 +224,8 @@ window.ROTA_EN = {
   "로그인했어요": "Signed in",
   "로그아웃": "Sign out",
   "확인": "OK",
+  "알림 소리": "Notification sound",
+  "앱을 새 버전으로 바꾸면 쓸 수 있어요.": "Update the app to use this.",
   "가이드 다시 보기": "View guide again",
   "완료": "Done",
   "다음": "Next",

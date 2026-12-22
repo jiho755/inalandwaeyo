@@ -207,6 +207,8 @@ const pushDev = async (o = {}) => {
   await p.reload(); await p.waitForSelector('nav'); await sleep(800);
   ok((await asked(p)) === 1 || (await asked(p)) === 0, 'not asked again after restart (log resets on reload)');
   ok(await p.evaluate(() => localStorage.getItem('rota.push.asked')) === '1', 'asked flag kept');
+  await tab(p, '설정'); await p.locator('[data-fk=s-notify]').click(); await sleep(300);
+  ok((await log(p)).some(x => x.op === 'notifySettings'), '설정 > 알림 소리 opens the phone notification settings');
   await closeDlg(p);
   // 알림을 눌렀을 때
   await tab(p, '배정표');

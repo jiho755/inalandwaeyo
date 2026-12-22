@@ -296,6 +296,11 @@ class MainActivity : AppCompatActivity() {
                     reply.postMessage(BridgeMessage.tokenReply(r.id, token, reason))
                 }
                 is BridgeRequest.PushPermission -> handlePushPermission(r.id, reply)
+                is BridgeRequest.NotifySettings -> {
+                    Push.createChannel(this)
+                    val ok = Push.openSettings(this)
+                    reply.postMessage(if (ok) BridgeMessage.okReply(r.id) else BridgeMessage.failReply(r.id, "unavailable"))
+                }
             }
         }
     }
