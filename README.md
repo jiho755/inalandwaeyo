@@ -3,8 +3,8 @@
 모임이나 단체의 팀장이 한 달 역할 배정을 짜고, 팀원은 링크 하나로 안 되는 날을 답하는 웹 앱이에요.
 GitHub Pages로 올리고, 저장과 답 받기는 Firebase(Firestore, 구글 로그인)를 써요.
 
-- 팀장 앱: `https://jiho755.github.io/mateunjari/`
-- 팀원 링크: `https://jiho755.github.io/mateunjari/r/#<링크번호>` (팀장 앱이 만들어 줘요)
+- 팀장 앱: `https://inalandwaeyo.zihozium.com/` (예전 주소 jiho755.github.io/mateunjari/ 는 여기로 넘어와요)
+- 팀원 링크: `https://inalandwaeyo.zihozium.com/r/#<링크번호>` (팀장 앱이 만들어 줘요)
 
 ## 폴더 구조
 
@@ -37,7 +37,7 @@ functions/          Cloud Functions: 팀원이 모두 답하면 팀장 폰에 �
 ## Firebase 설정 (처음 한 번)
 
 1. Firebase 콘솔에서 프로젝트 `service-rota-f45ef`를 열어요.
-2. Authentication에서 로그인 방법 Google을 켜요. 승인된 도메인에 `jiho755.github.io`가 있는지 확인해요.
+2. Authentication에서 로그인 방법 Google을 켜요. 승인된 도메인에 `inalandwaeyo.zihozium.com`이 있는지 확인해요.
 3. Firestore Database를 만들고(프로덕션 모드), 규칙 탭에 `firestore.rules` 내용을 붙여 넣고 게시해요.
 4. 웹 앱 설정값(`firebaseConfig`)은 `index.html`과 `r/index.html`의 `FIREBASE_CONFIG`에 이미 들어 있어요. 공개되어도 되는 값이고, 접근은 규칙이 막아요.
 
@@ -55,7 +55,7 @@ npm run build
 
 ## 안드로이드 앱 (팀장용)
 
-`android/`는 Kotlin 웹뷰 앱이에요. 화면은 그대로 https://jiho755.github.io/mateunjari/ 를 열고, 앱이 하는 일은 구글 로그인(Credential Manager), 복사, 공유하기, 뒤로 가기, 지문·얼굴 확인(`biometric`, androidx.biometric), 상태 표시줄 색(`theme`), 답 알림(`pushToken`, `pushPermission`)뿐이에요. 앱 버전은 1.3.0(versionCode 5)이에요. 웹은 예전 앱에서도 돌아가요(지문 항목만 숨겨져요). 팀원 페이지(`/r/`)는 앱 안에서 열지 않고 브라우저로 보내요. 웹 쪽 연결은 `index.html`의 `MateunjariNative`(앱 안에서만 생겨요)이고, 브라우저에서는 달라지는 게 없어요.
+`android/`는 Kotlin 웹뷰 앱이에요. 화면은 그대로 https://inalandwaeyo.zihozium.com/ 을 열고, 앱이 하는 일은 구글 로그인(Credential Manager), 복사, 공유하기, 뒤로 가기, 지문·얼굴 확인(`biometric`, androidx.biometric), 상태 표시줄 색(`theme`), 답 알림(`pushToken`, `pushPermission`)뿐이에요. 앱 버전은 1.3.0(versionCode 5)이에요. 웹은 예전 앱에서도 돌아가요(지문 항목만 숨겨져요). 팀원 페이지(`/r/`)는 앱 안에서 열지 않고 브라우저로 보내요. 웹 쪽 연결은 `index.html`의 `MateunjariNative`(앱 안에서만 생겨요)이고, 브라우저에서는 달라지는 게 없어요.
 
 - 만들기: 내 컴퓨터에는 안 깔아도 돼요. `android/`를 바꿔 올리면 GitHub Actions(`android.yml`)가 APK를 만들어 Artifacts의 `inalandwaeyo-test-apk`에 올려요. 직접 하려면 Android SDK와 Gradle 8.14.3으로 `cd android && gradle assembleDebug lintDebug testDebugUnitTest`.
 - 시험 앱: `com.zihozium.mateunjari.test`, 이름 "이날안돼요 시험". `android/test.keystore`(비밀번호 mateunjari-test, 별칭 test)로 서명해요. 시험 전용 키라서 저장소에 올려 뒀고, 배포에는 쓰지 않아요. 이 키의 SHA-1을 Firebase의 시험 앱에 등록해야 구글 로그인이 돼요.

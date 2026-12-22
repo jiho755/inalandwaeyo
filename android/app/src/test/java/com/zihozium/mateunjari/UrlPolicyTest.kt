@@ -12,36 +12,33 @@ class UrlPolicyTest {
     private fun d(u: String?) = UrlPolicy.decide(u)
 
     @Test fun appPagesStay() {
-        assertEquals(STAY, d("https://jiho755.github.io/mateunjari/"))
-        assertEquals(STAY, d("https://jiho755.github.io/mateunjari/index.html"))
-        assertEquals(STAY, d("https://jiho755.github.io/mateunjari/?a=1#x"))
-        assertEquals(STAY, d("https://JIHO755.github.io:443/mateunjari/x"))
+        assertEquals(STAY, d("https://inalandwaeyo.zihozium.com/"))
+        assertEquals(STAY, d("https://inalandwaeyo.zihozium.com"))
+        assertEquals(STAY, d("https://inalandwaeyo.zihozium.com/index.html"))
+        assertEquals(STAY, d("https://inalandwaeyo.zihozium.com/?a=1#x"))
+        assertEquals(STAY, d("https://inalandwaeyo.zihozium.com/terms.html"))
+        assertEquals(STAY, d("https://INALANDWAEYO.zihozium.com:443/x"))
         assertEquals(STAY, d(UrlPolicy.START_URL))
     }
 
     @Test fun memberPageGoesOut() {
-        assertEquals(EXTERNAL, d("https://jiho755.github.io/mateunjari/r/"))
-        assertEquals(EXTERNAL, d("https://jiho755.github.io/mateunjari/r/#abc"))
-        assertEquals(EXTERNAL, d("https://jiho755.github.io/mateunjari/r"))
-        assertEquals(EXTERNAL, d("https://jiho755.github.io/mateunjari/./r/"))
-        assertEquals(EXTERNAL, d("https://jiho755.github.io/mateunjari/x/../r/"))
-        assertEquals(EXTERNAL, d("https://jiho755.github.io/mateunjari/%2e/r/"))
+        assertEquals(EXTERNAL, d("https://inalandwaeyo.zihozium.com/r/"))
+        assertEquals(EXTERNAL, d("https://inalandwaeyo.zihozium.com/r/#abc"))
+        assertEquals(EXTERNAL, d("https://inalandwaeyo.zihozium.com/r"))
+        assertEquals(EXTERNAL, d("https://inalandwaeyo.zihozium.com/./r/"))
+        assertEquals(EXTERNAL, d("https://inalandwaeyo.zihozium.com/x/../r/"))
+        assertEquals(EXTERNAL, d("https://inalandwaeyo.zihozium.com/%2e/r/"))
     }
 
-    @Test fun otherPathsAndHostsGoOut() {
-        assertEquals(EXTERNAL, d("https://jiho755.github.io/"))
-        assertEquals(EXTERNAL, d("https://jiho755.github.io/other/"))
-        assertEquals(EXTERNAL, d("https://jiho755.github.io/mateunjari"))
-        assertEquals(EXTERNAL, d("https://jiho755.github.io/mateunjari-evil/"))
-        assertEquals(EXTERNAL, d("https://jiho755.github.io/mateunjari/../other/"))
-        assertEquals(EXTERNAL, d("https://jiho755.github.io/mateunjari/%2e%2e/other/"))
-        assertEquals(EXTERNAL, d("https://jiho755.github.io/mateunjari/..%2fother/"))
-        assertEquals(EXTERNAL, d("https://jiho755.github.io.evil.com/mateunjari/"))
-        assertEquals(EXTERNAL, d("https://evil.com/mateunjari/"))
-        assertEquals(EXTERNAL, d("https://jiho755.github.io@evil.com/mateunjari/"))
-        assertEquals(EXTERNAL, d("https://user@jiho755.github.io/mateunjari/"))
-        assertEquals(EXTERNAL, d("https://jiho755.github.io:8443/mateunjari/"))
-        assertEquals(EXTERNAL, d("http://jiho755.github.io/mateunjari/"))
+    @Test fun otherHostsGoOut() {
+        assertEquals(EXTERNAL, d("https://jiho755.github.io/mateunjari/"))
+        assertEquals(EXTERNAL, d("https://zihozium.com/"))
+        assertEquals(EXTERNAL, d("https://inalandwaeyo.zihozium.com.evil.com/"))
+        assertEquals(EXTERNAL, d("https://evil.com/"))
+        assertEquals(EXTERNAL, d("https://inalandwaeyo.zihozium.com@evil.com/"))
+        assertEquals(EXTERNAL, d("https://user@inalandwaeyo.zihozium.com/"))
+        assertEquals(EXTERNAL, d("https://inalandwaeyo.zihozium.com:8443/"))
+        assertEquals(EXTERNAL, d("http://inalandwaeyo.zihozium.com/"))
         assertEquals(EXTERNAL, d("https://accounts.google.com/o/oauth2/auth"))
         assertEquals(EXTERNAL, d("mailto:a@b.c"))
         assertEquals(EXTERNAL, d("tel:+8210"))
@@ -57,25 +54,26 @@ class UrlPolicyTest {
         assertEquals(IGNORE, d("market://details?id=x"))
         assertEquals(IGNORE, d("kakaolink://send"))
         assertEquals(IGNORE, d("about:blank"))
-        assertEquals(IGNORE, d("//jiho755.github.io/mateunjari/"))
+        assertEquals(IGNORE, d("//inalandwaeyo.zihozium.com/"))
         assertEquals(IGNORE, d(""))
         assertEquals(IGNORE, d(null))
         assertEquals(IGNORE, d("not a url"))
-        assertEquals(IGNORE, d("https://jiho755.github.io/mateunjari/ x"))
+        assertEquals(IGNORE, d("https://inalandwaeyo.zihozium.com/ x"))
     }
 
     @Test fun backslashPathsAreNotTrusted() {
-        assertEquals(EXTERNAL, d("https://jiho755.github.io/mateunjari/%5C..%5Cother/"))
+        assertEquals(EXTERNAL, d("https://inalandwaeyo.zihozium.com/%5C..%5Cr/"))
     }
 
     @Test fun bridgeOriginAndPage() {
-        assertTrue(UrlPolicy.isAppOrigin("https://jiho755.github.io"))
-        assertFalse(UrlPolicy.isAppOrigin("https://jiho755.github.io.evil.com"))
-        assertFalse(UrlPolicy.isAppOrigin("http://jiho755.github.io"))
+        assertTrue(UrlPolicy.isAppOrigin("https://inalandwaeyo.zihozium.com"))
+        assertFalse(UrlPolicy.isAppOrigin("https://inalandwaeyo.zihozium.com.evil.com"))
+        assertFalse(UrlPolicy.isAppOrigin("http://inalandwaeyo.zihozium.com"))
+        assertFalse(UrlPolicy.isAppOrigin("https://jiho755.github.io"))
         assertFalse(UrlPolicy.isAppOrigin(null))
-        assertTrue(UrlPolicy.isAppPage("https://jiho755.github.io/mateunjari/"))
-        assertFalse(UrlPolicy.isAppPage("https://jiho755.github.io/other/"))
-        assertFalse(UrlPolicy.isAppPage("https://jiho755.github.io/mateunjari/r/"))
+        assertTrue(UrlPolicy.isAppPage("https://inalandwaeyo.zihozium.com/"))
+        assertFalse(UrlPolicy.isAppPage("https://inalandwaeyo.zihozium.com/r/"))
+        assertFalse(UrlPolicy.isAppPage("https://jiho755.github.io/mateunjari/"))
         assertFalse(UrlPolicy.isAppPage(null))
     }
 

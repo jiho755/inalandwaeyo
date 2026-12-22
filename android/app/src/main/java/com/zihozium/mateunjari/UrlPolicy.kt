@@ -4,11 +4,12 @@ import java.net.URI
 
 /** 앱 안에서 열 주소인지, 밖(브라우저 등)으로 보낼지, 무시할지 정해요. 안드로이드 클래스 없이 돌아가요. */
 object UrlPolicy {
-    const val ORIGIN = "https://jiho755.github.io"
-    const val HOST = "jiho755.github.io"
-    const val START_URL = "$ORIGIN/mateunjari/"
-    private const val APP_PREFIX = "/mateunjari/"
-    private const val MEMBER_PREFIX = "/mateunjari/r/"
+    // 앱 전용 주소(하위 도메인 전체가 이 앱이에요). 예전 주소 jiho755.github.io/mateunjari/ 는 여기로 넘어와요.
+    const val ORIGIN = "https://inalandwaeyo.zihozium.com"
+    const val HOST = "inalandwaeyo.zihozium.com"
+    const val START_URL = "$ORIGIN/"
+    private const val APP_PREFIX = "/"
+    private const val MEMBER_PREFIX = "/r/"
 
     enum class Decision { STAY, EXTERNAL, IGNORE }
 
@@ -33,8 +34,8 @@ object UrlPolicy {
         val host = uri.host?.lowercase()
         val port = uri.port
         if (host != HOST || (port != -1 && port != 443) || uri.rawUserInfo != null) return Decision.EXTERNAL
-        val path = resolvePath(uri.path) ?: return Decision.EXTERNAL
-        if (path == "/mateunjari/r" || path.startsWith(MEMBER_PREFIX)) return Decision.EXTERNAL
+        val path = resolvePath(if (uri.path.isNullOrEmpty()) "/" else uri.path) ?: return Decision.EXTERNAL
+        if (path == "/r" || path.startsWith(MEMBER_PREFIX)) return Decision.EXTERNAL
         return if (path.startsWith(APP_PREFIX)) Decision.STAY else Decision.EXTERNAL
     }
 
@@ -43,7 +44,7 @@ object UrlPolicy {
 
     fun isAppOrigin(origin: String?): Boolean = origin == ORIGIN
 
-    /** "." 과 ".." 를 풀어서 /mateunjari/ 밖으로 빠져나가는 주소를 걸러내요. */
+    /** "." 과 ".." 를 풀어서 팀원 페이지(/r/)로 빠져나가는 주소도 제대로 알아봐요. */
     internal fun resolvePath(path: String?): String? {
         if (path.isNullOrEmpty() || !path.startsWith("/") || path.contains('\\')) return null
         val out = ArrayList<String>()
