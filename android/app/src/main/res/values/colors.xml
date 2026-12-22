@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="plum">#5b2a4e</color>
+    <color name="icon_bg">#8fd3ff</color>
     <color name="page_bg">#fffdfc</color>
     <color name="page_text">#2b1b26</color>
     <color name="page_accent">#5b2a4e</color>

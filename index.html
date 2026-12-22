@@ -16,8 +16,8 @@
   } catch (e) { /* ignore */ }
 })();
 </script>
-<title>맡은자리</title>
-<meta name="claude:search" content="맡은자리 is a mobile web app for the leader of any group or club to assign roles for each month's dates. Members answer through a link which dates they cannot make. The leader presses the auto button, adjusts names by hand, and copies the list to share with the group. It looks plain and warm: white ground, deep plum, a yellow note on open slots, and a bottom tab bar.">
+<title>이날안돼요</title>
+<meta name="claude:search" content="이날안돼요 (Can't Make It) is a mobile web app for the leader of any group or club to assign roles for each month's dates. Members answer through a link which dates they cannot make. The leader presses the auto button, adjusts names by hand, and copies the list to share with the group. It looks plain and warm: white ground, deep plum, a yellow note on open slots, and a bottom tab bar.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -1474,7 +1474,7 @@ function applyPrefs() {
   if (prefs.theme === 'system') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', prefs.theme);
   if (prefs.font === 'm') r.removeAttribute('data-font'); else r.setAttribute('data-font', prefs.font);
   r.setAttribute('lang', LANG);
-  document.title = T('맡은자리');
+  document.title = T('이날안돼요');
   const nav = $('tabs'); if (nav) nav.setAttribute('aria-label', T('화면 이동'));
   if (native) native.call('theme', { mode: prefs.theme }, 3000).catch(() => { /* 예전 앱은 이 기능이 없어요 */ });
 }

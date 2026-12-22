@@ -121,7 +121,7 @@ window.ROTA_EN = {
   "못 하는 사람이 없어요": "Nobody is off",
   "날짜별로 못 하는 사람": "Who can't make it, by date",
   "설정": "Settings",
-  "맡은자리": "Mateunjari",
+  "이날안돼요": "Can't Make It",
   "시스템 설정 따르기": "Follow system",
   "라이트": "Light",
   "다크": "Dark",
@@ -486,5 +486,5 @@ window.ROTA_EN = {
   "{date} {role} 자리에 한 번만 넣어요.": "Just once for {role} on {date}.",
   "정식 팀원과 이름이 같아요. 팀원 목록에서 골라 주세요.": "Same name as a regular member. Pick from the member list.",
   "넣기": "Add",
-  '맡은자리': 'Mateunjari',
+  '이날안돼요': "Can't Make It",
 };

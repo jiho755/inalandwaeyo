@@ -139,7 +139,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
 {
   const page = await newPage(360, 800);
   ok(page.errs.length === 0, 'opens with no console error', page.errs);
-  ok((await page.title()) === '맡은자리', 'title');
+  ok((await page.title()) === '이날안돼요', 'title');
   ok((await page.locator('head > meta[name="claude:search"]').count()) === 1, 'meta search tag');
   const checkOverflow = async name => {
     const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, bw: document.body.scrollWidth }));

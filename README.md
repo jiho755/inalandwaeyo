@@ -1,4 +1,4 @@
-# 맡은자리
+# 이날안돼요 (Can't Make It)
 
 모임이나 단체의 팀장이 한 달 역할 배정을 짜고, 팀원은 링크 하나로 안 되는 날을 답하는 웹 앱이에요.
 GitHub Pages로 올리고, 저장과 답 받기는 Firebase(Firestore, 구글 로그인)를 써요.
@@ -56,9 +56,9 @@ npm run build
 
 `android/`는 Kotlin 웹뷰 앱이에요. 화면은 그대로 https://jiho755.github.io/mateunjari/ 를 열고, 앱이 하는 일은 구글 로그인(Credential Manager), 복사, 공유하기, 뒤로 가기, 지문·얼굴 확인(`biometric`, androidx.biometric), 상태 표시줄 색(`theme`)뿐이에요. 앱 버전은 1.1.0(versionCode 2)이에요. 웹은 예전 앱에서도 돌아가요(지문 항목만 숨겨져요). 팀원 페이지(`/r/`)는 앱 안에서 열지 않고 브라우저로 보내요. 웹 쪽 연결은 `index.html`의 `MateunjariNative`(앱 안에서만 생겨요)이고, 브라우저에서는 달라지는 게 없어요.
 
-- 만들기: 내 컴퓨터에는 안 깔아도 돼요. `android/`를 바꿔 올리면 GitHub Actions(`android.yml`)가 APK를 만들어 Artifacts의 `mateunjari-test-apk`에 올려요. 직접 하려면 Android SDK와 Gradle 8.14.3으로 `cd android && gradle assembleDebug lintDebug testDebugUnitTest`.
-- 시험 앱: `com.zihozium.mateunjari.test`, 이름 "맡은자리 시험". `android/test.keystore`(비밀번호 mateunjari-test, 별칭 test)로 서명해요. 시험 전용 키라서 저장소에 올려 뒀고, 배포에는 쓰지 않아요. 이 키의 SHA-1을 Firebase의 시험 앱에 등록해야 구글 로그인이 돼요.
-- 배포 앱: `com.zihozium.mateunjari`, 이름 "맡은자리". 서명 키는 저장소에 두지 않고 환경 변수(`MATEUNJARI_KEYSTORE_PATH`, `MATEUNJARI_KEYSTORE_PASSWORD`, `MATEUNJARI_KEY_ALIAS`, `MATEUNJARI_KEY_PASSWORD`)로만 받아요. 없으면 `assembleRelease`는 일부러 멈춰요. 배포 키를 만들면 그 SHA-1도 Firebase에 등록해요.
+- 만들기: 내 컴퓨터에는 안 깔아도 돼요. `android/`를 바꿔 올리면 GitHub Actions(`android.yml`)가 APK를 만들어 Artifacts의 `inalandwaeyo-test-apk`에 올려요. 직접 하려면 Android SDK와 Gradle 8.14.3으로 `cd android && gradle assembleDebug lintDebug testDebugUnitTest`.
+- 시험 앱: `com.zihozium.mateunjari.test`, 이름 "이날안돼요 시험". `android/test.keystore`(비밀번호 mateunjari-test, 별칭 test)로 서명해요. 시험 전용 키라서 저장소에 올려 뒀고, 배포에는 쓰지 않아요. 이 키의 SHA-1을 Firebase의 시험 앱에 등록해야 구글 로그인이 돼요.
+- 배포 앱: `com.zihozium.mateunjari`, 이름 "이날안돼요". 서명 키는 저장소에 두지 않고 환경 변수(`MATEUNJARI_KEYSTORE_PATH`, `MATEUNJARI_KEYSTORE_PASSWORD`, `MATEUNJARI_KEY_ALIAS`, `MATEUNJARI_KEY_PASSWORD`)로만 받아요. 없으면 `assembleRelease`는 일부러 멈춰요. 배포 키를 만들면 그 SHA-1도 Firebase에 등록해요.
 - 로그인: `index.html`의 `WEB_CLIENT_ID`(웹 클라이언트 ID, 공개 값)로 앱이 구글 idToken을 받고, 웹 페이지가 `signInWithCredential`로 Firebase에 로그인해요. nonce는 쓰지 않아요.
 
 ## 시험

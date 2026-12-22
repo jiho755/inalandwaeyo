@@ -4,7 +4,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 const d = await device(browser, makeStore(), { w: 360, h: 800 }), p = d.page;
 await p.goto(base); await p.waitForSelector('.tsw');
 await p.locator('nav button', { hasText: '설정' }).click();
-ok(!(await p.locator('header.top').innerText()).includes('맡은자리'), 'no app name under 설정', await p.locator('header.top').innerText());
+ok(!(await p.locator('header.top').innerText()).includes('이날안돼요'), 'no app name under 설정', await p.locator('header.top').innerText());
 await p.locator('nav button', { hasText: '일정 조율' }).click();
 const rot = () => p.locator('button[data-fk=gather] svg').evaluate(e => getComputedStyle(e).transform);
 await p.locator('button[data-fk=gather]').click(); await p.waitForTimeout(300);

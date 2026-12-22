@@ -2,14 +2,14 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>맡은자리</title>
+<title>이날안돼요</title>
 <meta name="claude:search" content="A short page a member of any group opens from a link to say which days they cannot take. You pick your name, tap the days you cannot do on a real month calendar, and send. After the leader confirms the assignment you see your own duties and can add them to the phone's own calendar. Plain white ground, deep plum, large calendar cells.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../icon-180.png">
 <meta name="robots" content="noindex">
 <meta property="og:type" content="website">
-<meta property="og:title" content="맡은자리">
+<meta property="og:title" content="이날안돼요">
 <meta property="og:description" content="안 되는 날을 고르고 배정 결과를 확인해요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -132,7 +132,7 @@ body{ word-break:keep-all; overflow-wrap:anywhere; }
 const FIREBASE_CONFIG = { apiKey: 'AIzaSyB35CvsePk3-lMS9IXX_bRMWxJjHOnkh54', authDomain: 'service-rota-f45ef.firebaseapp.com', projectId: 'service-rota-f45ef', storageBucket: 'service-rota-f45ef.firebasestorage.app', messagingSenderId: '544560953810', appId: '1:544560953810:web:858a02f22e0b4adb1af00b' };
 const KEY = 'rotaMember.v1';
 const EN = /^en/i.test(navigator.language || '');
-if (EN) { document.documentElement.lang = 'en'; document.title = 'Mateunjari - Tell us your off days'; }
+if (EN) { document.documentElement.lang = 'en'; document.title = "Can't Make It - Tell us your off days"; }
 const EN_DICT = window.__MEMBER_EN = {};
 function t(ko, p) {
   let s = ko;
@@ -650,7 +650,7 @@ function saveIcs() {
   app.saveErr = '';
   try {
     const d = app.data;
-    saveFile('mateunjari-' + d.month + '.ics', buildIcs({ team: d.team, memberId: app.meId, duties: myDuties(), time: d.time, place: d.place }), 'text/calendar');
+    saveFile('inalandwaeyo-' + d.month + '.ics', buildIcs({ team: d.team, memberId: app.meId, duties: myDuties(), time: d.time, place: d.place }), 'text/calendar');
   } catch (e) { app.saveErr = t('파일을 저장하지 못했어요. Chrome이나 Safari에서 이 링크를 다시 열어 주세요.'); render(); }
 }
 
