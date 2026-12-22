@@ -1297,6 +1297,9 @@ function viewPlan() {
       h('button', { class: 'btn primary', fk: 'goteam', text: T('팀 관리 이동'), onclick: () => { ui.peopleTeam = state.id; go('people'); } })));
     return root;
   }
+  const lp = st.polls[st.month], linkBtn = dates.length && !st.sample && !(lp && (lp.status === 'confirmed' || !pollOpenNow(st.month, st)));
+  const nearLink = !!(linkBtn && ui.note && ui.note === ui.lnote), topNote = nearLink ? '' : ui.note;
+  const planNote = () => h('p', { class: 'note' + (ui.attn && topNote ? ' attn' : ''), role: 'status', 'aria-live': 'polite', text: topNote });
   root.append(monthNav());
   if (st.sample) root.append(h('div', { class: 'sample' }, h('span', { text: T('예시 팀이에요. 지우고 우리 팀으로 시작할 수 있어요.') }), h('button', { class: 'btn link', text: T('새로 시작'), fk: 'reset', onclick: askReset })));
 
@@ -1317,6 +1320,8 @@ function viewPlan() {
       return h('button', { class: calCls(d), fk: 'cal:' + d, 'aria-pressed': d === sel ? 'true' : 'false', 'aria-label': lab, 'aria-controls': 'daycard', onclick: () => { if (ui.pday === d) return askDrop(d, () => removeDate(d)); ui.pday = d; render(); } },   // 눌러 둔 날을 다시 누르면 빼요
         h('span', { class: 'n', text: n }), h('span', { class: 's' + (bad ? ' vac' : '') }, txt, k.total && k.con ? h('span', { class: 'x', text: '!' }) : null));
     }));
+    // 날짜를 넣고 뺄 때 나오는 안내는 날짜 상세 칸 바로 위에 보여요
+    root.append(planNote());
     if (free) {
       const day = labelD(free) + ' ' + dowLong(dowOf(free));
       root.append(h('section', { class: 'card dtl freecard', id: 'daycard', 'aria-live': 'polite' },
@@ -1327,16 +1332,15 @@ function viewPlan() {
   if (sel && dates.includes(sel) && st.roles.some(r => needFor(st, sel, r) > 0 && getSlots(st, sel, r).some(x => x.m == null)))
     root.append(h('div', { class: 'tabrow' }, h('button', { class: 'btn ghost sm', fk: 'dayauto', onclick: () => runDayAuto(sel) }, icon('run', 'sm'), T('이 날 자동으로 채우기'))));
   // 링크 버튼에서 생긴 안내(ui.lnote)는 위가 아니라 그 버튼 바로 아래에 보여요. 링크 버튼: 마감 지난 링크는 보내지 않아요
-  const lp = st.polls[st.month], linkBtn = dates.length && !st.sample && !(lp && (lp.status === 'confirmed' || !pollOpenNow(st.month, st)));
-  const nearLink = !!(linkBtn && ui.note && ui.note === ui.lnote), topNote = nearLink ? '' : ui.note;
-  root.append(h('p', { class: 'note' + (ui.attn && topNote ? ' attn' : ''), role: 'status', 'aria-live': 'polite', text: topNote }));
+  if (!dates.length) root.append(planNote());
   // 배정결과 공유는 일정 조율에서 답을 하나라도 받았거나 이미 공유한 달에만 보여요
   const canShare = dates.length && (st.members.some(m => isAnswered(st, m.id, st.month)) || st.published[st.month] || (st.polls[st.month] && st.polls[st.month].status === 'confirmed'));
   // 공유하기 전에 날짜를 더했을 때 배정표에서도 답 받는 링크를 만들거나 보낼 수 있어요. 열린 링크는 날짜·팀원이 저절로 맞춰져요
-  if (linkBtn) root.append(h('button', { class: 'btn ghost wide', style: 'margin-top:12px', fk: lp ? 'plansendlink' : 'planmklink', disabled: live.busy ? true : null,
+  // 링크 버튼에서 생긴 안내는 그 버튼 바로 위에 보여요
+  if (nearLink) root.append(h('p', { class: 'note' + (ui.attn ? ' attn' : ''), id: 'linknote', style: 'margin:12px 0 0', role: 'status', text: ui.note }));
+  if (linkBtn) root.append(h('button', { class: 'btn ghost wide', style: 'margin-top:' + (nearLink ? 6 : 12) + 'px', fk: lp ? 'plansendlink' : 'planmklink', disabled: live.busy ? true : null,
     onclick: lp ? () => copyLink(st.month, T('링크와 문구를 복사했어요. 단톡방에 붙여 넣어 주세요.'), 'planlink') : () => createPoll('plan') },
     icon(lp ? 'copy' : 'off'), lp ? T('답 받는 링크 보내기') : T('답 받는 링크 만들기')));
-  if (nearLink) root.append(h('p', { class: 'note' + (ui.attn ? ' attn' : ''), id: 'linknote', style: 'margin:6px 0 0', role: 'status', text: ui.note }));
   if (canShare) root.append(h('button', { class: 'btn primary', style: 'margin-top:' + (linkBtn ? 8 : 12) + 'px', fk: 'share', disabled: live.busy ? true : null, onclick: shareResult }, icon('share'), T('배정결과 공유')));
   root.append(planPollBar());
   return root;
@@ -2762,7 +2766,7 @@ function gatherSection() {
   if (open) sec.append(h('div', { id: 'gbody', style: 'margin-top:10px' }, h('p', { class: 'fld', style: 'font-weight:700', text: T('정해진 요일') }), h('p', { class: 'hint', text: T('고른 요일이 매주 모이는 날이 돼요.') }), wk, datePicker(st),
     h('p', { class: 'fld', style: 'margin-top:24px;font-weight:700', text: T('모이는 시간과 장소 (선택)') }),
     h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tStart', text: T('시작') }), a), h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tEnd', text: T('끝') }), b)),
-    st.time ? h('button', { class: 'btn ghost', style: 'margin-top:8px', text: T('시간 없애기'), fk: 'tclear', onclick: () => commit(s => { s.time = null; s.gatherSet = true; }) }) : null,
+    st.time ? h('button', { class: 'btn ghost', style: 'margin-top:8px;justify-self:start', text: T('시간 없애기'), fk: 'tclear', onclick: () => commit(s => { s.time = null; s.gatherSet = true; }) }) : null,
     msg, h('div', { style: 'margin-top:8px' }, h('label', { class: 'fld', for: 'place', text: T('장소') }), pl)));
   return sec;
 }
@@ -2826,7 +2830,7 @@ function linkSection() {
   sec.append(h('div', { style: 'margin-top:6px' }, h('label', { class: 'fld', style: 'font-weight:700', id: 'deadlineLbl', for: 'deadline', text: T('답장 마감 (선택)') }), pk.el, errBox('deadline')));
   if (dli) sec.append(h('p', { class: 'hint' + (dli.left <= 0 ? ' attn' : ''), id: 'dlstatus', style: 'margin:6px 0 0' }, dateEl(dlDate(st.deadline[month])), (dlTime(st.deadline[month]) ? ' ' + timeKo(dlTime(st.deadline[month])) : '') + ' · ' + dli.label));
   const done = st.members.filter(m => isAnswered(st, m.id, month)), un = st.members.filter(m => !isAnswered(st, m.id, month));
-  const countLines = () => [h('p', { style: 'margin-top:8px' + '', text: T('{total}명 중 {n}명 답했어요', { total: st.members.length, n: done.length }) }), un.length ? h('p', { class: 'hint attn', text: T('아직 안 한 사람: {names}', { names: un.map(m => m.name).join(', ') }) }) : h('p', { class: 'hint', text: T('모두 답했어요.') })];
+  const countLines = () => [h('p', { style: 'margin-top:8px' + '', text: T('{total}명 중 {n}명 답했어요', { total: st.members.length, n: done.length }) }), un.length ? h('p', { class: 'hint attn', text: T('아직 안 한 사람: {names}', { names: un.map(m => m.name).join(', ') }) }) : h('p', { class: 'hint', text: T('모두 답했어요.') + ' ' + T('배정표 메뉴로 이동해서 역할에 맞는 팀원을 설정해주세요.') })];
   if (!p) {
     if (done.length) sec.append(...countLines());
     // 안내 문구와 링크 만들기 버튼은 한 묶음으로, 위 내용과는 두 배(8px → 16px) 띄워요
@@ -2996,7 +3000,9 @@ function viewNewTeam() {
     h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, min), h('button', { class: 'btn ghost', fk: 'ntaddmember', text: T('추가'), onclick: () => ntAddMembers([min.value]) })), errBox('ntMember'),
     h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn ghost', style: 'flex:1', fk: 'ntbulk', text: T('여러 명 한꺼번에'), onclick: () => askBulk(null, names => ntAddMembers(names)) })),
     h('p', { class: 'note slim', role: 'status', 'aria-live': 'polite', text: d.note || '' }), chips));
-  root.append(h('button', { class: 'btn primary', style: 'margin-top:16px', fk: 'ntcreate', text: T('팀 만들기'), onclick: createNewTeam }));
+  // 팀 만들기 버튼은 다른 화면처럼 화면 맨 아래에 둬요
+  root.classList.add('fillv');
+  root.append(h('div', { class: 'bottom-act' }, h('button', { class: 'btn primary', fk: 'ntcreate', text: T('팀 만들기'), onclick: createNewTeam })));
   return root;
 }
 function createNewTeam() {
