@@ -265,9 +265,10 @@ await mv.goto(base + 'r/#abc'); ok((await mv.locator('main').innerText()).includ
 await mv.evaluate(h => { location.hash = h; }, pid); ok(await until(async () => (await mv.locator('main').innerText()).includes('지워진 링크예요')), 'hashchange reloads');
 
 /* ===== 15. 계정 바꾸기 ===== */
-await tab(lp, '설정'); await click(lp, '로그아웃'); await lp.waitForSelector('dialog[open]'); await click(lp, '남기기', 'dialog[open]');
-ok(await until(async () => (await lp.locator('main').innerText()).includes('구글로 로그인')), 'logout keeps local data');
-ok((await gs(lp)).team === '운영팀 오프', 'local data kept after logout');
+await tab(lp, '설정'); await click(lp, '로그아웃'); await lp.waitForSelector('dialog[open]'); await lp.locator('dialog[open] button[data-fk=logout-go]').click();
+ok(await until(async () => (await lp.locator('main').innerText()).includes('구글로 로그인')), 'logout');
+ok((await gs(lp)).team !== '운영팀 오프' && !(await gs(lp)).members.length, 'logout always clears this phone');
+ok(!(await lp.locator('[data-fk=localwipe]').count()) && !(await lp.locator('main').innerText()).includes('지금처럼 쓸 수 있어요'), 'no local wipe row / extra hints when signed out');
 const before = JSON.stringify(store.get('leaders/u1'));
 await lp.evaluate(() => { window.__nextSignIn = { uid: 'u2', email: 'other@example.com' }; });
 await lp.locator('button[data-fk=signin]').click();
@@ -275,9 +276,9 @@ ok(await until(async () => (await lp.locator('main').innerText()).includes('othe
 await sleep(2200);
 ok(store.get('leaders/u2') === undefined || !cj('u2').members.length, 'previous account team is not uploaded to the new account', store.get('leaders/u2') && store.get('leaders/u2').json.slice(0, 80));
 ok(JSON.stringify(store.get('leaders/u1')) === before, 'old account cloud untouched');
-ok((await gs(lp)).members.length === 0 && (await lp.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('rota.backup.u1')))), 'local replaced by empty team; old copy backed up');
+ok((await gs(lp)).members.length === 0, 'new account starts empty');
 // 로그아웃 + 지우기
-await click(lp, '로그아웃'); await lp.waitForSelector('dialog[open]'); await click(lp, '이 폰에서 지우기', 'dialog[open]');
+await click(lp, '로그아웃'); await lp.waitForSelector('dialog[open]'); ok((await lp.locator('dialog[open]').innerText()).includes('로그아웃해도 자료는 계정에 남습니다. 로그아웃 하시겠습니까?') && (await lp.locator('dialog[open] .dlg-acts button').allInnerTexts()).join() === '취소,확인', 'logout dialog: new text, only 취소/확인'); await lp.locator('dialog[open] button[data-fk=logout-go]').click();
 ok(await until(async () => (await lp.locator('main').innerText()).includes('구글로 로그인')), 'logout and erase');
 // 다시 u1 로그인: 이 폰은 비어 있고 클라우드에 있음 -> 불러옴
 await lp.evaluate(() => { window.__nextSignIn = { uid: 'u1', email: 'leader@example.com' }; });

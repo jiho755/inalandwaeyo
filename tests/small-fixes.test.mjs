@@ -11,7 +11,7 @@ await p.locator('button[data-fk=gather]').click(); await p.waitForTimeout(300);
 const closed = await rot(); await p.locator('button[data-fk=gather]').click(); await p.waitForTimeout(300); const open = await rot();
 ok(closed === 'none' && open !== 'none', 'arrow down when folded, up when open', closed + ' / ' + open);
 ok((await p.locator('main').innerText()).includes('고른 요일이 매주 모이는 날이 돼요.'), 'weekly text');
-ok((await p.locator('main').innerText()).includes('하루만 더 모이거나 쉬는 날은 배정표 달력에서'), 'single-date guide in 일정 조율');
+ok((await p.locator('main').innerText()).includes('정해진 날이 아닌 경우 배정표 달력에서'), 'single-date guide in 일정 조율');
 await p.screenshot({ path: '/tmp/g.png' });
 
 // 일정 조율: 문구, 굵게, 일요일 빨간색
@@ -89,11 +89,6 @@ await p.locator('.dlg-scroll').hover(); await p.mouse.wheel(0, 200); await p.wai
 const mid = await op(); await p.waitForTimeout(1600); const end = await op();
 ok(mid > 0.9 && end === 0 && await p.locator('.dlg-bar').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgba(0, 0, 0, 0)', 'bar shows while scrolling, fades after stop, no track color', [mid, end]);
 await p.keyboard.press('Escape');
-// 이 폰 자료 지우기: 삭제 버튼 빨간색
-await nav(p, '설정'); await p.locator('[data-fk=localwipe]').click(); await p.waitForTimeout(300);
-ok(await p.locator('dialog[open] .btn.fill').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(179, 38, 30)', 'wipe confirm 삭제 button is red');
-await p.screenshot({ path: '/home/claude/rota/shots12/wipe.png' });
-await p.locator('dialog[open] .btn.ghost').click();
 // 다른 삭제 확인 버튼도 빨간색
 await nav(p, '팀 관리'); if (await p.locator('.tcard').count()) await p.locator('.tcard').first().click();
 await p.locator('button[data-fk=teamdel]').click(); await p.waitForTimeout(300);
@@ -102,4 +97,6 @@ await p.locator('dialog[open] .btn.ghost').click();
 await p.locator('button[data-fk^="medit:"]').first().click(); await p.locator('button[data-fk=mdel]').click(); await p.waitForTimeout(300);
 ok(await p.locator('dialog[open] .btn.fill').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(179, 38, 30)', 'member delete confirm is red');
 await p.locator('dialog[open] .btn.ghost').click();
+// 팀 삭제 버튼은 화면 아래 (목록이 길면 끝)
+ok(await p.evaluate(() => { const b = document.querySelector('button[data-fk=teamdel]'); return !!b.closest('.bottom-act') && b.getBoundingClientRect().width > 300; }), 'team delete at the bottom, full width');
 summary(); await browser.close(); srv.close();

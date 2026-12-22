@@ -432,8 +432,6 @@ const dlShort = dl => shortD(dlDate(dl)) + (dlTime(dl) ? ' ' + timeKo(dlTime(dl)
 // 화면에 찍는 날짜: 일요일이면 빨간색 (공유하는 글에는 shortD를 그대로 써요)
 // 앱 화면의 날짜는 모두 '2월 7일 [일]' 모양: 날짜 글자 + 요일 배지 (일요일은 빨간색)
 const dateEl = d => h('span', { class: 'dlab' }, h('span', { class: sunCls(d).trim(), text: labelD(d) }), h('span', { class: 'dow' + sunCls(d), text: DOW[dowOf(d)] }));
-// 문장이 끝나는 마침표 뒤에서 줄을 바꿔요
-const lineBySentence = t => t.split(/(?<=\.)\s+/).flatMap((x, i) => i ? [h('br'), x] : [x]);
 const dateEls = list => list.flatMap((d, i) => i ? [', ', dateEl(d)] : [dateEl(d)]);
 // '{days}' 자리에 날짜 조각들을 끼워 넣어요
 const withDates = (key, list) => { const a = T(key, { days: '\u0000' }).split('\u0000'); return [a[0], ...dateEls(list), a[1] || '']; };
@@ -1884,23 +1882,23 @@ async function startSignIn(after) {
   sync.signingIn = false; render();
 }
 function askLogout() {
-  openDlg(T('로그아웃할까요?'), h('p', { text: T('이 폰에 있는 자료를 어떻게 할까요?') }), [
+  openDlg(T('로그아웃'), h('p', { text: T('로그아웃해도 자료는 계정에 남습니다. 로그아웃 하시겠습니까?') }), [
     h('button', { class: 'btn ghost', text: T('취소'), onclick: closeDlg }),
-    h('button', { class: 'btn ghost danger', text: T('이 폰에서 지우기'), onclick: () => doLogout(false) }),
-    h('button', { class: 'btn fill', text: T('남기기'), onclick: () => doLogout(true) })]);
+    h('button', { class: 'btn fill', fk: 'logout-go', text: T('확인'), onclick: () => doLogout() })]);
 }
-async function doLogout(keep) {
+// 로그아웃하면 이 폰의 자료는 늘 지워요. 계정에 아직 저장 못 한 고침이 있으면 지우지 않고 멈춰요
+async function doLogout() {
   closeDlg();
-  if (sync.ready && sync.status !== 'conflict' && localDirty()) { try { await flush(); } catch (e) { /* 아래에서 계속 */ } }
+  for (let i = 0; i < 50 && sync.saving; i++) await new Promise(r => setTimeout(r, 100));
+  if (sync.ready && sync.status !== 'conflict' && localDirty()) { try { await flush(); } catch (e) { /* 아래에서 확인 */ } }
+  if (sync.ready && localDirty()) { sync.note = T('아직 계정에 저장하지 못한 고친 내용이 있어서 로그아웃하지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요.'); render(); return; }
   Object.keys(live.unsub).forEach(stopWatch);
   try { await backend.signOut(); } catch (e) { /* 이미 로그아웃된 것으로 봐요 */ }
   sync.user = null; sync.ready = false; sync.status = 'off'; clearTimeout(sync.timer); clearTimeout(sync.retry);
-  if (!keep) {
-    setRoot(applyDev(blankRoot())); hist.length = 0; meta = { base: hash(serRoot()) }; lastHash = meta.base; writeMeta();
-    try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
-    save();
-  }
-  sync.note = keep ? T('로그아웃했어요. 이 폰에 자료를 남겨 뒀어요.') : T('로그아웃했어요. 이 폰의 자료를 지웠어요.');
+  setRoot(applyDev(blankRoot())); hist.length = 0; meta = { base: hash(serRoot()) }; lastHash = meta.base; writeMeta();
+  try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+  save();
+  sync.note = T('로그아웃했어요. 이 폰의 자료를 지웠어요.');
   render();
 }
 function startCloud() {
@@ -2151,12 +2149,10 @@ async function doPublish(again) {
 function accountSection() {
   const sec = h('section', { class: 'sec first', style: 'margin-top:16px' }, h('h2', { text: T('계정') }));
   if (storageErr) sec.append(storageBanner());
-  const wipeRow = () => h('div', { class: 'slist' }, srow(T('이 폰 자료 지우기'), '', { fk: 'localwipe', chev: true, danger: true, onclick: askWipeLocal }));
-  if (!backend.available) { sec.append(h('p', { class: 'hint attn', text: T('로그인 기능을 불러오지 못했어요. 지금은 이 폰에만 저장돼요.') }), wipeRow()); return sec; }
+  if (!backend.available) { sec.append(h('p', { class: 'hint attn', text: T('로그인 기능을 불러오지 못했어요. 지금은 이 폰에만 저장돼요.') })); return sec; }
   if (!sync.user) {
-    sec.append(h('p', { class: 'hint' }, ...lineBySentence(T('로그인하면 자료가 계정에 저장되고, 링크로 팀원 답을 받을 수 있어요. 로그인하지 않아도 지금처럼 쓸 수 있어요.'))),
-      h('button', { class: 'btn fill wide', style: 'margin-top:8px', fk: 'signin', disabled: sync.signingIn ? true : null, text: sync.signingIn ? T('로그인 창을 열었어요') : T('구글로 로그인'), onclick: () => startSignIn() }),
-      h('p', { class: 'hint', style: 'margin-top:12px', id: 'delhint' }, ...lineBySentence(T('로그인한 계정만 삭제할 수 있어요. 이 폰의 자료는 \'이 폰 자료 지우기\'로 지울 수 있어요.'))), wipeRow());
+    sec.append(h('p', { class: 'hint', text: T('로그인하면 자료가 계정에 저장되고, 링크로 팀원 답을 받을 수 있어요.') }),
+      h('button', { class: 'btn fill wide', style: 'margin-top:8px', fk: 'signin', disabled: sync.signingIn ? true : null, text: sync.signingIn ? T('로그인 창을 열었어요') : T('구글로 로그인'), onclick: () => startSignIn() }));
   } else {
     sec.append(!syncText() && !sync.note ? '' : h('p', { class: 'hint' + (['offline', 'error', 'conflict'].includes(sync.status) ? ' attn' : ''), role: 'status', text: [syncText(), sync.note].filter(Boolean).join(' · ') }),
       h('div', { class: 'row', style: 'margin:0 0 8px' },
@@ -2182,9 +2178,6 @@ function wipeLocal(allBackups) {
   } catch (e) { /* ignore */ }
   writeMeta(); save();
   ui.note = ''; ui.onote = ''; ui.tnote = ''; ui.sel = null; ui.pday = null; ui.peopleTeam = null; ui.nt = null;
-}
-function askWipeLocal() {
-  confirmDlg(T('이 폰 자료 지우기'), T('이 폰에 있는 팀, 팀원, 배정표를 모두 지워요. 되돌릴 수 없어요.'), T('삭제'), () => { wipeLocal(true); sync.note = T('이 폰의 자료를 지웠어요.'); render(); });
 }
 const del = { busy: false, paused: false, finished: false, step: '', polls: 0, pollsTotal: null, leader: false, auth: false, err: '' };
 const delWord = () => isEn() ? 'DELETE' : '삭제';
@@ -2508,7 +2501,7 @@ function gatherSection() {
     h('div', { class: 'row', style: 'margin-top:6px' }, h('p', { class: 'grow', id: 'gsum', style: 'margin:0', text: gatherSummary(st) }),
       h('button', { class: 'btn ghost', fk: 'gather', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': 'gbody', onclick: () => { ui.gatherOpen = !open; render(); } }, h('span', { text: T('바꾸기') }), icon('chev', 'sm'))));
   if (open) sec.append(h('div', { id: 'gbody', style: 'margin-top:10px' }, h('p', { class: 'fld', style: 'font-weight:700', text: T('정해진 요일') }), h('p', { class: 'hint', text: T('고른 요일이 매주 모이는 날이 돼요.') }), wk,
-    h('p', { class: 'hint', style: 'margin-top:8px', text: T('하루만 더 모이거나 쉬는 날은 배정표 달력에서 그 날짜를 눌러 추가하거나 뺄 수 있어요.') }),
+    h('p', { class: 'hint', style: 'margin-top:8px', text: T('정해진 날이 아닌 경우 배정표 달력에서 그 날짜를 눌러 추가하거나 뺄 수 있어요.') }),
     h('p', { class: 'fld', style: 'margin-top:24px;font-weight:700', text: T('모이는 시간과 장소 (선택)') }),
     h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tStart', text: T('시작') }), a), h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tEnd', text: T('끝') }), b)),
     st.time ? h('button', { class: 'btn ghost', style: 'margin-top:8px', text: T('시간 없애기'), fk: 'tclear', onclick: () => commit(s => { s.time = null; s.gatherSet = true; }) }) : null,
@@ -2578,7 +2571,7 @@ function linkSection() {
   const countLines = () => [h('p', { style: 'margin-top:8px' + '', text: T('{total}명 중 {n}명 답했어요', { total: st.members.length, n: done.length }) }), un.length ? h('p', { class: 'hint attn', text: T('아직 안 한 사람: {names}', { names: un.map(m => m.name).join(', ') }) }) : h('p', { class: 'hint', text: T('모두 답했어요.') })];
   if (!p) {
     if (done.length) sec.append(...countLines());
-    sec.append(h('p', { class: 'hint', style: 'margin-top:8px', text: T('링크를 단톡방에 보내면 팀원이 달력에서 안 되는 날을 눌러 답해요. 로그인이 필요 없어요.') }));
+    sec.append(h('p', { class: 'hint', style: 'margin-top:8px', text: T('링크를 단톡방에 보내면 팀원이 달력에서 안 되는 날을 눌러 답해요.') }));
     if (st.sample) sec.append(h('p', { class: 'hint attn', style: 'margin-top:6px', text: T('예시 팀에서는 링크를 만들 수 없어요. 새로 시작해서 우리 팀을 만든 뒤에 눌러 주세요.') }));
     sec.append(h('button', { class: 'btn fill wide', style: 'margin-top:8px', fk: 'mklink', disabled: st.sample || live.busy ? true : null, text: live.busy ? T('만드는 중이에요') : T('링크 만들기'), onclick: createPoll }));
     return sec;
@@ -2910,7 +2903,9 @@ function viewTeamMembers(st) {
   sec.append(list);
   root.append(sec);
   root.append(tempSection(st));
-  root.append(h('section', { class: 'sec' }, h('button', { class: 'btn ghost wide danger', fk: 'teamdel', text: T('팀 삭제'), onclick: () => askDeleteTeam(st) })));
+  // 팀 삭제는 다른 화면의 아래 버튼처럼 화면 맨 아래에 둬요 (내용이 길면 목록 끝에)
+  root.classList.add('fillv');
+  root.append(h('div', { class: 'bottom-act' }, h('button', { class: 'btn ghost danger', fk: 'teamdel', text: T('팀 삭제'), onclick: () => askDeleteTeam(st) })));
   return root;
 }
 

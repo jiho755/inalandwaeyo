@@ -46,7 +46,7 @@ const note = p => p.locator('main').innerText();
   ok(await p.evaluate(() => !!window.__authOpts && window.__authOpts.persistence.length === 2), 'auth persistence set for the app');
   ok((await p.locator('dialog[open]').count()) === 0, 'no in-app-browser help shown in the app');
   await p.locator('button', { hasText: '로그아웃' }).first().click();
-  await p.locator('dialog[open] button', { hasText: '남기기' }).click();
+  await p.locator('dialog[open] button[data-fk=logout-go]').click();
   ok(await until(async () => (await log(p)).some(x => x.op === 'signOut')) && await until(() => p.evaluate(() => !window.__rota.sync.user)), 'sign-out clears native state and the user');
   ok(p.errs.length === 0, 'no errors (sign-in)', p.errs);
 }

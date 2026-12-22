@@ -326,10 +326,7 @@ const deletable = async (p) => { await tab(p, '설정'); await fk(p, 'delacct').
   const { p } = await dev();
   await createTeam(p, { name: '내폰', roles: ['접수'], members: ['가나'] });
   await tab(p, '설정');
-  ok((await main(p)).includes('로그인한 계정만 삭제할 수 있어요'), 'signed-out explains account deletion needs sign-in');
-  await fk(p, 'localwipe').click(); await p.waitForSelector('dialog[open]');
-  await p.locator('dialog[open] button', { hasText: '삭제' }).last().click(); await sleep(250);
-  ok(!(await p.evaluate(() => JSON.stringify(Object.assign({}, localStorage))).then(s => s.includes('내폰'))), 'local data cleared on this phone');
+  ok(!(await main(p)).includes('로그인한 계정만 삭제할 수 있어요') && !(await fk(p, 'localwipe').count()) && !(await fk(p, 'delacct').count()), 'signed-out: no account-delete hint, no local wipe, no account delete');
   await tab(p, '설정'); await p.screenshot({ path: SHOT + 'settings-out.png' });
 }
 
