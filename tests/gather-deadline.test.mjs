@@ -33,11 +33,12 @@ async function leader(opts = {}) {
   const top = await p.evaluate(() => { const g = document.querySelector('#gsum').getBoundingClientRect().top, n = document.querySelector('.mnav').getBoundingClientRect().bottom; return g - n; });
   ok(top >= 0 && top < 120, 'directly under the month selector', top);
   ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 시간과 장소 없음', 'summary without time/place', await p.locator('#gsum').innerText());
-  ok((await p.locator('#tStart').count()) === 0 && (await p.locator('button[data-fk=gather]').getAttribute('aria-expanded')) === 'false', 'collapsed by default when weekday exists');
+  ok((await p.locator('#tStart').count()) === 1 && (await p.locator('button[data-fk=gather]').getAttribute('aria-expanded')) === 'true', 'open by default, also when a weekday exists');
+  await p.locator('button[data-fk=gather]').click(); ok((await p.locator('#tStart').count()) === 0, '바꾸기 folds it');
+  await tab(p, '배정표'); await tab(p, '일정 조율'); ok((await p.locator('#tStart').count()) === 1, 'open again when coming back to the tab');
   await newTeam(p);
   ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 시간과 장소 없음', 'new team summary');
-  await p.locator('button[data-fk=gather]').click();
-  ok((await p.locator('#tStart').count()) === 1, '바꾸기 opens the editors');
+  ok((await p.locator('#tStart').count()) === 1, 'editors open by default for the new team');
   await p.locator('#tStart').fill('09:00'); await p.locator('#tEnd').fill('12:00');
   await p.locator('#place').fill('2층 회의실'); await p.locator('#place').blur();
   ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 09:00–12:00 · 2층 회의실', 'summary with time and place', await p.locator('#gsum').innerText());
@@ -48,9 +49,8 @@ async function leader(opts = {}) {
   await p.locator('#place').fill(''); await p.locator('#place').blur();
   ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 시간과 장소 없음', 'cleared again');
   await tab(p, '배정표'); await tab(p, '일정 조율');
-  ok((await p.locator('#tStart').count()) === 0, 'collapsed again after leaving the tab');
-  // no weekday and no date -> open by default
-  await p.locator('button[data-fk=gather]').click(); await p.locator('button[data-fk="wd:0"]').click();
+  ok((await p.locator('#tStart').count()) === 1, 'open again after leaving the tab');
+  await p.locator('button[data-fk="wd:0"]').click();
   await tab(p, '배정표'); ok((await main(p)).includes('일정 조율 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해주세요.'), '배정표 empty state points to 일정 조율');
   await tab(p, '일정 조율');
   ok((await p.locator('#tStart').count()) === 1 && (await p.locator('#gsum').innerText()).startsWith('정해진 요일 없음'), 'open by default while no weekday and no date');
@@ -64,8 +64,8 @@ async function leader(opts = {}) {
   await f.evaluate(() => { const s = window.__rota.getState(); s.members.push({ id: 'mx1', name: '한명', roleIds: [] }); });
   await tab(f, '배정표'); await tab(f, '일정 조율');
   ok((await f.locator('button[data-fk=gather]').count()) === 1, 'with a member the 모이는 날 section is there');
-  await f.locator('button[data-fk=gather]').click(); await f.locator('#place').fill('본당'); await f.locator('#place').blur();
-  ok((await f.locator('#gsum').innerText()) === '매주 일요일 · 본당', 'editable without members', await f.locator('#gsum').innerText());
+  ok((await f.locator('#place').count()) === 1, 'open by default after adding the first member'); await f.locator('#place').fill('본당'); await f.locator('#place').blur();
+  ok((await f.locator('#gsum').innerText()) === '매주 일요일 · 본당', 'editable', await f.locator('#gsum').innerText());
   // team name on 팀원 > team screen
   await tab(f, '팀 관리'); if (!(await f.locator('#teamName').count())) await f.locator('button[data-fk^="tcard:"]').first().click();
   ok((await f.locator('#teamName').count()) === 1, 'team name still editable on 팀원 > team screen');
@@ -227,7 +227,7 @@ async function leader(opts = {}) {
   await p.evaluate(() => { window.__tl = []; const el = document.getElementById('toast'); new MutationObserver(() => window.__tl.push([performance.now(), el.textContent])).observe(el, { childList: true, characterData: true, subtree: true }); });
   await sleep(2000); ok((await p.evaluate(() => window.__tl.length)) === 0, 'signed out: no toast on load');
   await tab(p, '설정'); await tab(p, '일정 조율'); await sleep(1800); ok((await p.evaluate(() => window.__tl.length)) === 0, 'signed out: moving between tabs shows nothing');
-  await p.locator('button[data-fk=gather]').click(); await p.locator('button[data-fk="wd:3"]').click(); await sleep(3000);
+  if (!(await p.locator('#tStart').count())) await p.locator('button[data-fk=gather]').click(); await p.locator('button[data-fk="wd:3"]').click(); await sleep(3000);
   ok((await p.evaluate(() => window.__tl.length)) === 0, 'signed out: a local edit shows no toast either');
 }
 await browser.close(); srv.close(); process.exit(summary() ? 1 : 0);

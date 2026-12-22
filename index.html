@@ -2384,7 +2384,7 @@ function gatherSummary(st) {
 }
 function gatherSection() {
   const st = state;
-  if (ui.gatherOpen == null && !st.weekdays.length && !monthDates(st, st.month).length) ui.gatherOpen = true;
+  if (ui.gatherOpen == null) ui.gatherOpen = true;   // 처음에는 펼쳐서 보여주고, 접으면 이 탭에 있는 동안 접힌 채로 있어요
   const open = !!ui.gatherOpen;
   const a = h('input', { type: 'time', id: 'tStart', value: st.time ? st.time.start : '', 'aria-label': T('시작 시간'), fk: 'tStart' });
   const b = h('input', { type: 'time', id: 'tEnd', value: st.time ? st.time.end : '', 'aria-label': T('끝나는 시간'), fk: 'tEnd' });
