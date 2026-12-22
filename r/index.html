@@ -47,8 +47,9 @@ body{
 button,input,textarea{ font:inherit; color:inherit; }
 :focus-visible{ outline:3px solid var(--focus); outline-offset:2px; }
 h1,h2,h3,p{ margin:0; }
-.app{ min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; max-width:520px; margin:0 auto; }
-main{ flex:1; padding:20px 16px 24px; min-width:0; }
+/* 화면 높이를 억지로 채우지 않아요: 내용이 다 보이면 스크롤이 생기지 않고, 버튼은 내용 바로 아래에 와요 (내용이 길면 아래에 붙어 따라와요) */
+.app{ display:flex; flex-direction:column; max-width:520px; margin:0 auto; }
+main{ flex:1; padding:20px 16px 8px; min-width:0; }
 h1{ font-size:24px; line-height:1.3; font-weight:600; color:var(--plum); }
 .sub{ font-size:15px; color:var(--muted); margin-top:4px; }
 .sub.attn{ color:var(--acc-ink); }
@@ -99,8 +100,8 @@ button.day.svc[aria-pressed=true] .n, button.day.svc[aria-pressed=true] .l{ colo
 .dlab .sun{ color:var(--sun); }
 .dow{ display:inline-block; font-size:13px; font-weight:500; color:var(--plum); background:var(--plum-soft); border-radius:8px; padding:0 8px; margin-left:4px; line-height:22px; }
 .dow.sun{ color:var(--sun); }
-.sumline{ margin-top:8px; font-weight:500; min-height:24px; }
-.bar{ position:sticky; bottom:0; z-index:5; background:var(--bg); border-top:1px solid var(--line); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
+.sumline{ margin-top:40px; font-weight:500; min-height:24px; }
+.bar{ position:sticky; bottom:0; z-index:5; background:var(--bg); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
 .bar:empty{ display:none; }
 .duty{ padding:10px 0; border-top:1px solid var(--line); display:grid; gap:6px; }
 .duty:first-of-type{ border-top:0; }

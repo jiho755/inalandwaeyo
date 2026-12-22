@@ -77,6 +77,8 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   ok(await page.evaluate(() => document.activeElement.dataset.date) === '2027-01-17', 'Tab moves between service dates only');
   await page.keyboard.press('Space'); ok((await page.locator('[data-date="2027-01-17"]').getAttribute('aria-pressed')) === 'true', 'Space toggles');
   await page.screenshot({ path: SHOT + 'm-2-pick.png' });
+  { const g = await page.evaluate(() => { const c = document.querySelector('table.cal').getBoundingClientRect(), s = document.getElementById('sumline').getBoundingClientRect(), bar = document.querySelector('.bar'); return [Math.round(s.top - c.bottom), getComputedStyle(bar).borderTopWidth, document.documentElement.scrollHeight <= innerHeight || document.documentElement.scrollHeight - innerHeight < 2 || (document.querySelector('.app').getBoundingClientRect().height > innerHeight)]; });
+    ok(g[0] >= 38 && g[1] === '0px' && g[2], 'member page: summary 32px lower, no divider, no forced extra height', g); }
   { await page.setViewportSize({ width: 360, height: 560 }); await page.waitForTimeout(300);
     ok(!(await page.locator('#pbar').count()), 'member page: only the browser scroll bar (no second bar)');
     const y0 = await page.evaluate(() => scrollY); await page.mouse.move(180, 300); await page.mouse.wheel(0, 300); await page.waitForTimeout(300);

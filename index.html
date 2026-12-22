@@ -1101,7 +1101,9 @@ function header(title, sub) {
 }
 function copyOut(text, okMsg, scope) {
   const setNote0 = t => { if (scope === 'off') { ui.onote = t; ui.oattn = false; } else if (scope === 'team') { sync.note = t; } else { ui.note = t; ui.attn = false; } render(); };
-  const setNote = t => { toast(T('복사했어요')); setNote0(t); };
+  // 안드로이드 13 이상은 복사하면 폰이 직접 '복사됨' 알림을 띄워요. 앱에서는 그와 겹치지 않게 우리 토스트를 띄우지 않아요
+  const sysToast = () => { const m = navigator.userAgent.match(/Android (\d+)/); return !!native && (!m || +m[1] >= 13); };
+  const setNote = t => { if (!sysToast()) toast(T('복사했어요')); setNote0(t); };
   const fallback = () => {
     const ta = h('textarea', { readonly: true, 'aria-label': T('복사할 글'), rows: 10 });
     ta.value = text;
@@ -2708,7 +2710,8 @@ function linkSection() {
   if (n == null) sec.append(h('p', { class: 'hint', text: live.err[p.id] ? T('답을 불러오지 못했어요. 인터넷을 확인해 주세요.') : T('답을 불러오는 중이에요.') }));
   if (live.err[p.id]) sec.append(h('p', { class: 'hint attn', text: live.err[p.id] === 'permission-denied' ? T('답을 읽을 권한이 없어요. 로그아웃했다가 다시 로그인해 보세요.') : T('실시간 답을 받지 못하고 있어요. 인터넷이 돌아오면 이어서 받아요.') }));
   if (live.msg[lk(st.id, month)]) sec.append(h('p', { class: 'hint attn', text: live.msg[lk(st.id, month)] }));
-  sec.append(h('button', { class: 'linkrow', id: 'linkbox', fk: 'linkrow', 'aria-label': T('링크와 문구 복사'), onclick: () => copyOut(pollShareText(month), T('링크와 문구를 복사했어요. 단톡방에 붙여 넣어 주세요.'), 'off') }, h('span', { class: 'lt', text: pollLink(p.id) }), icon('copy', 'sm')));
+  // 링크 칸은 위 답한 사람 문구와 16px 띄워요
+  sec.append(h('button', { class: 'linkrow', id: 'linkbox', fk: 'linkrow', style: 'margin-top:16px', 'aria-label': T('링크와 문구 복사'), onclick: () => copyOut(pollShareText(month), T('링크와 문구를 복사했어요. 단톡방에 붙여 넣어 주세요.'), 'off') }, h('span', { class: 'lt', text: pollLink(p.id) }), icon('copy', 'sm')));
   sec.append(h('div', { class: 'stack' },
     open && un.length ? h('button', { class: 'btn ghost wide', fk: 'nudge', onclick: () => copyOut(nudgeText(st, month), T('안 한 사람에게 보낼 글을 복사했어요.'), 'off') }, icon('copy'), T('안 한 사람에게 보낼 문구 복사')) : null,
     h('button', { class: 'btn link danger', style: 'justify-self:center', fk: 'dellink', disabled: live.busy ? true : null, text: T('링크 지우기'), onclick: askDeletePoll })));
