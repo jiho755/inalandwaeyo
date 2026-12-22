@@ -1169,7 +1169,7 @@ function openNeed(date, fk) {
         h('output', { text: ppl(n) }),
         h('button', { class: 'icon-btn line', 'aria-label': T('{role} 늘리기', { role: r.name }), fk: 'nu:' + r.id, disabled: n >= 10 ? true : null, onclick: () => setNeed(date, r, n + 1, 'nu:' + r.id) }, icon('plus')))));
   });
-  const body = h('div', { style: 'display:grid;gap:8px;min-height:0' }, h('p', { class: 'need-total', 'aria-live': 'polite', text: T('이날 {n}명', { n: total }) }), list,
+  const body = h('div', { style: 'display:grid;gap:8px;min-height:0' }, h('p', { class: 'need-total', 'aria-live': 'polite', text: ppl(total) }), list,
     needNote ? h('p', { class: 'hint attn', role: 'status', text: needNote }) : null);
   openDlg(T('{date} 인원 조정', { date: labelD(date) }), body, [
     h('button', { class: 'btn ghost', text: T('모든 날에 적용'), fk: 'needall', onclick: () => { closeDlg(); askNeedAll(date); } }),
@@ -2823,7 +2823,7 @@ function askEditMember(st, m) {
 }
 function askBulk(st, onNames) {
   const bulk = markField(h('textarea', { id: 'bulk', placeholder: T('이름을 줄바꿈이나 쉼표로 나눠 붙여 넣어요'), 'aria-label': T('여러 명 이름'), fk: 'bulk' }), 'bulk');
-  openDlg(T('여러 명 한꺼번에'), h('div', { style: 'display:grid;gap:10px' }, h('label', { class: 'fld', for: 'bulk', text: T('이름') }), bulk, errBox('bulk')), [h('button', { class: 'btn ghost', text: T('취소'), onclick: closeDlg }),
+  openDlg(T('여러 명 한꺼번에'), h('div', { class: 'fgrp' }, h('label', { class: 'fld', for: 'bulk', text: T('이름') }), bulk, errBox('bulk')), [h('button', { class: 'btn ghost', text: T('취소'), onclick: closeDlg }),
     h('button', { class: 'btn fill', fk: 'addbulk', text: T('추가'), onclick: () => {
       const l = bulk.value.split(/[\n,，、]+/).map(x => x.trim()).filter(Boolean);
       if (!l.length) { setFieldErr('bulk', T('이름을 하나 이상 적어 주세요. 줄바꿈이나 쉼표로 나눠요.')); return; }
@@ -2899,7 +2899,7 @@ function askEditRole(st, r) {
     if (st.roles.some(x => x.id !== r.id && x.name.trim() === v)) { setFieldErr('roleName', T('같은 이름의 역할이 있어요.')); return; }
     closeDlg(); if (v !== r.name) commit(s => { s.roles.find(x => x.id === r.id).name = v; }, { quiet: true }); render(); };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
-  openDlg(T('역할 고치기'), h('div', { style: 'display:grid;gap:8px' }, h('label', { class: 'fld', for: 'roleName', text: T('역할 이름') }), inp, errBox('roleName')), [
+  openDlg(T('역할 고치기'), h('div', { class: 'fgrp' }, h('label', { class: 'fld', for: 'roleName', text: T('역할 이름') }), inp, errBox('roleName')), [
     h('button', { class: 'btn ghost danger', style: 'margin-right:auto', fk: 'rdel:' + r.id, text: T('삭제'), onclick: () => { closeDlg(); confirmDlg(T('{role} 역할을 지울까요?', { role: r.name }), T('배정표에 들어간 {role} 이름과 팀원의 역할 표시도 함께 없어져요.', { role: r.name }), T('삭제'), () => commit(s => { s.roles = s.roles.filter(x => x.id !== r.id); s.members.forEach(m => { m.roleIds = m.roleIds.filter(x => x !== r.id); }); })); } }),
     h('button', { class: 'btn ghost', text: T('취소'), onclick: closeDlg }), h('button', { class: 'btn fill', fk: 'rname-ok', text: T('저장'), onclick: save })]);
   setTimeout(() => inp.select(), 30);

@@ -135,7 +135,7 @@ for (const w of [320, 360]) {
   await p.locator('button[aria-label="1월 3일 인원 조정"]').click();
   for (let i = 0; i < 2; i++) await p.locator('dialog button[aria-label="자막 늘리기"]').click();
   await p.locator('dialog button[aria-label="카메라 늘리기"]').click();
-  ok((await dlgText(p)).includes('이날 5명'), 'dialog shows 3+2');
+  ok((await dlgText(p)).includes('5명'), 'dialog shows 3+2');
   const h0 = await p.evaluate(() => window.__rota.hist());
   await p.locator('dialog button[data-fk=needall]').click();
   const c = await dlgText(p);

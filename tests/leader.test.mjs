@@ -275,12 +275,12 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.locator('button[data-fk="cal:2027-01-03"]').click();
   ok((await page.locator('#daycard h3').innerText()).includes('4명'), 'usual date shows 4명');
   await page.locator('button[aria-label="1월 3일 인원 조정"]').click();
-  ok((await text(page, 'dialog')).includes('이날 4명'), 'adjust dialog total');
+  ok((await text(page, 'dialog')).includes('4명'), 'adjust dialog total');
   await page.locator('dialog button[aria-label="안내 늘리기"]').click();
-  ok((await text(page, 'dialog')).includes('이날 5명') && (await text(page, 'dialog')).includes('평소 2명'), 'stepper raises total');
+  ok((await text(page, 'dialog')).includes('5명') && (await text(page, 'dialog')).includes('평소 2명'), 'stepper raises total');
   ok((await page.evaluate(() => window.__rota.getState().plan['2027-01-03'].r2.length)) === 3, 'slots grew');
   await page.locator('dialog button[aria-label="촬영 줄이기"]').click();
-  ok((await text(page, 'dialog')).includes('이날 4명') && (await page.evaluate(() => window.__rota.getSlots(window.__rota.getState(), '2027-01-03', window.__rota.getState().roles[2]).length)) === 0, 'need 0 allowed');
+  ok((await text(page, 'dialog')).includes('4명') && (await page.evaluate(() => window.__rota.getSlots(window.__rota.getState(), '2027-01-03', window.__rota.getState().roles[2]).length)) === 0, 'need 0 allowed');
   await page.locator('dialog button[aria-label="접수 줄이기"]').click();
   ok((await text(page, 'dialog')).includes('잠근 1명이 빠졌어요'), 'locked drop is announced', await text(page, 'dialog'));
   await clickText(page, '닫기', 'dialog');
@@ -292,7 +292,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await page.locator('button[aria-label="1월 17일 인원 조정"]').click();
   await page.locator('dialog button[aria-label="안내 늘리기"]').click();
   await clickText(page, '평소대로', 'dialog');
-  ok((await text(page, 'dialog')).includes('이날 4명') && (await page.evaluate(() => window.__rota.getState().needBy['2027-01-17'])) === undefined, '평소대로 clears override');
+  ok((await text(page, 'dialog')).includes('4명') && (await page.evaluate(() => window.__rota.getState().needBy['2027-01-17'])) === undefined, '평소대로 clears override');
   await clickText(page, '닫기', 'dialog');
   await clickText(page, '되돌리기'); await clickText(page, '되돌리기');
   ok((await page.locator('#daycard h3').innerText()).includes('8명'), 'undo restores override');
