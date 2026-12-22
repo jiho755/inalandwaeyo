@@ -145,8 +145,8 @@ export function makeStore() {
 
 /* ---------- 기기(브라우저 컨텍스트) 하나 ---------- */
 const FAKE = fs.readFileSync(new URL('./fakesdk.js', import.meta.url), 'utf8');
-export async function device(browser, store, { w = 360, h = 800, date = new Date(2026, 11, 17, 12), user = null, sdk = true, ua, colorScheme, tz, clock = false, locale = 'ko-KR' } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale, timezoneId: tz, acceptDownloads: true, userAgent: ua, colorScheme, permissions: [] });
+export async function device(browser, store, { w = 360, h = 800, date = new Date(2026, 11, 17, 12), user = null, sdk = true, ua, colorScheme, tz, clock = false, locale = 'ko-KR', touch = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale, timezoneId: tz, acceptDownloads: true, userAgent: ua, colorScheme, hasTouch: touch, isMobile: touch, permissions: [] });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   if (sdk) {
     await ctx.exposeBinding('__fbCall', (source, op, a) => store.handle(source, op, a));

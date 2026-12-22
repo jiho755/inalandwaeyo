@@ -319,12 +319,12 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await clickText(page, '팀 관리', 'nav'); await page.locator('button[data-fk="tcard:t_media"]').click();
   await page.locator('button[data-fk="medit:m6"]').click(); await page.locator('dialog[open] button[data-fk=mdel]').click();
   ok(await page.locator('dialog[open]').count() === 1, 'delete asks confirmation');
-  await clickText(page, '지우기', 'dialog');
+  await clickText(page, '삭제', 'dialog');
   const cl = await page.evaluate(() => { const s = window.__rota.getState(); return !s.members.some(m => m.id === 'm6') && !s.off.m6 && !JSON.stringify(s.plan).includes('"m6"') && s.gone.some(g => g.id === 'm6'); });
   ok(cl, 'deleted member: references cleaned, tombstone kept');
   await page.locator('button[data-fk="role:r3"]').click();
   await page.locator('dialog[open] button[data-fk="rdel:r3"]').click();
-  await clickText(page, '지우기', 'dialog');
+  await clickText(page, '삭제', 'dialog');
   ok(await page.evaluate(() => !JSON.stringify(window.__rota.getState()).includes('"r3"')), 'role delete cleans references');
 
   // new start -> 팀 추가 screen (nothing is saved until 팀 만들기)

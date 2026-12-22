@@ -119,7 +119,7 @@ for (const w of [320, 360]) {
   ok((await gs(p)).roles.some(r => r.name === '촬영') && !(await gs(p)).roles.some(r => r.name === '카메라'), 'tap a chip to rename');
   await p.locator('button[data-fk="role:' + cam.id + '"]').click(); await p.locator('dialog[open] button[data-fk="rdel:' + cam.id + '"]').click();
   ok((await dlgText(p)).includes('역할을 지울까요?'), 'delete asks for confirmation');
-  await p.locator('dialog[open] button', { hasText: /^지우기$/ }).click();
+  await p.locator('dialog[open] button', { hasText: /^삭제$/ }).click();
   ok(!JSON.stringify(await gs(p)).includes(cam.id), 'delete cleans references');
   await tab(p, '설정'); ok((await p.locator('#newRole').count()) === 0, '설정 has no role section');
 }

@@ -99,7 +99,7 @@ const hasSlot = Object.keys(r.teams[0].plan).filter(d => idsOn(r.teams[0], d).in
 await p.locator(`button[data-fk="medit:${del.id}"]`).click(); await p.locator('dialog[open] button[data-fk=mdel]').click();
 const dd = await p.locator('dialog[open]').innerText();
 ok(dd.includes('황예진') && dd.includes('빈자리') && /\d자리/.test(dd), 'delete confirm names the slots that become empty', dd);
-await dlgBtn(p, '지우기');
+await dlgBtn(p, '삭제');
 r = await root(p); const t0 = r.teams[0];
 ok(!t0.members.some(m => m.id === del.id) && t0.gone.some(g => g.id === del.id && g.gone) && !Object.keys(t0.plan).some(d => d >= '2026-12' && idsOn(t0, d).includes(del.id)), 'tombstone kept, this month\'s slots emptied');
 ok(t0.plan['2026-11-01'].r1[0].m === del.id, 'past month keeps the person\'s slot');

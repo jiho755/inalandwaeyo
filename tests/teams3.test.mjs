@@ -92,7 +92,7 @@ await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click();
 r = await root(p); ok(r.teams[0].temps.some(x => x.id === tid) && !r.teams[0].members.some(x => x.name === '번개') && r.teams[0].plan['2027-01-10'].r1[0].m === tid, 'undo promote restores the temp and its slot');
 // 지우기 / 날짜 빼기
 await plist(p); await p.locator('button[data-fk="tcard:t1"]').click(); await p.locator('button[data-fk="tedit:' + tid + '"]').click(); await p.locator('dialog[open] button[data-fk=tdel]').click();
-ok((await p.locator('dialog[open]').innerText()).includes('1자리가 빈자리'), 'delete temp confirm says slots become empty'); await dlgBtn(p, '지우기');
+ok((await p.locator('dialog[open]').innerText()).includes('1자리가 빈자리'), 'delete temp confirm says slots become empty'); await dlgBtn(p, '삭제');
 r = await root(p); ok(!r.teams[0].temps.some(x => x.id === tid) && r.teams[0].plan['2027-01-10'].r1[0].m === null, 'deleting a temp empties their slots');
 await tab(p, '배정표'); await p.locator('button[data-fk=undo]').click();
 await p.locator('button[data-fk="cal:2027-01-10"]').click(); await p.locator('button[data-fk="rm:2027-01-10"]').click();

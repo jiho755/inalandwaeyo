@@ -159,10 +159,10 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   await p.locator('button[data-fk=undo]').click();
   ok(!Object.values((await gs(p)).plan['2027-01-14'] || {}).flat().some(x => x.m), 'one undo reverts the day fill');
   {
-    // 빈자리 안내는 다음 변경(사람 넣기, 임시 멤버 넣기) 때 사라져요
+    // 빈자리 안내는 다음 변경(팀원 넣기, 임시 멤버 넣기) 때 사라져요
     const d14 = await p.evaluate(() => { const R = window.__rota, st = R.getState(), d = '2027-01-14', r = st.roles[0]; st.needBy[d] = Object.assign(st.needBy[d] || {}, { [r.id]: st.members.length + 3 }); R.normalize(st); R.runDayAuto(d); return document.querySelector('main').innerText; });
     ok(/빈자리 \d+곳이 남았어요/.test(d14), 'day auto fill leaves vacancies and says so');
-    await p.locator('button.slot', { hasText: '사람 넣기' }).first().click(); await p.locator('dialog[open] button[data-fk=tmpslot]').click();
+    await p.locator('button.slot', { hasText: '팀원 넣기' }).first().click(); await p.locator('dialog[open] button[data-fk=tmpslot]').click();
     await p.locator('dialog[open] input').first().fill('임시가'); await p.locator('dialog[open] button[data-fk=tmpslot-ok]').click();
     const after = await main(p);
     ok(after.includes('임시가') && !/빈자리 \d+곳이 남았어요/.test(after), 'vacancy note gone after putting a temp member in', after.slice(0, 200));
@@ -278,8 +278,8 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   let t = await p.locator(sel('2027-01-03')).innerText();
   ok(/빈\d/.test(t), 'empty day shows 빈N in the cell', t);
   const d0 = await p.locator('#daycard').innerText();
-  ok(d0.includes('1월 3일') && d0.includes('일') && d0.includes('2명') && d0.includes('접수') && d0.includes('안내') && d0.includes('사람 넣기') && (await p.locator('button[data-fk="need:2027-01-03"]').count()) === 1 && (await p.locator('button[data-fk="rm:2027-01-03"]').count()) === 1, 'detail card: date, total, roles, 사람 넣기, 인원 조정, remove', d0);
-  ok((await p.locator('.slot.empty').first().getAttribute('aria-label')).includes('빈자리, 사람 넣기'), 'empty slot has an accessible name');
+  ok(d0.includes('1월 3일') && d0.includes('일') && d0.includes('2명') && d0.includes('접수') && d0.includes('안내') && d0.includes('팀원 넣기') && (await p.locator('button[data-fk="need:2027-01-03"]').count()) === 1 && (await p.locator('button[data-fk="rm:2027-01-03"]').count()) === 1, 'detail card: date, total, roles, 팀원 넣기, 인원 조정, remove', d0);
+  ok((await p.locator('.slot.empty').first().getAttribute('aria-label')).includes('빈자리, 팀원 넣기'), 'empty slot has an accessible name');
   await p.locator(sel('2027-01-17')).click();
   ok((await p.locator('#daycard h3').innerText()).includes('1월 17일') && (await p.locator(sel('2027-01-17')).getAttribute('aria-pressed')) === 'true' && (await p.locator(sel('2027-01-03')).getAttribute('aria-pressed')) === 'false', 'tapping a day selects it and shows its detail');
   await p.locator('button.slot').first().click(); await p.locator('dialog[open] .cand').first().click();

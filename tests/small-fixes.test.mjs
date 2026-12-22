@@ -13,4 +13,60 @@ ok(closed === 'none' && open !== 'none', 'arrow down when folded, up when open',
 ok((await p.locator('main').innerText()).includes('고른 요일이 매주 모이는 날이 돼요.'), 'weekly text');
 ok((await p.locator('main').innerText()).includes('하루만 더 모이거나 쉬는 날은 배정표 달력에서'), 'single-date guide in 일정 조율');
 await p.screenshot({ path: '/tmp/g.png' });
+
+// 일정 조율: 문구, 굵게, 일요일 빨간색
+const nav = (pg, t) => pg.locator('nav button', { hasText: t }).click();
+const main = () => p.locator('main').innerText();
+const weight = sel => p.locator(sel).first().evaluate(e => getComputedStyle(e).fontWeight);
+const color = loc => loc.first().evaluate(e => getComputedStyle(e).color);
+ok((await main()).includes('모이는 시간과 장소 (선택)') && !(await main()).includes('정하지 않아도 돼요. 팀원 달력에'), 'place heading (선택), hint gone');
+ok(await weight('#deadlineLbl') === '700', 'deadline label bold');
+await p.locator('button[data-fk=hand]').click();
+ok(!(await main()).includes('일이에요') && !(await p.locator('button[data-fk=nextun]').count()), 'no count sentence / next-person button');
+const red = 'rgb(179, 38, 30)';
+ok(await color(p.locator('.sumrow .d.sun')) === red && await color(p.locator('.dbtn[aria-pressed=false] .a.sun')) === red, 'Sunday dates red in 일정 조율');
+// 배정표: 숫자 가운데, 팀원 넣기, 인원 조정 위·아래 간격
+await nav(p, '배정표');
+const off = await p.evaluate(() => [...document.querySelectorAll('#main .cal-d:not(.cal-e)')].map(c => { const a = c.getBoundingClientRect(), n = c.querySelector('.n').getBoundingClientRect(); return Math.abs((n.top + n.bottom) / 2 - (a.top + a.bottom) / 2); }));
+ok(off.length > 27 && off.every(x => x <= 1), 'day numbers centered', Math.max(...off));
+const g = await p.evaluate(() => { const c = document.querySelector('#daycard'), b = c.querySelector('[data-fk^="need:"]').getBoundingClientRect(); return [b.top - c.getBoundingClientRect().top - 1, c.querySelector('.role').getBoundingClientRect().top - b.bottom]; });
+ok(Math.abs(g[0] - g[1]) <= 0.5, '인원 조정 spacing equal', g);
+ok(await color(p.locator('#daycard h3 span.sun')) === red, 'Sunday red in day card');
+// 팀 관리
+await nav(p, '팀 관리');
+ok(await p.locator('.tcard .hint', { hasText: /^역할 / }).first().evaluate(e => getComputedStyle(e).fontWeight) === '700', 'role line bold on team card');
+await p.locator('button[data-fk^="tcard:"]').first().click();
+ok((await p.locator('main h2', { hasText: /^(팀 이름|역할 배정)$/ }).count()) === 2, '팀 이름 and 역할 배정 are h2');
+ok((await p.locator('button[data-fk=teamdel]').innerText()) === '팀 삭제' && !(await main()).includes('새로 추가한 사람은'), '팀 삭제, hint gone');
+await p.locator('#newRole').fill('새역할'); await p.locator('#newRole').press('Enter');
+ok(!(await main()).includes('할 수 있는 사람이 아직 없어요'), 'no lack-of-person line');
+ok(await p.evaluate(() => document.activeElement.id) === 'newRole', 'desktop keeps focus after adding');
+await p.locator('button[data-fk^="medit:"]').first().click();
+const gap = await p.evaluate(() => document.querySelector('dialog [data-fk=mdel]').getBoundingClientRect().top - document.querySelector('dialog .rolechips').getBoundingClientRect().bottom);
+ok(Math.abs(gap - 24) <= 0.5 && (await p.locator('dialog [data-fk=mdel]').innerText()) === '삭제', '삭제 button, doubled gap', gap);
+await p.keyboard.press('Escape');
+await nav(p, '설정');
+ok(!(await main()).includes('켜 두면 앱을 열 때'), 'no lock hint when off');
+
+// 터치 기기: 키보드를 내리면 칸의 포커스가 풀리고, 다시 그려도 돌아오지 않아요
+{
+  const m = await device(browser, makeStore(), { w: 360, h: 800, touch: true }), q = m.page;
+  await q.goto(base); await q.waitForSelector('.tsw');
+  await nav(q, '팀 관리'); await q.locator('button[data-fk^="tcard:"]').first().click();
+  const focused = () => q.evaluate(() => document.activeElement.id);
+  const height = async v => { await q.setViewportSize({ width: 360, height: v }); await q.waitForTimeout(200); };
+  const rerender = () => q.evaluate(() => window.__rota.setPref ? window.__rota.giveAllRoles() : null);
+  await q.locator('#newMember').tap(); await height(450);        // 키보드 올라옴
+  await rerender(); ok(await focused() === 'newMember', 'keyboard open: re-render keeps focus');
+  await q.locator('#newMember').fill('새사람'); await q.locator('button[data-fk=addmember]').tap();
+  ok(await focused() === 'newMember', 'keyboard open: continuous entry keeps focus');
+  await height(800);                                             // 키보드 내림
+  ok(await focused() !== 'newMember', 'keyboard closed: field blurred', await focused());
+  await rerender(); ok(await focused() !== 'newMember', 'keyboard closed: re-render does not refocus');
+  await q.locator('#newMember').fill('또한명'); await q.locator('#newMember').evaluate(e => e.blur()); await q.locator('button[data-fk=addmember]').tap();
+  ok(await focused() !== 'newMember', 'keyboard closed: adding does not refocus');
+  await q.locator('#newMember').tap(); ok(await focused() === 'newMember', 'tapping the field focuses again');
+  ok(!m.page.errs.filter(e => !/403|Failed to load/.test(e)).length, 'no errors on touch', m.page.errs);
+  await m.ctx.close();
+}
 summary(); await browser.close(); srv.close();
