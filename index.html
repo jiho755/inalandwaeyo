@@ -1047,7 +1047,8 @@ const calCls = d => 'cal-d' + (dowOf(d) === 0 ? ' su' : dowOf(d) === 6 ? ' sa' :
 function confirmDlg(title, msg, yesLabel, onYes, danger) {
   openDlg(title, h('p', { text: msg }), [
     h('button', { class: 'btn ghost', text: T('취소'), onclick: closeDlg }),
-    h('button', { class: 'btn fill' + (danger ? ' red' : ''), text: yesLabel, onclick: () => { closeDlg(); onYes(); } })
+    // 지우는 버튼(삭제·지우기)은 모두 빨간색
+    h('button', { class: 'btn fill' + (danger || /삭제|지우기|Delete|Clear/.test(yesLabel) ? ' red' : ''), text: yesLabel, onclick: () => { closeDlg(); onYes(); } })
   ]);
 }
 
@@ -1885,7 +1886,7 @@ async function startSignIn(after) {
 function askLogout() {
   openDlg(T('로그아웃할까요?'), h('p', { text: T('이 폰에 있는 자료를 어떻게 할까요?') }), [
     h('button', { class: 'btn ghost', text: T('취소'), onclick: closeDlg }),
-    h('button', { class: 'btn ghost', text: T('이 폰에서 지우기'), onclick: () => doLogout(false) }),
+    h('button', { class: 'btn ghost danger', text: T('이 폰에서 지우기'), onclick: () => doLogout(false) }),
     h('button', { class: 'btn fill', text: T('남기기'), onclick: () => doLogout(true) })]);
 }
 async function doLogout(keep) {
@@ -2183,14 +2184,14 @@ function wipeLocal(allBackups) {
   ui.note = ''; ui.onote = ''; ui.tnote = ''; ui.sel = null; ui.pday = null; ui.peopleTeam = null; ui.nt = null;
 }
 function askWipeLocal() {
-  confirmDlg(T('이 폰 자료 지우기'), T('이 폰에 있는 팀, 팀원, 배정표를 모두 지워요. 되돌릴 수 없어요.'), T('삭제'), () => { wipeLocal(true); sync.note = T('이 폰의 자료를 지웠어요.'); render(); }, true);
+  confirmDlg(T('이 폰 자료 지우기'), T('이 폰에 있는 팀, 팀원, 배정표를 모두 지워요. 되돌릴 수 없어요.'), T('삭제'), () => { wipeLocal(true); sync.note = T('이 폰의 자료를 지웠어요.'); render(); });
 }
 const del = { busy: false, paused: false, finished: false, step: '', polls: 0, pollsTotal: null, leader: false, auth: false, err: '' };
 const delWord = () => isEn() ? 'DELETE' : '삭제';
 function openDeleteAccount() {
   if (!sync.user) return;
   const inp = h('input', { type: 'text', id: 'delConfirm', autocomplete: 'off', 'aria-label': T('확인 글자'), fk: 'delword' });
-  const go2 = h('button', { class: 'btn fill', fk: 'delgo', disabled: true, text: T('계정 삭제'), onclick: runDeleteAccount });
+  const go2 = h('button', { class: 'btn fill red', fk: 'delgo', disabled: true, text: T('계정 삭제'), onclick: runDeleteAccount });
   inp.addEventListener('input', () => { const v = inp.value.trim(); go2.disabled = !(v === '삭제' || (isEn() && v.toUpperCase() === 'DELETE')); });
   Object.assign(del, { busy: false, paused: false, finished: false, step: '', polls: 0, pollsTotal: null, leader: false, auth: false, err: '' });
   openDlg(T('계정을 삭제할까요?'), h('div', { style: 'display:grid;gap:10px' },
@@ -2451,7 +2452,7 @@ function askForgot() {
     h('p', { text: T('비밀번호는 찾을 수 없어요. 이 폰에서 로그아웃하고 이 폰의 자료를 지우면 잠금이 풀려요.') }),
     h('p', { class: 'hint', text: sync.user ? T('로그인해 둔 계정의 자료는 서버에 그대로 있어서, 다시 로그인하면 돌아와요.') : T('로그인하지 않았다면 이 폰의 자료는 되돌릴 수 없어요.') })), [
     h('button', { class: 'btn ghost', fk: 'forgot-cancel', text: T('취소'), onclick: closeDlg }),
-    h('button', { class: 'btn fill', fk: 'forgot-ok', text: T('지우고 잠금 풀기'), onclick: forgotReset })]);
+    h('button', { class: 'btn fill red', fk: 'forgot-ok', text: T('지우고 잠금 풀기'), onclick: forgotReset })]);
 }
 async function forgotReset() {
   closeDlg();
@@ -2592,7 +2593,7 @@ function linkSection() {
   sec.append(h('button', { class: 'linkrow', id: 'linkbox', fk: 'linkrow', 'aria-label': T('링크와 문구 복사'), onclick: () => copyOut(pollShareText(month), T('링크와 문구를 복사했어요. 단톡방에 붙여 넣어 주세요.'), 'off') }, h('span', { class: 'lt', text: pollLink(p.id) }), icon('copy', 'sm')));
   sec.append(h('div', { class: 'stack' },
     open && un.length ? h('button', { class: 'btn ghost wide', fk: 'nudge', onclick: () => copyOut(nudgeText(st, month), T('안 한 사람에게 보낼 글을 복사했어요.'), 'off') }, icon('copy'), T('안 한 사람에게 보낼 문구 복사')) : null,
-    h('button', { class: 'btn link', style: 'justify-self:center', fk: 'dellink', disabled: live.busy ? true : null, text: T('링크 지우기'), onclick: askDeletePoll })));
+    h('button', { class: 'btn link danger', style: 'justify-self:center', fk: 'dellink', disabled: live.busy ? true : null, text: T('링크 지우기'), onclick: askDeletePoll })));
   const pd = pendingSection(p.id); if (pd) sec.append(pd);
   return sec;
 }

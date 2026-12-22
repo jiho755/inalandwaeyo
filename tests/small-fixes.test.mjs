@@ -94,4 +94,12 @@ await nav(p, '설정'); await p.locator('[data-fk=localwipe]').click(); await p.
 ok(await p.locator('dialog[open] .btn.fill').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(179, 38, 30)', 'wipe confirm 삭제 button is red');
 await p.screenshot({ path: '/home/claude/rota/shots12/wipe.png' });
 await p.locator('dialog[open] .btn.ghost').click();
+// 다른 삭제 확인 버튼도 빨간색
+await nav(p, '팀 관리'); if (await p.locator('.tcard').count()) await p.locator('.tcard').first().click();
+await p.locator('button[data-fk=teamdel]').click(); await p.waitForTimeout(300);
+ok(await p.locator('dialog[open] .btn.fill').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(179, 38, 30)', 'team delete confirm is red');
+await p.locator('dialog[open] .btn.ghost').click();
+await p.locator('button[data-fk^="medit:"]').first().click(); await p.locator('button[data-fk=mdel]').click(); await p.waitForTimeout(300);
+ok(await p.locator('dialog[open] .btn.fill').evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(179, 38, 30)', 'member delete confirm is red');
+await p.locator('dialog[open] .btn.ghost').click();
 summary(); await browser.close(); srv.close();
