@@ -1735,7 +1735,8 @@ function afterSave() {
 }
 function syncText() {
   if (!sync.user) return '';
-  return { checking: T('저장된 자료를 확인하고 있어요'), offline: T('인터넷이 끊겨 이 폰에만 있어요'), error: T('저장하지 못했어요'), conflict: T('저장된 자료와 달라요. 어느 쪽을 쓸지 골라 주세요') }[sync.status] || '';
+  // '확인하고 있어요'는 앱을 열 때 잠깐 떴다 사라지며 화면을 흔들어서 보여주지 않아요(확인은 그대로 해요)
+  return { offline: T('인터넷이 끊겨 이 폰에만 있어요'), error: T('저장하지 못했어요'), conflict: T('저장된 자료와 달라요. 어느 쪽을 쓸지 골라 주세요') }[sync.status] || '';
 }
 function scheduleSave(ms) { clearTimeout(sync.timer); sync.timer = setTimeout(flush, ms == null ? 1500 : ms); }
 function setStatus(s) { sync.status = s; if (ui.tab) render(); }
