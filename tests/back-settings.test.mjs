@@ -21,7 +21,7 @@ for (const [fk, page] of [['s-terms', 'terms'], ['s-privacy', 'privacy']]) {
 await p.reload(); await p.waitForSelector('nav');
 ok(await p.locator('nav button[aria-current=page]').innerText() !== '설정', 'normal start is not 설정');
 // 화면 스크롤 막대: 팝업과 같은 모양, 넘길 때만 보임
-await p.locator('nav button', { hasText: '팀 관리' }).click(); await p.locator('.tcard').first().click(); await p.waitForTimeout(300);
+await p.locator('nav button', { hasText: '일정 조율' }).click(); await p.locator('button[data-fk=hand]').click(); await p.waitForTimeout(300);   // 화면 전체를 넘기는 탭
 const pb = () => p.evaluate(() => { const b = document.getElementById('pbar'), i = b.firstElementChild, cs = getComputedStyle(b); return { hidden: b.hidden, op: +cs.opacity, w: b.getBoundingClientRect().width, bg: cs.backgroundColor, th: getComputedStyle(i).backgroundColor, dlgTh: null }; });
 let st = await pb(); ok(!st.hidden && st.op === 0 && st.w === 4 && st.bg === 'rgba(0, 0, 0, 0)', 'page bar ready, hidden while still, 4px, no track', st);
 await p.mouse.wheel(0, 600); await p.waitForTimeout(250); const on = await pb();

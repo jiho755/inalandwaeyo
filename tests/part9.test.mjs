@@ -246,18 +246,22 @@ await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), rootBeforeAdd);
   const { p } = await dev({ w: 360, h: 800 });
   ok(await p.evaluate(() => window.__rota.centerDelta({ top: 500, height: 44 }, { top: 0, height: 400 })) === 322 && await p.evaluate(() => window.__rota.centerDelta({ top: 100, height: 40 }, { top: 50, height: 300 })) === -80, 'centerDelta math');
   await tab(p, '팀 관리'); await p.locator('button[data-fk=teamadd]').click();
-  await p.evaluate(() => { const sp = document.createElement('div'); sp.id = 'spacer'; sp.style.height = '1600px'; document.querySelector('.app').append(sp);
+  // 팀 추가 화면은 가운데 상자만 넘겨요 (고정 틀)
+  await p.evaluate(() => { const sp = document.createElement('div'); sp.id = 'spacer'; sp.style.height = '1600px'; document.querySelector('.fin').append(sp);
     const vv = new EventTarget(); vv.offsetTop = 0; vv.height = 400; Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true }); window.__vv = vv; });
-  await p.evaluate(() => window.scrollTo(0, 0));
+  const st = () => p.evaluate(() => document.querySelector('.fscroll').scrollTop);
+  // 키보드 위에 보이는 가운데 상자의 한가운데
+  const want = h => p.evaluate(h => (document.querySelector('.fscroll').getBoundingClientRect().top + h) / 2, h);
+  const midY = () => p.evaluate(() => { const r = document.querySelector('#ntMember').getBoundingClientRect(); return r.top + r.height / 2; });
   await p.locator('#ntMember').click(); await sleep(600);
-  const c = await p.evaluate(() => { const r = document.querySelector('#ntMember').getBoundingClientRect(); return { mid: r.top + r.height / 2, y: scrollY }; });
-  ok(Math.abs(c.mid - 200) <= 6 && c.y > 0, 'tapping an input centres it in the area above the keyboard (visualViewport 400px)', c);
+  const c = { mid: await midY(), want: await want(400), y: await st() };
+  ok(Math.abs(c.mid - c.want) <= 6 && c.y > 0, 'tapping an input centres it in the area above the keyboard (visualViewport 400px)', c);
   await p.evaluate(() => { window.__vv.height = 300; window.__vv.dispatchEvent(new Event('resize')); }); await sleep(200);
-  const c2 = await p.evaluate(() => { const r = document.querySelector('#ntMember').getBoundingClientRect(); return r.top + r.height / 2; });
-  ok(Math.abs(c2 - 150) <= 6, 'keyboard resize re-centres within the first 0.8 s', c2);
-  await p.mouse.move(100, 300); await p.mouse.wheel(0, 120); await sleep(200); const y1 = await p.evaluate(() => scrollY);
+  const c2 = [await midY(), await want(300)];
+  ok(Math.abs(c2[0] - c2[1]) <= 6, 'keyboard resize re-centres within the first 0.8 s', c2);
+  await p.mouse.move(100, 200); await p.mouse.wheel(0, 120); await sleep(200); const y1 = await st();
   await p.evaluate(() => { window.__vv.height = 350; window.__vv.dispatchEvent(new Event('resize')); }); await sleep(200);
-  ok((await p.evaluate(() => scrollY)) === y1, 'after manual scrolling it does not fight the user', y1);
+  ok((await st()) === y1, 'after manual scrolling it does not fight the user', y1);
   // 스크롤 상자 안
   const r = await p.evaluate(() => { const box = document.createElement('div'); box.id = 'sbox'; box.style.cssText = 'height:150px;overflow-y:auto'; const sp = document.createElement('div'); sp.style.height = '400px'; const inp = document.createElement('input'); inp.id = 'deep'; box.append(sp, inp); document.querySelector('main').prepend(box);
     window.__vv.height = 300; window.scrollTo(0, 0); const y0 = scrollY; window.__rota.centerField(inp); return { st: box.scrollTop, y0, y: scrollY }; });

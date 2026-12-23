@@ -200,6 +200,30 @@ textarea{ min-height:6rem; resize:vertical; }
 .empty-full .btn{ width:100%; margin-top:1.5rem; }
 .bottom-act{ flex:1; display:flex; flex-direction:column; justify-content:flex-end; }
 .bottom-act .btn{ width:100%; margin-top:1.5rem; }
+/* 고정 틀(배정표·팀 관리·팀 상세·팀 추가): 위(제목)와 아래(버튼)는 그대로 있고 가운데만 넘겨요.
+   body.fixed는 fitFrame()이 붙여요. 화면이 아주 낮으면 붙이지 않고 예전처럼 화면 전체를 넘겨요 */
+body.framed main{ display:flex; flex-direction:column; }
+.frame{ flex:1; display:flex; flex-direction:column; }
+.ftop{ flex:none; display:flex; flex-direction:column; }
+.ftop > .back{ align-self:flex-start; }
+.fmid{ flex:1 0 auto; display:flex; flex-direction:column; position:relative; margin:0 -8px; }
+.fscroll{ position:relative; padding:0 8px; }
+.fin{ padding-bottom:0.75rem; }
+.frame > .fbot{ flex:none; margin:0 -1rem; padding:0 1rem; }
+.frame > .fbot .btn{ margin-top:0.75rem; }
+.f-list .fin{ padding-top:2px; }
+.f-plan .mnav{ margin-bottom:0.625rem; }
+.f-plan .fin{ padding:0.375rem 0 0; }
+body.fixed .app{ height:100vh; height:100dvh; min-height:0; }
+body.fixed main, body.fixed .frame{ min-height:0; }
+body.fixed .fmid{ flex:1 1 0; min-height:0; }
+body.fixed .fscroll{ flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
+.fscroll::-webkit-scrollbar{ display:none; }
+.fmid > .fbar{ right:calc(11px - 1rem); }
+body.fixed .frame.more > .fbot{ box-shadow:0 -1px 0 var(--line); }   /* 더 넘길 내용이 있을 때만 */
+body.fixed main:has(.frame:not(.hasbot)){ padding-bottom:0; }
+body.fixed .frame:not(.hasbot) .fin{ padding-bottom:1.75rem; }
+body.fixed #pbar{ display:none; }
 @media (min-height:520px){ .empty-full .msg{ position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(100% - 2rem, 30rem); } }
 .prow{ padding:0.625rem 0; border-top:1px solid var(--line); }
 .prow:first-child{ border-top:0; }
@@ -214,7 +238,7 @@ nav.tabs{
 .tab[aria-current=page]{ color:var(--plum); font-weight:600; }
 .tab[aria-current=page] svg{ stroke-width:2.4; }
 #toast{
-  position:fixed; left:50%; bottom:calc(4.5rem + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:7; max-width:calc(100vw - 2rem);
+  position:fixed; left:50%; bottom:calc(4.5rem + env(safe-area-inset-bottom) + var(--fbot-h, 0px)); transform:translateX(-50%); z-index:7; max-width:calc(100vw - 2rem);
   padding:0.625rem 1.125rem; border-radius:62.4375rem; background:var(--plum-fill); color:var(--on-plum); font-size:0.9375rem; font-weight:600; pointer-events:none; opacity:0; white-space:nowrap;
 }
 #toast:empty{ display:none; }
@@ -262,9 +286,9 @@ dialog{ overflow:hidden; }
 .dlg-mid{ position:relative; flex:1 1 auto; min-height:0; display:flex; }
 .dlg-scroll{ flex:1; min-width:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
 .dlg-scroll::-webkit-scrollbar{ display:none; }
-.dlg-bar{ position:absolute; top:0; bottom:0; right:-0.75rem; width:4px; opacity:0; transition:opacity .6s ease; pointer-events:none; }
-.dlg-bar.on{ opacity:1; transition:opacity .15s ease; }
-.dlg-bar[hidden]{ display:none; }
+.dlg-bar,.fbar{ position:absolute; top:0; bottom:0; right:-0.75rem; width:4px; opacity:0; transition:opacity .6s ease; pointer-events:none; }
+.dlg-bar.on,.fbar.on{ opacity:1; transition:opacity .15s ease; }
+.dlg-bar[hidden],.fbar[hidden]{ display:none; }
 /* ---- 첫 실행 가이드 (생명나무 앱과 같은 방식: 어둡게 덮고 한 곳만 비추며 말풍선으로 설명) ---- */
 .tour{ position:fixed; inset:0; z-index:940; touch-action:none; }
 .tour-sp{ position:fixed; border-radius:1rem; box-shadow:0 0 0 9999px rgba(0,0,0,.58); pointer-events:none; }
@@ -314,8 +338,8 @@ html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
 .tsw svg{ width:1.125rem; height:1.125rem; flex:none; }
 .pick{ display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.5rem; } .pick .chip{ border-radius:0.75rem; padding:0 0.875rem; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
 .tcard{ display:grid; gap:0.25rem; width:100%; text-align:left; cursor:pointer; font:inherit; color:var(--text); }
-.top + .tcard{ margin-top:0.25rem; }   /* '0개 팀 · 00명' 줄은 첫 카드에 붙여요 */
-.top:has(+ .tcard) .sub{ margin-top:4px; }   /* 팀 목록: 제목과 '0개 팀 · 00명' 사이는 두 배(2px → 4px) */
+.f-list .tcard:first-child{ margin-top:calc(0.25rem - 2px); }   /* '0개 팀 · 00명' 줄은 첫 카드에 붙여요 */
+.f-list .top .sub{ margin-top:4px; }   /* 팀 목록: 제목과 '0개 팀 · 00명' 사이는 두 배(2px → 4px) */
 .tc-roles{ display:flex; flex-wrap:wrap; gap:0.25rem; margin-top:0.125rem; }
 .tc-roles .dow{ margin-left:0; max-width:100%; }
 .tcard .tc-h{ font-size:1.0625rem; } .tcard .tc-n{ font-size:0.9375rem; line-height:1.5; word-break:keep-all; overflow-wrap:break-word; }
@@ -1044,6 +1068,67 @@ function icon(name, cls) {
   return s;
 }
 
+/* ---------- 넘기는 상자의 막대 (팝업 가운데, 고정 틀 가운데) ---------- */
+function fadeBar(sc, content, cls, onPaint) {
+  const thumb = h('div', { class: 'dlg-thumb' }), bar = h('div', { class: cls, 'aria-hidden': 'true' }, thumb);
+  const paint = () => {
+    const ch = sc.clientHeight, sh = sc.scrollHeight, over = getComputedStyle(sc).overflowY !== 'visible' && sh > ch + 1;
+    if (onPaint) onPaint(over && sh - ch - sc.scrollTop > 1);
+    if (!over) { bar.hidden = true; return; }
+    bar.hidden = false;
+    const th = Math.max(24, ch * ch / sh), max = sh - ch;
+    thumb.style.height = th + 'px'; thumb.style.transform = 'translateY(' + ((ch - th) * sc.scrollTop / max) + 'px)';
+  };
+  // 넘기는 동안만 보이고, 멈추면 서서히 사라져요
+  let hideT = 0;
+  sc.addEventListener('scroll', () => { paint(); if (!userScrolling() && !bar.classList.contains('on')) return; bar.classList.add('on'); clearTimeout(hideT); hideT = setTimeout(() => bar.classList.remove('on'), 700); }, { passive: true });
+  if (window.ResizeObserver) { const ro = new ResizeObserver(paint); ro.observe(sc); ro.observe(content); }
+  return { bar, paint };
+}
+
+/* ---------- 고정 틀 ---------- */
+const FRAME_MIN_VH = 480, FRAME_MIN_MID_REM = 10;   // 화면이나 가운데가 이보다 낮으면 화면 전체를 넘겨요 (가운데는 글자 크기에 맞춰)
+const fixedOn = () => document.body.classList.contains('fixed');
+const frameScroller = () => $('main').querySelector('.fscroll');
+function frame(kind, top, mid, bot) {
+  const inner = h('div', { class: 'fin' }, mid), sc = h('div', { class: 'fscroll' }, inner);
+  const root = h('div', { class: 'frame f-' + kind });
+  const { bar } = fadeBar(sc, inner, 'fbar', more => root.classList.toggle('more', more));
+  bot = bot.filter(Boolean);
+  if (bot.length) root.classList.add('hasbot');
+  root.append(h('div', { class: 'ftop' }, top), h('div', { class: 'fmid' }, sc, bar), bot.length ? h('div', { class: 'fbot bottom-act' }, bot) : '');
+  return root;
+}
+// 지금 화면 크기에서 고정할 수 있는지 재요
+function fitFrame() {
+  const b = document.body, sc = frameScroller();
+  b.classList.toggle('framed', !!sc);
+  if (!sc) { b.classList.remove('fixed'); document.documentElement.style.setProperty('--fbot-h', '0px'); return; }
+  b.classList.add('fixed');
+  if (window.innerHeight < FRAME_MIN_VH || sc.parentElement.clientHeight < FRAME_MIN_MID_REM * parseFloat(getComputedStyle(document.documentElement).fontSize)) b.classList.remove('fixed');
+  // 알림(토스트)이 고정된 아래 버튼을 가리지 않게 그 위로 올려요
+  const fb = fixedOn() && $('main').querySelector('.fbot');
+  document.documentElement.style.setProperty('--fbot-h', fb ? fb.offsetHeight + 10 + 'px' : '0px');
+}
+// 창 크기가 바뀌어 고정 ↔ 전체 넘기기가 바뀌어도 보던 자리를 지켜요
+function refitFrame() {
+  const sc = frameScroller(); if (!sc) return;
+  const was = fixedOn(), y = window.scrollY, pos = was ? sc.scrollTop : y;
+  fitFrame();
+  if (fixedOn()) { window.scrollTo(0, 0); sc.scrollTop = pos; } else window.scrollTo(0, was ? pos : y);
+}
+// 고정 틀 가운데에 있는 것이 안 보이면 보이는 곳까지만 넘겨요
+function reveal(el) { if (el && fixedOn() && el.closest('.fscroll')) el.scrollIntoView({ block: 'nearest' }); }
+function toTop() { window.scrollTo(0, 0); const sc = frameScroller(); if (sc) sc.scrollTop = 0; }
+window.addEventListener('resize', refitFrame);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(refitFrame);
+// 키보드가 덮은 만큼 늘려 둔 아래 여백은 키보드가 내려가면 없애요
+if (window.visualViewport) window.visualViewport.addEventListener('resize', () => {
+  const sc = frameScroller(), v = window.visualViewport; if (!sc || !sc.firstElementChild.style.paddingBottom) return;
+  const over = sc.getBoundingClientRect().bottom - (v.offsetTop + v.height);
+  sc.firstElementChild.style.paddingBottom = over > 0 ? over + 'px' : '';
+});
+
 /* ---------- dialog ---------- */
 const dlg = $('dlg');
 let dlgFk = null;
@@ -1054,19 +1139,8 @@ function openDlg(title, body, acts) {
   // 팝업을 열 때 입력칸에 바로 포커스를 주지 않아요(키보드가 저절로 올라오지 않게). 제목에 포커스를 둬요
   // 제목과 아래 버튼은 고정, 가운데 내용만 스크롤해요. 스크롤 막대는 직접 그려서 늘 보여요
   const old = dlg.open && dlg.querySelector('.dlg-scroll'), keep = old ? old.scrollTop : 0;
-  const sc = h('div', { class: 'dlg-scroll' }, body), thumb = h('div', { class: 'dlg-thumb' }), bar = h('div', { class: 'dlg-bar', 'aria-hidden': 'true' }, thumb);
+  const sc = h('div', { class: 'dlg-scroll' }, body), { bar, paint } = fadeBar(sc, body, 'dlg-bar');
   dlg.replaceChildren(h('div', { class: 'dlg-in' }, h('h2', { id: 'dlgTitle', tabindex: '-1', autofocus: true, text: title }), h('div', { class: 'dlg-mid' }, sc, bar), acts ? h('div', { class: 'dlg-acts' }, acts) : null));
-  const paint = () => {
-    const ch = sc.clientHeight, sh = sc.scrollHeight;
-    if (sh <= ch + 1) { bar.hidden = true; return; }
-    bar.hidden = false;
-    const th = Math.max(24, ch * ch / sh), max = sh - ch;
-    thumb.style.height = th + 'px'; thumb.style.transform = 'translateY(' + ((ch - th) * sc.scrollTop / max) + 'px)';
-  };
-  // 넘기는 동안만 보이고, 멈추면 서서히 사라져요
-  let hideT = 0;
-  sc.addEventListener('scroll', () => { paint(); if (!userScrolling() && !bar.classList.contains('on')) return; bar.classList.add('on'); clearTimeout(hideT); hideT = setTimeout(() => bar.classList.remove('on'), 700); }, { passive: true });
-  if (window.ResizeObserver) { const ro = new ResizeObserver(paint); ro.observe(sc); ro.observe(body); }
   if (!dlg.open) dlg.showModal();
   sc.scrollTop = keep; paint();
 }
@@ -1093,6 +1167,7 @@ function setFieldErr(id, text, focus) {
   const el = document.getElementById(id), box = document.getElementById(id + 'Err');
   if (box) box.textContent = text;
   if (el) { el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', id + 'Err'); if (focus !== false && el.focus) { if (isTextField(el)) refocusField(el); else el.focus({ preventScroll: true }); } }
+  reveal(el); reveal(box);
 }
 function clearFieldErr(id) {
   if (ferr.id !== id) return;
@@ -1177,7 +1252,7 @@ function nudgeText(st, month) {
   const un = st.members.filter(m => !isAnswered(st, m.id, month)).map(m => m.name);
   return [T('[{team}] {mon} 답을 아직 못 받았어요.', { team: teamName(st), mon: monthName(pm.m) })].concat(dlLine, [T('{names} 님은 링크에서 안 되는 날을 골라 주세요.', { names: un.join(', ') }), pollLink(p.id)]).join('\n');
 }
-function go(tab) { if (tab === 'people' && ui.tab === 'people') ui.peopleTeam = null; ui.search = ''; ui.rfilter = ''; if (tab !== ui.tab) { ui.handOpen = false; ui.gatherOpen = null; } if (tab !== ui.tab) ui.pday = null; ferr.id = null; ferr.text = ''; ui.tab = tab; ui.gnote = null; ui.note = ''; ui.onote = ''; ui.tnote = ''; render(); window.scrollTo(0, 0); }
+function go(tab) { if (tab === 'people' && ui.tab === 'people') ui.peopleTeam = null; ui.search = ''; ui.rfilter = ''; if (tab !== ui.tab) { ui.handOpen = false; ui.gatherOpen = null; } if (tab !== ui.tab) ui.pday = null; ferr.id = null; ferr.text = ''; ui.tab = tab; ui.gnote = null; ui.note = ''; ui.onote = ''; ui.tnote = ''; render(); toTop(); }
 
 /* ---------- 배정표 ---------- */
 // 빈자리의 역할을 맡을 수 있는 팀원이 아예 없으면 이유를 덧붙여요
@@ -1524,15 +1599,15 @@ function viewPlan() {
   const lp = st.polls[st.month], linkBtn = dates.length && !st.sample && !(lp && (lp.status === 'confirmed' || !pollOpenNow(st.month, st)));
   const nearLink = !!(linkBtn && ui.note && ui.note === ui.lnote), topNote = nearLink ? '' : ui.note;
   const planNote = () => h('p', { class: 'note pn' + (ui.attn && topNote ? ' attn' : ''), role: 'status', 'aria-live': 'polite', text: topNote });
-  root.append(monthNav());
-  if (st.sample) root.append(h('div', { class: 'sample' }, h('span', { text: T('예시 팀이에요. 지우고 우리 팀으로 시작할 수 있어요.') }), h('button', { class: 'btn link', text: T('새로 시작'), fk: 'reset', onclick: askReset })));
+  const head = [...root.childNodes, monthNav()], mid = h('div'), bot = [];
+  if (st.sample) mid.append(h('div', { class: 'sample' }, h('span', { text: T('예시 팀이에요. 지우고 우리 팀으로 시작할 수 있어요.') }), h('button', { class: 'btn link', text: T('새로 시작'), fk: 'reset', onclick: askReset })));
 
   const sel = pickedDay(st, dates);
   const free = ui.pday && !dates.includes(ui.pday) && monthOf(ui.pday) === st.month ? ui.pday : null;   // 모이는 날이 아닌데 눌러 본 날
-  if (dates.length) root.append(h('div', { class: 'mvrow' }, h('button', { class: 'btn ghost sm', fk: 'monthview', text: T('한눈에 보기'), onclick: openMonthView })));
-  if (!dates.length) root.append(h('div', { class: 'empty-state' }, h('p', {}, T('이 달에는 정한 날짜가 없어요.'), h('br'), T('일정 조율 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해 주세요.'))));
+  if (dates.length) mid.append(h('div', { class: 'mvrow' }, h('button', { class: 'btn ghost sm', fk: 'monthview', text: T('한눈에 보기'), onclick: openMonthView })));
+  if (!dates.length) mid.append(h('div', { class: 'empty-state' }, h('p', {}, T('이 달에는 정한 날짜가 없어요.'), h('br'), T('일정 조율 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해 주세요.'))));
   {
-    root.append(calGrid(st.month, d => {
+    mid.append(calGrid(st.month, d => {
       const n = +d.slice(8);
       if (!dates.includes(d)) {
         const day = labelD(d) + ' ' + dowLong(dowOf(d));
@@ -1546,29 +1621,29 @@ function viewPlan() {
         h('span', { class: 'n', text: n }), h('span', { class: 's' + (bad ? ' vac' : '') }, txt, k.total && k.con ? h('span', { class: 'x', text: '!' }) : null));
     }));
     // 날짜를 넣고 뺄 때 나오는 안내는 날짜 상세 칸 바로 위에 보여요
-    root.append(planNote());
+    mid.append(planNote());
     if (free) {
       const day = labelD(free) + ' ' + dowLong(dowOf(free));
-      root.append(h('section', { class: 'card dtl freecard', id: 'daycard', 'aria-live': 'polite' },
+      mid.append(h('section', { class: 'card dtl freecard', id: 'daycard', 'aria-live': 'polite' },
         h('button', { class: 'btn primary', fk: 'addday', text: T('이 날 추가'), 'aria-label': T('{day} 추가', { day }), onclick: () => addDate(free) })));
-    } else if (sel) root.append(dayCard(st, sel));
+    } else if (sel) mid.append(dayCard(st, sel));
   }
   // 고른 날에 빈자리가 있을 때만 보여요
   if (sel && dates.includes(sel) && st.roles.some(r => needFor(st, sel, r) > 0 && getSlots(st, sel, r).some(x => x.m == null)))
-    root.append(h('div', { class: 'tabrow' }, h('button', { class: 'btn ghost sm', fk: 'dayauto', onclick: () => runDayAuto(sel) }, icon('run', 'sm'), T('이 날 자동으로 채우기'))));
+    mid.append(h('div', { class: 'tabrow' }, h('button', { class: 'btn ghost sm', fk: 'dayauto', onclick: () => runDayAuto(sel) }, icon('run', 'sm'), T('이 날 자동으로 채우기'))));
   // 링크 버튼에서 생긴 안내(ui.lnote)는 위가 아니라 그 버튼 바로 아래에 보여요. 링크 버튼: 마감 지난 링크는 보내지 않아요
-  if (!dates.length) root.append(planNote());
+  if (!dates.length) mid.append(planNote());
   // 배정결과 공유는 일정 조율에서 답을 하나라도 받았거나 이미 공유한 달에만 보여요
   const canShare = dates.length && (st.members.some(m => isAnswered(st, m.id, st.month)) || st.published[st.month] || (st.polls[st.month] && st.polls[st.month].status === 'confirmed'));
   // 공유하기 전에 날짜를 더했을 때 배정표에서도 답 받는 링크를 만들거나 보낼 수 있어요. 열린 링크는 날짜·팀원이 저절로 맞춰져요
   // 링크 버튼에서 생긴 안내는 그 버튼 바로 위에 보여요
-  if (nearLink) root.append(h('p', { class: 'note' + (ui.attn ? ' attn' : ''), id: 'linknote', style: 'margin:12px 0 0', role: 'status', text: ui.note }));
-  if (linkBtn) root.append(h('button', { class: 'btn ghost wide', style: 'margin-top:' + (nearLink ? 3 : 12) + 'px', fk: lp ? 'plansendlink' : 'planmklink', disabled: live.busy ? true : null,
+  if (nearLink) bot.push(h('p', { class: 'note' + (ui.attn ? ' attn' : ''), id: 'linknote', style: 'margin:12px 0 0', role: 'status', text: ui.note }));
+  if (linkBtn) bot.push(h('button', { class: 'btn ghost wide', style: 'margin-top:' + (nearLink ? 3 : 12) + 'px', fk: lp ? 'plansendlink' : 'planmklink', disabled: live.busy ? true : null,
     onclick: lp ? () => copyLink(st.month, T('링크와 문구를 복사했어요. 단톡방에 붙여 넣어 주세요.'), 'planlink') : () => createPoll('plan') },
     icon(lp ? 'copy' : 'off'), lp ? T('답 받는 링크 보내기') : T('답 받는 링크 만들기')));
-  if (canShare) root.append(h('button', { class: 'btn primary', style: 'margin-top:' + (linkBtn ? 8 : 12) + 'px', fk: 'share', disabled: live.busy ? true : null, onclick: shareResult }, icon('share'), T('배정결과 공유')));
-  root.append(planPollBar());
-  return root;
+  if (canShare) bot.push(h('button', { class: 'btn primary', style: 'margin-top:' + (linkBtn ? 8 : 12) + 'px', fk: 'share', disabled: live.busy ? true : null, onclick: shareResult }, icon('share'), T('배정결과 공유')));
+  mid.append(planPollBar());
+  return frame('plan', head, [...mid.childNodes], bot);
 }
 
 /* ---------- 일정 조율 (못 하는 날 받기) ---------- */
@@ -1925,9 +2000,16 @@ function scrollerOf(el) {
 function centerField(el) {
   if (!el || !el.isConnected) return;
   const v = window.visualViewport, vv = v ? { top: v.offsetTop, height: v.height } : { top: 0, height: window.innerHeight };
-  const dy = centerDelta(el.getBoundingClientRect(), vv);
+  const mid = fixedOn() ? el.closest('.fscroll') : null;
+  let area = vv;
+  if (mid) {   // 고정 틀: 가운데 상자에서 키보드에 안 가린 부분의 가운데로. 덮인 만큼 아래 여백을 늘려 넘길 수 있게 해요
+    const r = mid.getBoundingClientRect(), top = Math.max(r.top, vv.top), bottom = Math.min(r.bottom, vv.top + vv.height);
+    if (bottom - top >= 60) area = { top, height: bottom - top };
+    mid.firstElementChild.style.paddingBottom = r.bottom > vv.top + vv.height ? (r.bottom - vv.top - vv.height) + 'px' : '';
+  }
+  const dy = centerDelta(el.getBoundingClientRect(), area);
   if (Math.abs(dy) < 4) return;
-  const sc = scrollerOf(el);
+  const sc = mid || scrollerOf(el);
   if (sc) sc.scrollTop += dy; else window.scrollBy(0, dy);
 }
 let fcSeq = 0, fcMoved = false;
@@ -1968,7 +2050,7 @@ window.addEventListener('resize', kbCheck);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', kbCheck);
 kbCheck();
 // 넣은 뒤 이어서 적도록 칸에 포커스를 돌려줄 때: 터치 기기에서 키보드가 내려가 있으면 그대로 둬요
-function refocusField(el) { if (el && (!touchKb() || kbOpen)) el.focus({ preventScroll: true }); }
+function refocusField(el) { if (el && (!touchKb() || kbOpen)) { el.focus({ preventScroll: true }); reveal(el); } }
 
 /* ---- 첫 실행 가이드 ---- */
 const TOUR_KEY = 'rota.tour.v1';
@@ -1989,7 +2071,10 @@ function tourSteps() {
 }
 function tourRect(q) {
   let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9, n = 0;
-  q.forEach(sel => { const e = document.querySelector(sel); if (!e) return; const r = e.getBoundingClientRect(); if (!r.width || !r.height) return; n++; x1 = Math.min(x1, r.left); y1 = Math.min(y1, r.top); x2 = Math.max(x2, r.right); y2 = Math.max(y2, r.bottom); });
+  let box = null;
+  q.forEach(sel => { const e = document.querySelector(sel); if (!e) return; const r = e.getBoundingClientRect(); if (!r.width || !r.height) return; n++; x1 = Math.min(x1, r.left); y1 = Math.min(y1, r.top); x2 = Math.max(x2, r.right); y2 = Math.max(y2, r.bottom); if (fixedOn()) box = e.closest('.fscroll') || box; });
+  // 가운데 상자 밖으로 나간 부분은 비추지 않아요
+  if (box) { const c = box.getBoundingClientRect(), a = Math.max(y1, c.top), b = Math.min(y2, c.bottom); if (b > a) { y1 = a; y2 = b; } }
   return n ? { left: x1, top: y1, right: x2, bottom: y2, width: x2 - x1, height: y2 - y1 } : null;
 }
 function tourOpen(manual) {
@@ -2020,7 +2105,13 @@ function tourOpen(manual) {
     ti.textContent = s.t; p.textContent = s.d; n.textContent = (i + 1) + '/' + st.length;
     pv.hidden = i === 0; nx.textContent = i === st.length - 1 ? (s.last || T('완료')) : T('다음');
     const e = document.querySelector(s.q[0]);
-    if (e && !e.closest('nav')) { try { e.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (z) { e.scrollIntoView(); } }
+    const box = e && fixedOn() ? e.closest('.fscroll') : null;
+    if (box) {   // 비출 곳 전체가 상자에 들어가면 가운데로, 크면 윗부분부터
+      box.scrollTop = 0;
+      const c = box.getBoundingClientRect(), rs = s.q.map(x => document.querySelector(x)).filter(Boolean).map(x => x.getBoundingClientRect());
+      const top = Math.min(...rs.map(r => r.top)), bottom = Math.max(...rs.map(r => r.bottom));
+      box.scrollTop = bottom - top < c.height ? (top + bottom) / 2 - (c.top + c.height / 2) : top - c.top - 6;
+    } else if (e && !e.closest('nav')) { try { e.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (z) { e.scrollIntoView(); } }
     if (!first) { root.classList.add('anim'); clearTimeout(anim); anim = setTimeout(() => root.classList.remove('anim'), 350); }
     place();
   }
@@ -3219,7 +3310,8 @@ function viewNewTeam() {
   root.append(header(T('팀 추가'), d.reset ? T('예시 팀 대신 우리 팀을 만들어요') : T('새 팀을 만들어요')));
   const tn = markField(h('input', { type: 'text', id: 'ntName', maxlength: '20', value: d.name, placeholder: T('예: 공연팀'), 'aria-label': T('팀 이름'), fk: 'ntName' }), 'ntName');
   tn.addEventListener('input', () => { d.name = tn.value; });
-  root.append(h('section', { class: 'sec compact' }, h('label', { class: 'fld', for: 'ntName', text: T('팀 이름') }), tn, errBox('ntName')));
+  const nameSec = h('section', { class: 'sec compact' }, h('label', { class: 'fld', for: 'ntName', text: T('팀 이름') }), tn, errBox('ntName'));
+  const head = [...root.childNodes], mid = h('div', {}, nameSec);
   // 역할: 넣은 역할(칩)이 먼저, 그 아래에 입력 줄
   const rin = markField(h('input', { type: 'text', id: 'ntRole', maxlength: '12', value: d.roleIn, placeholder: T('예: 안내'), 'aria-label': T('새 역할 이름'), fk: 'ntRole' }), 'ntRole');
   rin.addEventListener('input', () => { d.roleIn = rin.value; });
@@ -3232,7 +3324,7 @@ function viewNewTeam() {
   rin.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addR(); } });
   const rl = h('div', { class: 'rolechips', id: 'ntRoleChips' });
   d.roles.forEach(r => rl.append(h('button', { class: 'chip sm', fk: 'ntrd:' + r.id, 'aria-label': T('{role} 역할 빼기', { role: r.name }), onclick: () => { d.roles = d.roles.filter(x => x.id !== r.id); render(); } }, h('span', { text: r.name }), icon('x', 'sm'))));
-  root.append(h('section', { class: 'sec compact' }, h('h2', { text: T('역할') }),
+  mid.append(h('section', { class: 'sec compact' }, h('h2', { text: T('역할') }),
     h('p', { class: 'hint', text: T('역할이 없으면 배정표를 짤 수 없어요. 나중에 팀 관리에서도 추가할 수 있어요.') }),
     d.roles.length ? rl : null,
     h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, rin), h('button', { class: 'btn ghost', fk: 'ntaddrole', text: T('추가'), onclick: addR })), errBox('ntRole')));
@@ -3242,14 +3334,12 @@ function viewNewTeam() {
   min.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ntAddMembers([min.value]); } });
   const chips = h('div', { class: 'rolechips' });
   d.members.forEach(n => chips.append(h('button', { class: 'chip sm', fk: 'ntmd:' + n, 'aria-label': T('{name} 빼기', { name: n }), onclick: () => { d.members = d.members.filter(x => x !== n); render(); } }, h('span', { text: n }), icon('x', 'sm'))));
-  root.append(h('section', { class: 'sec compact' }, h('h2', { text: T('팀원') }), h('p', { class: 'hint', text: T('지금 넣지 않아도 돼요.') }),
+  mid.append(h('section', { class: 'sec compact' }, h('h2', { text: T('팀원') }), h('p', { class: 'hint', text: T('지금 넣지 않아도 돼요.') }),
     h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, min), h('button', { class: 'btn ghost', fk: 'ntaddmember', text: T('추가'), onclick: () => ntAddMembers([min.value]) })), errBox('ntMember'),
     h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn ghost', style: 'flex:1', fk: 'ntbulk', text: T('여러 명 한꺼번에'), onclick: () => askBulk(null, names => ntAddMembers(names)) })),
     h('p', { class: 'note slim', role: 'status', 'aria-live': 'polite', text: d.note || '' }), chips));
-  // 팀 만들기 버튼은 다른 화면처럼 화면 맨 아래에 둬요
-  root.classList.add('fillv');
-  root.append(h('div', { class: 'bottom-act' }, h('button', { class: 'btn primary', fk: 'ntcreate', text: T('팀 만들기'), onclick: createNewTeam })));
-  return root;
+  // 팀 만들기 버튼은 화면 맨 아래에 고정해요
+  return frame('new', head, [...mid.childNodes], [h('button', { class: 'btn primary', fk: 'ntcreate', text: T('팀 만들기'), onclick: createNewTeam })]);
 }
 function createNewTeam() {
   const d = ui.nt, name = d.name.trim().slice(0, 20);
@@ -3284,7 +3374,7 @@ function askDeleteTeam(st) {
     if (polls) {
       live.busy = true; render();
       try { for (const month of Object.keys(st.polls)) { const p = st.polls[month]; stopWatch(p.id); await backend.pollDelete(p.id); delete st.polls[month]; delete st.published[month]; delete st.seen[p.id]; delete st.pending[p.id]; delete st.answerInfo[month]; delete live.hash[p.id]; } save(); }
-      catch (e) { Object.keys(st.polls).forEach(m => startWatch(st.polls[m].id, st.id, m)); live.busy = false; ui.tnote = e.code === 'network' ? T('링크를 지우지 못해서 팀은 그대로 두었어요. 인터넷 연결을 확인하고 다시 눌러 주세요.') : T('링크를 지우지 못해서 팀은 그대로 두었어요. {reason}', { reason: errText(e) }); render(); return; }
+      catch (e) { Object.keys(st.polls).forEach(m => startWatch(st.polls[m].id, st.id, m)); live.busy = false; ui.tnote = e.code === 'network' ? T('링크를 지우지 못해서 팀은 그대로 두었어요. 인터넷 연결을 확인하고 다시 눌러 주세요.') : T('링크를 지우지 못해서 팀은 그대로 두었어요. {reason}', { reason: errText(e) }); render(); reveal($('main').querySelector('.note.slim')); return; }
       live.busy = false;
     }
     commitRoot(r => { r.teams = r.teams.filter(t => t.id !== st.id); if (!r.teams.length) r.teams.push(Object.assign(newTeam(''), { month: st.month })); r.cur = r.teams[0].id; prune(); ui.peopleTeam = null; }, { quiet: true });
@@ -3298,6 +3388,7 @@ function viewPeople() {
   const root = h('div');
   const none = noTeam();
   root.append(header(T('팀 관리'), none ? '' : T('{teams}개 팀 · {n}명', { teams: R.teams.length, n: new Set(R.teams.flatMap(t => t.members.map(m => m.personId))).size })));
+  const cards = [];
   (none ? [] : R.teams).forEach(t => {
     const names = t.members.map(m => m.name), tn = tempsOf(t, t.month).map(x => x.name);
     const card = h('button', { class: 'card tcard', fk: 'tcard:' + t.id, 'aria-label': T('{name} 팀원 보기', { name: teamName(t) }) + (t.roles.length ? ', ' + T('역할') + ' ' + t.roles.map(r => r.name).join(', ') : ''), onclick: () => { setCur(t.id); ui.peopleTeam = t.id; ui.tnote = ''; render(); window.scrollTo(0, 0); } },
@@ -3305,14 +3396,14 @@ function viewPeople() {
       h('span', { class: 'tc-n', text: names.length ? names.join(', ') : T('팀원이 아직 없어요. 눌러서 추가해 주세요.') }),
       tn.length ? h('span', { class: 'hint', text: T('{mon} 임시: {names}', { mon: monthOnly(t.month), names: tn.join(', ') }) }) : null,
       t.roles.length ? h('span', { class: 'tc-roles' }, t.roles.map(r => h('span', { class: 'dow', text: r.name }))) : null);
-    root.append(card);
+    cards.push(card);
   });
-  // 팀 추가 버튼은 다른 탭의 '팀 관리 이동'처럼 화면 아래에 둬요 (팀이 많으면 목록 끝에)
+  const note = ui.tnote ? h('p', { class: 'note', role: 'status', text: ui.tnote }) : null;
+  const add = h('button', { class: 'btn primary', fk: 'teamadd', text: T('팀 추가'), onclick: () => openNewTeam(false) });
+  // 팀 추가 버튼은 화면 아래에 고정하고 카드만 넘겨요
+  if (!none) return frame('list', [...root.childNodes], cards, [note, add]);
   root.classList.add('fillv');
-  root.append(h('div', { class: none ? 'empty-full' : 'bottom-act' },
-    none ? h('p', { class: 'msg', text: T('팀이 없어요. 팀 추가를 눌러 팀을 만들어 주세요.') }) : null,
-    ui.tnote ? h('p', { class: 'note', role: 'status', text: ui.tnote }) : null,
-    h('button', { class: 'btn primary', fk: 'teamadd', text: T('팀 추가'), onclick: () => openNewTeam(false) })));
+  root.append(h('div', { class: 'empty-full' }, h('p', { class: 'msg', text: T('팀이 없어요. 팀 추가를 눌러 팀을 만들어 주세요.') }), note, add));
   return root;
 }
 const sameRole = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -3371,10 +3462,11 @@ function viewTeamMembers(st) {
   const leave = () => { ui.peopleTeam = null; ui.tnote = ''; ui.search = ''; ui.rfilter = ''; render(); };
   root.append(h('button', { class: 'btn link back', fk: 'pback', text: T('← 팀 목록'), onclick: leave }));
   root.append(header(teamName(st), ppl(st.members.length)));
+  const head = [...root.childNodes], mid = h('div');
   const tn = markField(h('input', { type: 'text', id: 'teamName', value: st.team, maxlength: '20', placeholder: T('예: 운영팀'), 'aria-label': T('팀 이름'), fk: 'teamName' }), 'teamName');
   tn.addEventListener('change', () => { const v = tn.value.trim(); if (R.teams.some(t => t.id !== st.id && t.team.trim() === v && v)) { tn.value = st.team; setFieldErr('teamName', T('같은 이름의 팀이 있어요.')); return; } clearFieldErr('teamName'); if (v !== state.team) { commit(s => { s.team = v; }, { quiet: true }); render(); } });
-  root.append(h('section', { class: 'sec compact' }, h('h2', {}, h('label', { for: 'teamName', text: T('팀 이름') })), tn, errBox('teamName')));
-  root.append(rolesSection(st));
+  mid.append(h('section', { class: 'sec compact' }, h('h2', {}, h('label', { for: 'teamName', text: T('팀 이름') })), tn, errBox('teamName')));
+  mid.append(rolesSection(st));
   // 추가 (항상 위에)
   const min = markField(h('input', { type: 'text', id: 'newMember', maxlength: '20', placeholder: T('새 팀원 이름'), 'aria-label': T('새 팀원 이름'), fk: 'newMember' }), 'newMember');
   const addOne = () => { const v = min.value; if (!v.trim()) { setFieldErr('newMember', T('이름을 먼저 적어 주세요.')); return; } clearFieldErr('newMember'); addNames(st, [v], () => { refocusField($('main').querySelector('#newMember')); }); };
@@ -3398,8 +3490,9 @@ function viewTeamMembers(st) {
   const paintList = () => {
     list.replaceChildren();
     let shown = st.members.slice().sort(byKo);
-    const q = (ui.search || '').trim();
-    if (q && many) shown = shown.filter(m => m.name.includes(q));
+    // 띄어쓰기와 대소문자는 가리지 않아요
+    const plain = x => x.replace(/\s+/g, '').toLowerCase(), q = plain(ui.search || '');
+    if (q && many) shown = shown.filter(m => plain(m.name).includes(q));
     if (ui.rfilter === '__none') shown = shown.filter(m => !m.roleIds.length); else if (ui.rfilter) shown = shown.filter(m => m.roleIds.includes(ui.rfilter));
     shown.forEach(m => {
       const rt = roleText(st, m), pt = [...new Set(peerSlots(st, m).map(x => x.t.team.trim()))];
@@ -3411,12 +3504,10 @@ function viewTeamMembers(st) {
   };
   paintList();
   sec.append(list);
-  root.append(sec);
-  root.append(tempSection(st));
-  // 팀 삭제는 다른 화면의 아래 버튼처럼 화면 맨 아래에 둬요 (내용이 길면 목록 끝에)
-  root.classList.add('fillv');
-  root.append(h('div', { class: 'bottom-act' }, h('button', { class: 'btn ghost danger', fk: 'teamdel', text: T('팀 삭제'), onclick: () => askDeleteTeam(st) })));
-  return root;
+  mid.append(sec);
+  mid.append(tempSection(st));
+  // 팀 삭제는 화면 맨 아래에 고정해요
+  return frame('team', head, [...mid.childNodes], [h('button', { class: 'btn ghost danger', fk: 'teamdel', text: T('팀 삭제'), onclick: () => askDeleteTeam(st) })]);
 }
 
 function rolesSection(st) {
@@ -3611,10 +3702,13 @@ function render() {
     if (sameScreen) main.querySelectorAll(TYPED).forEach(el => {
       if (keyOf(el)) typed.set(keyOf(el), { el, value: el.value, base: el._base == null ? el.value : el._base, start: el.selectionStart, end: el.selectionEnd });
     });
+    const oldMid = frameScroller(), pos = !fixedOn() ? sy : sameScreen && oldMid ? oldMid.scrollTop : 0;
     main.replaceChildren(ui.tab === 'plan' ? viewPlan() : ui.tab === 'off' ? viewOff() : ui.tab === 'people' ? viewPeople() : viewSettings());
     shownScope = scopeNow();
     main.querySelectorAll(TYPED).forEach(el => { el._base = el.value; const old = typed.get(keyOf(el)); if (old) restoreTyped(el, old); });
-    window.scrollTo(0, sy);
+    fitFrame();
+    const mid = frameScroller();
+    if (mid && fixedOn()) { window.scrollTo(0, 0); mid.scrollTop = pos; } else window.scrollTo(0, pos);
     if (!dlg.open && (fk || focusKey)) {
       const el = fk ? main.querySelector('[data-fk="' + CSS.escape(fk) + '"]') : document.getElementById(focusKey);
       if (el && !el.disabled) {
