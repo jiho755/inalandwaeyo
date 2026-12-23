@@ -45,6 +45,8 @@ async function leader(opts = {}) {
   ok((await p.locator('#tStart').count()) === 1, 'stays open while editing');
   await p.locator('button[data-fk="wd:3"]').click();
   ok((await p.locator('#gsum').innerText()).startsWith('매주 일요일, 수요일 · 09:00–12:00'), 'weekday change updates summary');
+  { const r = await p.locator('button[data-fk=tclear]').evaluate(b => { const a = b.getBoundingClientRect(), q = b.parentElement.getBoundingClientRect(); return { gap: q.right - a.right, narrow: a.width < q.width * 0.8, text: b.textContent }; });
+    ok(r.gap < 2 && r.narrow && r.text === '시간 초기화', '시간 초기화 is right-aligned'); }
   await p.locator('button[data-fk="wd:3"]').click(); await p.locator('button[data-fk=tclear]').click();
   await p.locator('#place').fill(''); await p.locator('#place').blur();
   ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 시간과 장소 없음', 'cleared again');

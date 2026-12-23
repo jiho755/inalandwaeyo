@@ -3000,7 +3000,7 @@ function gatherSection() {
   if (open) sec.append(h('div', { id: 'gbody', style: 'margin-top:10px' }, h('p', { class: 'fld', style: 'font-weight:700', text: T('정해진 요일') }), h('p', { class: 'hint', text: T('고른 요일이 매주 모이는 날이 돼요.') }), wk, datePicker(st),
     h('p', { class: 'fld', style: 'margin-top:24px;font-weight:700', text: T('모이는 시간과 장소 (선택)') }),
     h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tStart', text: T('시작') }), a), h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tEnd', text: T('끝') }), b)),
-    st.time ? h('button', { class: 'btn ghost', style: 'margin-top:8px;justify-self:start', text: T('시간 없애기'), fk: 'tclear', onclick: () => commit(s => { s.time = null; s.gatherSet = true; }) }) : null,
+    st.time ? h('button', { class: 'btn ghost', style: 'margin-top:8px;display:block;margin-left:auto', text: T('시간 초기화'), fk: 'tclear', onclick: () => commit(s => { s.time = null; s.gatherSet = true; }) }) : null,
     msg, h('div', { style: 'margin-top:8px' }, h('label', { class: 'fld', for: 'place', text: T('장소') }), pl)));
   return sec;
 }

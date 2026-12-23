@@ -332,7 +332,7 @@ window.ROTA_EN = {
   "모이는 시간과 장소 (선택)": "Meeting time and place (optional)",
   "시작": "Start",
   "끝": "End",
-  "시간 없애기": "Clear time",
+  "시간 초기화": "Reset time",
   "목록에 없는 이름": "Name not on the list",
   "팀원 목록에 없는 이름으로 답이 왔어요. 어떻게 할지 골라 주세요.": "An answer came in with a name that isn't on the member list. Choose what to do.",
   "안 되는 날: {days}": "Can't make: {days}",
