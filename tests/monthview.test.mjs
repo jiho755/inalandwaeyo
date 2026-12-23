@@ -55,7 +55,7 @@ for (const mode of ['light', 'dark']) {
   const dates = await p.evaluate(() => { const R = window.__rota, s = R.getState(); return R.monthDates(s, s.month); });
   ok(await p.locator('.mvtable tbody tr').count() === dates.length, mode + ': a row per date');
   const first = await p.locator('.mvtable tbody tr').first().locator('th,td').allInnerTexts();
-  ok(/1월 3일\s*일/.test(first[0]) && first[1] === LONG && first[2].split('\n').join() === '이도윤,박지우' && first[3] === '최민준' && /^손님\s*임시$/.test(first[4]) && first[5] === '–', mode + ': names in the right cells', first);
+  ok(/1월 3일\s*일/.test(first[0]) && first[1] === LONG && first[2].split('\n').join() === '이도윤,박지우' && first[3] === '최민준' && /^손님\s*임시$/.test(first[4]) && first[5] === '빈자리 1', mode + ': names in the right cells', first);
   ok(await p.locator('.mvtable tbody th .dlab > .sun:first-child').count() === dates.length, mode + ': Sundays are red');
   const sc = await p.evaluate(() => { const w = document.querySelector('.mvwrap'); w.scrollLeft = 9999; const a = w.getBoundingClientRect(), th = document.querySelector('.mvtable tbody th').getBoundingClientRect(); const r = { over: w.scrollWidth > w.clientWidth, stick: Math.abs(th.left - a.left) <= 2, page: document.documentElement.scrollWidth }; w.scrollLeft = 0; return r; });
   ok(sc.over && sc.stick && sc.page <= 390, mode + ': table scrolls inside the dialog, date column stays', sc);

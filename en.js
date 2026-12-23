@@ -503,4 +503,6 @@ window.ROTA_EN = {
   "이미지를 저장했어요.": "Image saved.",
   "이미지를 저장하지 못했어요.": "Couldn't save the image.",
   "{team} · {month} 배정표": "{team} · {month} assignments",
+  "{team}-{month}-배정표.png": "{team}-{month}-assignments.png",
+  "빈자리 {n}": "{n} open",
 };
