@@ -212,8 +212,6 @@ body.framed main{ display:flex; flex-direction:column; }
 .frame > .fbot{ flex:none; margin:0 -1rem; padding:0 1rem; }
 .frame > .fbot .btn{ margin-top:0.75rem; }
 .f-list .fin{ padding-top:2px; }
-.f-plan .mnav{ margin-bottom:0.625rem; }
-.f-plan .fin{ padding:0.375rem 0 0; }
 body.fixed .app{ height:100vh; height:100dvh; min-height:0; }
 body.fixed main, body.fixed .frame{ min-height:0; }
 body.fixed .fmid{ flex:1 1 0; min-height:0; }
@@ -1642,8 +1640,9 @@ function viewPlan() {
     onclick: lp ? () => copyLink(st.month, T('링크와 문구를 복사했어요. 단톡방에 붙여 넣어 주세요.'), 'planlink') : () => createPoll('plan') },
     icon(lp ? 'copy' : 'off'), lp ? T('답 받는 링크 보내기') : T('답 받는 링크 만들기')));
   if (canShare) bot.push(h('button', { class: 'btn primary', style: 'margin-top:' + (linkBtn ? 8 : 12) + 'px', fk: 'share', disabled: live.busy ? true : null, onclick: shareResult }, icon('share'), T('배정결과 공유')));
-  mid.append(planPollBar());
-  return frame('plan', head, [...mid.childNodes], bot);
+  // 배정표는 달력과 날짜 카드를 넓게 쓰려고 화면 전체가 넘어가요. 버튼은 내용 끝에 붙어요
+  root.append(head[head.length - 1], ...mid.childNodes, ...bot, planPollBar());
+  return root;
 }
 
 /* ---------- 일정 조율 (못 하는 날 받기) ---------- */

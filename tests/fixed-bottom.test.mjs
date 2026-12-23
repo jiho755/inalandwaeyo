@@ -94,22 +94,30 @@ for (const scheme of ['light', 'dark']) {
   await p.evaluate(() => { const s = window.__rota.getState(), m = s.month; s.answered[m] = [s.members[0].id]; }); await nav(p, 'plan');
   const link = 'button[data-fk=planmklink], button[data-fk=plansendlink]';
   await p.screenshot({ path: '/tmp/fixbot-plan-long-' + scheme + '.png' });
-  ok((await p.locator(link).count()) === 1 && (await p.locator('.fbot [data-fk=share]').count()) === 1, scheme + ' link and share are in the bottom part');
-  await pinned(p, link, scheme + ' 배정표');
+  // 배정표는 고정하지 않아요: 화면 전체가 넘어가고 버튼은 내용 끝(날짜 카드 아래)에 붙어요
+  const pl = await p.evaluate(sel => { const b = document.querySelector(sel), c = document.getElementById('daycard'), sh = document.querySelector('[data-fk=share]');
+    return { frame: !!document.querySelector('main .frame'), fixed: document.body.classList.contains('fixed'), doc: document.documentElement.scrollHeight, vh: innerHeight,
+      after: !!(b && c && sh && (c.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) && (b.compareDocumentPosition(sh) & Node.DOCUMENT_POSITION_FOLLOWING)), top: b && b.getBoundingClientRect().top }; }, link);
+  ok(!pl.frame && !pl.fixed && pl.doc > pl.vh, scheme + ' 배정표 scrolls as a whole page', pl);
+  ok(pl.after, scheme + ' link and share buttons follow the day card', pl);
+  await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await sleep(150);
+  const top2 = await p.evaluate(sel => document.querySelector(sel).getBoundingClientRect().top, link);
+  ok(top2 < pl.top - 20, scheme + ' link button moves with the page', [pl.top, top2]);
   await p.screenshot({ path: '/tmp/fixbot-plan-long-end-' + scheme + '.png' });
-  await p.locator('[data-fk=mnext]').click(); ok((await info(p)).top === 0, scheme + ' changing month starts at the top');
+  await p.locator('[data-fk=mnext]').click(); await sleep(150); ok((await p.evaluate(() => scrollY)) === 0, scheme + ' changing month starts at the top');
 }
 
 /* ===== 5. 320×640, 가장 큰 글자 / 넓은 화면 ===== */
 for (const [w, h, font, tag] of [[320, 640, 'x', '320x'], [1280, 800, 'm', 'wide']]) {
   const p = await dev({ w, h }, { font }); await teams12(p);
-  for (const [k, sel] of [['plan', '.fmid'], ['people', '.fmid']]) {
+  for (const [k, sel] of [['people', '.fmid']]) {
     await nav(p, k); const m = await box(p, sel), i = await info(p);
     ok(i.fixed ? m.h >= 160 && i.doc <= i.vh : i.doc >= i.vh, tag + ' ' + k + ': enough room in the middle (or page scroll)', [m, i]);
     ok((await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, tag + ' ' + k + ': no sideways overflow');
     await p.screenshot({ path: '/tmp/fixbot-' + tag + '-' + k + '.png' });
   }
-  await p.locator('.tcard').first().click(); await p.screenshot({ path: '/tmp/fixbot-' + tag + '-team.png' });
+  await nav(p, 'plan'); ok(!(await p.locator('main .frame').count()), tag + ' plan: no fixed frame'); await p.screenshot({ path: '/tmp/fixbot-' + tag + '-plan.png' });
+  await nav(p, 'people'); await p.locator('.tcard').first().click(); await p.screenshot({ path: '/tmp/fixbot-' + tag + '-team.png' });
 }
 ok(errs.every(e => !e.length), 'no errors', errs.flat());
 summary(); await browser.close(); srv.close();
