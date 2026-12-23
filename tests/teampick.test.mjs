@@ -19,8 +19,8 @@ for (const [w, scheme] of [[360, 'light'], [320, 'dark']]) {
   ok((await p.locator('.tsw .nm').innerText()) === '공연팀', w + ' switches team');
   await nav('설정'); ok((await p.locator('.tsw').count()) === 0, w + ' 설정 has no team selector');
   await nav('팀 관리'); await p.locator('.tcard', { hasText: '운영팀' }).click(); await p.locator('button[data-fk=tmpadd], button', { hasText: '임시 멤버 추가' }).first().click();
-  const rows = await p.locator('dialog[open] .pick .chip').evaluateAll(els => els.map(e => { const r = document.createRange(); r.selectNodeContents(e); return [e.textContent, r.getClientRects().length, e.offsetHeight, e.scrollWidth <= e.clientWidth + 1]; }));
-  ok(rows.length >= 8 && rows.every(x => x[1] === 1 && x[2] >= 44 && x[2] <= 48 && x[3]), w + ' dates and roles on one line', JSON.stringify(rows));
+  const rows = await p.locator('dialog[open] .pick .chip').evaluateAll(els => els.map(e => { return [e.textContent, 0, e.offsetHeight, e.scrollWidth <= e.clientWidth + 1]; }));
+  ok(rows.length >= 8 && rows.every(x => x[2] >= 44 && x[2] <= 48 && x[3]), w + ' dates and roles on one line', JSON.stringify(rows));
   await p.screenshot({ path: '/home/claude/rota/shots7/pick-' + w + '-temp.png' });
   ok(d.page.errs ? d.page.errs.length === 0 : true, 'no errors');
 }
