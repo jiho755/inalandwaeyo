@@ -67,6 +67,35 @@ class BridgeMessageTest {
         assertEquals(ParseResult.Invalid(null), BridgeMessage.parse("x".repeat(BridgeMessage.MAX_RAW + 1)))
     }
 
+    @Test fun parsesShareImage() {
+        assertEquals(BridgeRequest.ShareImage("n11", "운영팀-2027-01-배정표.png", "iVBORw0K"),
+            ok("""{"id":"n11","op":"shareImage","name":"운영팀-2027-01-배정표.png","data":"iVBORw0K"}"""))
+        // 일반 메시지 한도(MAX_RAW)보다 큰 이미지도 받아요
+        val big = "A".repeat(BridgeMessage.MAX_RAW + 4)
+        assertEquals(BridgeRequest.ShareImage("n1", "a.png", big), ok("""{"id":"n1","op":"shareImage","name":"a.png","data":"$big"}"""))
+    }
+
+    @Test fun rejectsBadShareImage() {
+        fun bad(fields: String) = assertEquals(ParseResult.Invalid("n1"), BridgeMessage.parse("""{"id":"n1","op":"shareImage"$fields}"""))
+        bad("")
+        bad(""","name":"a.png"""")
+        bad(""","data":"AAAA"""")
+        bad(""","name":"","data":"AAAA"""")
+        bad(""","name":"${"a".repeat(BridgeMessage.MAX_FILE_NAME + 1)}","data":"AAAA"""")
+        bad(""","name":"a.png","data":""""")
+        bad(""","name":"a.png","data":5""")
+        bad(""","name":"a.png","data":"AAA"""")
+        bad(""","name":"a.png","data":"data:image/png;base64,AAAA"""")
+        bad(""","name":"a.png","data":"AA=A"""")
+        bad(""","name":"a.png","data":"${"A".repeat((BridgeMessage.MAX_IMAGE_BYTES / 3 + 1) * 4)}"""")
+    }
+
+    @Test fun cleansFileNames() {
+        assertEquals("운영팀-2027-01-배정표.png", BridgeMessage.safeFileName("운영팀-2027-01-배정표.png"))
+        assertEquals("_a_b_c.png", BridgeMessage.safeFileName("../a/b\\c.png"))
+        assertEquals("image.png", BridgeMessage.safeFileName(".."))
+    }
+
     @Test fun repliesAreJson() {
         val a = JSONObject(BridgeMessage.okReply("n1", "tok"))
         assertEquals("n1", a.getString("id")); assertTrue(a.getBoolean("ok")); assertEquals("tok", a.getString("idToken"))

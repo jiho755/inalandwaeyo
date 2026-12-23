@@ -12,6 +12,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
@@ -30,6 +31,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
@@ -40,7 +42,10 @@ import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
     private var webView: WebView? = null
@@ -287,6 +292,10 @@ class MainActivity : AppCompatActivity() {
                 is BridgeRequest.Share -> reply.postMessage(
                     if (shareText(r.text)) BridgeMessage.okReply(r.id) else BridgeMessage.failReply(r.id, "error")
                 )
+                is BridgeRequest.ShareImage -> lifecycleScope.launch {
+                    val ok = shareImage(r.name, r.data)
+                    reply.postMessage(if (ok) BridgeMessage.okReply(r.id) else BridgeMessage.failReply(r.id, "error"))
+                }
                 is BridgeRequest.Biometric -> handleBiometric(r, reply)
                 is BridgeRequest.Theme -> {
                     applyTheme(r.mode)
@@ -378,6 +387,27 @@ class MainActivity : AppCompatActivity() {
 
     private fun shareText(text: String): Boolean = try {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(send, getString(R.string.share_title)))
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    /** 이미지를 캐시의 shared/ 에 하나만 두고 공유 창을 열어요. */
+    private suspend fun shareImage(name: String, data: String): Boolean = try {
+        val file = withContext(Dispatchers.IO) {
+            val dir = File(cacheDir, "shared")
+            dir.mkdirs()
+            dir.listFiles()?.forEach { it.delete() }
+            File(dir, BridgeMessage.safeFileName(name)).apply { writeBytes(Base64.decode(data, Base64.DEFAULT)) }
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("image/png")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // 공유 창의 미리보기도 읽을 수 있게 ClipData 에도 담아요
+        send.clipData = ClipData.newRawUri(file.name, uri)
         startActivity(Intent.createChooser(send, getString(R.string.share_title)))
         true
     } catch (e: Exception) {

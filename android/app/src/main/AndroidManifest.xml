@@ -38,6 +38,17 @@
             </intent-filter>
         </service>
 
+        <!-- 배정표 이미지를 다른 앱에 건넬 때만 써요 (cache/shared/) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!-- 앱이 꺼져 있을 때 오는 알림의 아이콘과 채널 -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"

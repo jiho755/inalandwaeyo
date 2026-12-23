@@ -377,6 +377,17 @@ html.veil body > .app, html.veil #dlg, html.veil #toast{ visibility:hidden; }
 .ul li{ margin-top:0.25rem; }
 .stepline{ display:flex; gap:0.5rem; align-items:flex-start; padding:0.25rem 0; }
 .stepline .st{ flex:none; width:1.25rem; text-align:center; }
+/* 한눈에 보기: 한 달 배정표. 역할이 많으면 표만 옆으로 넘기고 날짜 칸은 붙어 있어요 */
+.mvrow{ display:flex; justify-content:flex-end; margin-top:-0.25rem; }
+.mvwrap{ overflow-x:auto; overscroll-behavior-x:contain; border:1px solid var(--line); border-radius:0.75rem; }
+.mvtable{ border-collapse:separate; border-spacing:0; min-width:100%; font-size:max(13px,0.875rem); }
+.mvtable th,.mvtable td{ padding:0.5rem 0.625rem; text-align:left; vertical-align:top; border-top:1px solid var(--line); border-left:1px solid var(--line); }
+.mvtable thead th{ border-top:0; background:var(--plum-soft); font-weight:600; }
+.mvtable tr > :first-child{ border-left:0; position:sticky; left:0; z-index:1; white-space:nowrap; font-weight:500; }
+.mvtable tbody th{ background:var(--surface); }
+.mvtable .mvc{ display:block; width:max-content; max-width:11em; overflow-wrap:anywhere; }
+.mvtable .mvc .tag{ margin-left:0.25rem; }
+.mvtable .none{ color:var(--muted); }
 </style>
 </head>
 <body>
@@ -395,7 +406,7 @@ html.veil body > .app, html.veil #dlg, html.veil #toast{ visibility:hidden; }
 const KEY = 'rota.v1';
 
 /* ---------- 이 기기 설정: 화면 모드, 글자 크기, 시작 화면, 언어 (이 폰에만 저장해요) ---------- */
-const PREF_KEY = 'rota.prefs.v1', WEB_VERSION = '2026.12.21';
+const PREF_KEY = 'rota.prefs.v1', WEB_VERSION = '2026.12.23';
 const THEMES = ['system', 'light', 'dark'], FONTS = ['s', 'm', 'l', 'x'], STARTS = ['plan', 'off'], LANGS = ['ko', 'en'];
 function readPrefs() {
   let o = null;
@@ -1322,6 +1333,139 @@ function dayCard(st, d) {
   });
   return card;
 }
+/* ---------- 한눈에 보기: 한 달 배정을 표로 보고 이미지로 저장해요 ---------- */
+function monthTable(st, month) {
+  return {
+    title: T('{team} · {month} 배정표', { team: teamName(st), month: labelM(month) }),
+    name: monthImageName(teamName(st), month),
+    roles: st.roles.map(r => r.name),
+    rows: monthDates(st, month).map(d => ({ d, cells: st.roles.map(r => getSlots(st, d, r).filter(x => x.m != null && nameOfId(st, x.m) != null).map(x => ({ name: nameOfId(st, x.m), tmp: isTemp(st, x.m) }))) }))
+  };
+}
+function monthImageName(team, month) {
+  const safe = Array.from(team.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').replace(/^[.\s]+/, '')).slice(0, 40).join('').trim();
+  return (safe || T('우리 팀')) + '-' + month + '-배정표.png';
+}
+function openMonthView() {
+  const t = monthTable(state, state.month);
+  const table = h('table', { class: 'mvtable' },
+    h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: T('날짜') }), t.roles.map(r => h('th', { scope: 'col' }, h('span', { class: 'mvc', text: r }))))),
+    h('tbody', {}, t.rows.map(row => h('tr', {}, h('th', { scope: 'row' }, dateEl(row.d)),
+      row.cells.map(list => h('td', {}, list.length ? list.map(x => h('span', { class: 'mvc' }, x.name, x.tmp ? h('span', { class: 'tag', text: T('임시') }) : null)) : h('span', { class: 'none', text: '–' })))))));
+  openDlg(T('한눈에 보기'), h('div', { class: 'mvwrap' }, table), [
+    h('button', { class: 'btn ghost', text: T('닫기'), onclick: closeDlg }),
+    h('button', { class: 'btn fill', fk: 'mvsave', text: T('이미지로 저장'), onclick: () => saveMonthImage(t) })]);
+  // 이미지를 그리기 전에 글꼴을 미리 받아 둬요
+  if (document.fonts && document.fonts.load) {
+    const words = t.title + T('날짜') + T('임시') + t.roles.join('') + t.rows.map(r => labelD(r.d) + DOW[dowOf(r.d)] + r.cells.map(l => l.map(x => x.name).join('')).join('')).join('');
+    [400, 500, 600].forEach(w => document.fonts.load(w + ' 14px "IBM Plex Sans KR"', words).catch(() => { /* 기기 글꼴로 그려요 */ }));
+  }
+}
+// 화면 모드와 상관없이 늘 밝은 색으로 그려요
+function drawMonthImage(t) {
+  const cv = document.createElement('canvas'), c = cv.getContext('2d');
+  const family = getComputedStyle(document.body).fontFamily;
+  const font = (w, size) => w + ' ' + size + 'px ' + family;
+  const PAD = 24, CX = 12, CY = 9, LH = 20, MAXW = 150, MINW = 600;
+  const width = (text, f) => { c.font = f; return c.measureText(text).width; };
+  const wrap = (text, f, max) => {
+    const out = []; let line = '';
+    Array.from(text).forEach(ch => {
+      if (line && width(line + ch, f) > max) {
+        const sp = line.lastIndexOf(' ');
+        if (ch !== ' ' && sp > 0) { out.push(line.slice(0, sp)); line = line.slice(sp + 1) + ch; }
+        else { out.push(line.trim()); line = ch === ' ' ? '' : ch; }
+      } else line += ch;
+    });
+    if (line) out.push(line);
+    return out;
+  };
+  const HF = font(600, 14), BF = font(400, 14), DF = font(500, 14), SF = font(600, 12), TF = font(600, 19);
+  const lines = (text, f) => wrap(text, f, MAXW);
+  const head = [[T('날짜')]].concat(t.roles.map(r => lines(r, HF)));
+  const body = t.rows.map(row => row.cells.map(list => list.length ? list.flatMap(x => lines(x.tmp ? x.name + ' (' + T('임시') + ')' : x.name, BF)) : null));
+  const dateW = row => width(labelD(row.d), DF) + 6 + width(DOW[dowOf(row.d)], SF) + 12;
+  const cols = [Math.ceil(Math.max(width(T('날짜'), HF), ...t.rows.map(dateW))) + CX * 2];
+  t.roles.forEach((r, i) => cols.push(Math.ceil(Math.max(56, ...head[i + 1].map(s => width(s, HF)), ...body.flatMap(cells => (cells[i] || []).map(s => width(s, BF))))) + CX * 2));
+  let tw = cols.reduce((a, b) => a + b, 0);
+  const extra = Math.max(MINW - PAD * 2, Math.min(width(t.title, TF), 900)) - tw;
+  if (extra > 0) {   // 좁으면 역할 칸을 고르게 넓혀요
+    const n = cols.length - 1;
+    for (let i = 1; i <= n; i++) cols[i] += Math.floor(extra / n) + (i <= Math.floor(extra) % n ? 1 : 0);
+    tw = cols.reduce((a, b) => a + b, 0);
+  }
+  const title = wrap(t.title, TF, tw);
+  const hh = Math.max(...head.map(l => l.length)) * LH + CY * 2;
+  const rh = body.map(cells => Math.max(1, ...cells.map(l => l ? l.length : 1)) * LH + CY * 2);
+  const W = tw + PAD * 2, top = PAD + title.length * 26 + 12, th = hh + rh.reduce((a, b) => a + b, 0), H = top + th + PAD;
+  // 선명하게 2배 이상으로 그려요. 아주 큰 표는 캔버스 한도를 넘지 않게 줄여요
+  const scale = Math.min(Math.max(2, window.devicePixelRatio || 1), Math.sqrt(16e6 / (W * H)));
+  cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
+  c.scale(scale, scale);
+  c.fillStyle = '#fffdfc'; c.fillRect(0, 0, W, H);
+  c.textBaseline = 'middle'; c.textAlign = 'left';
+  const text = (s, x, y, f, color) => { c.font = f; c.fillStyle = color; c.fillText(s, x, y); };
+  title.forEach((s, i) => text(s, PAD, PAD + 13 + i * 26, TF, '#5b2a4e'));
+  c.fillStyle = '#ffffff'; c.fillRect(PAD, top, tw, th);
+  c.fillStyle = '#f2e6ee'; c.fillRect(PAD, top, tw, hh);
+  let x = PAD;
+  head.forEach((l, i) => { l.forEach((s, k) => text(s, x + CX, top + CY + LH / 2 + k * LH, HF, '#2b1b26')); x += cols[i]; });
+  let y = top + hh;
+  t.rows.forEach((row, ri) => {
+    const sun = dowOf(row.d) === 0, mid = y + CY + LH / 2, day = DOW[dowOf(row.d)];
+    const label = labelD(row.d), bx = PAD + CX + width(label, DF) + 6, bw = width(day, SF) + 12;
+    text(label, PAD + CX, mid, DF, sun ? '#b3261e' : '#2b1b26');
+    c.fillStyle = '#f2e6ee'; c.beginPath();
+    if (c.roundRect) c.roundRect(bx, mid - 10, bw, 20, 6); else c.rect(bx, mid - 10, bw, 20);
+    c.fill();
+    text(day, bx + 6, mid, SF, sun ? '#b3261e' : '#5b2a4e');
+    let cx = PAD + cols[0];
+    body[ri].forEach((l, i) => { (l || ['–']).forEach((s, k) => text(s, cx + CX, mid + k * LH, BF, l ? '#2b1b26' : '#6a5864')); cx += cols[i + 1]; });
+    y += rh[ri];
+  });
+  c.strokeStyle = '#e6dae1'; c.lineWidth = 1; c.beginPath();
+  let ly = top + hh;
+  rh.forEach(v => { c.moveTo(PAD, ly); c.lineTo(PAD + tw, ly); ly += v; });
+  let lx = PAD;
+  cols.slice(0, -1).forEach(v => { lx += v; c.moveTo(lx, top); c.lineTo(lx, top + th); });
+  c.stroke();
+  c.strokeRect(PAD, top, tw, th);
+  return cv;
+}
+// 예전 앱은 큰 메시지에 답을 하지 않아서, 앱 버전을 먼저 봐요 (shareImage는 1.3.3부터)
+function oldImageApp() {
+  const m = navigator.userAgent.match(/MateunjariApp\/(\d+)\.(\d+)\.(\d+)/);
+  return !!m && (+m[1] * 1e6 + +m[2] * 1e3 + +m[3]) < 1003003;
+}
+// 누른 손짓이 살아 있을 때 공유 창을 열 수 있게, 그리기부터 공유까지 기다림 없이 해요
+function saveMonthImage(t) {
+  const say = msg => { closeDlg(); toast(msg); };
+  const needUpdate = () => say(T('앱을 새 버전으로 바꾸면 쓸 수 있어요.'));
+  const failed = () => say(T('이미지를 저장하지 못했어요.'));
+  if (native && oldImageApp()) { needUpdate(); return; }
+  let data = '';
+  try { data = drawMonthImage(t).toDataURL('image/png').split(',')[1] || ''; } catch (e) { /* 아래에서 알려요 */ }
+  if (!data) { failed(); return; }
+  if (native) {
+    native.call('shareImage', { name: t.name, data }, 30000).catch(e => { if (e.code === 'bad-request') needUpdate(); else failed(); });
+    return;
+  }
+  const bin = atob(data), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const file = new File([bytes], t.name, { type: 'image/png' });
+  const download = () => {
+    const url = URL.createObjectURL(file), a = h('a', { href: url, download: t.name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    say(T('이미지를 저장했어요.'));
+  };
+  const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  let can = false;
+  try { can = !!(touch && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { /* 내려받아요 */ }
+  if (!can) { download(); return; }
+  try { navigator.share({ files: [file], title: t.title }).catch(e => { if (!e || e.name !== 'AbortError') download(); }); }
+  catch (e) { download(); }
+}
 function viewPlan() {
   const st = state, dates = monthDates(st, st.month), root = h('div');
   root.append(header(T('배정표')), teamPick());
@@ -1341,6 +1485,7 @@ function viewPlan() {
 
   const sel = pickedDay(st, dates);
   const free = ui.pday && !dates.includes(ui.pday) && monthOf(ui.pday) === st.month ? ui.pday : null;   // 모이는 날이 아닌데 눌러 본 날
+  if (dates.length) root.append(h('div', { class: 'mvrow' }, h('button', { class: 'btn ghost sm', fk: 'monthview', text: T('한눈에 보기'), onclick: openMonthView })));
   if (!dates.length) root.append(h('div', { class: 'empty-state' }, h('p', {}, T('이 달에는 정한 날짜가 없어요.'), h('br'), T('일정 조율 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해 주세요.'))));
   {
     root.append(calGrid(st.month, d => {

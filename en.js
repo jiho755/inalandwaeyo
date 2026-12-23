@@ -497,4 +497,10 @@ window.ROTA_EN = {
   "링크를 다 지우지 못했어요. {reason}": "Couldn't finish deleting the link. {reason}",
   "링크를 지우지 못해서 팀은 그대로 두었어요. 인터넷 연결을 확인하고 다시 눌러 주세요.": "Couldn't delete the link, so the team was kept. Check your internet connection and tap again.",
   "링크를 지우지 못해서 팀은 그대로 두었어요. {reason}": "Couldn't delete the link, so the team was kept. {reason}",
+  "한눈에 보기": "Month at a glance",
+  "이미지로 저장": "Save as image",
+  "날짜": "Date",
+  "이미지를 저장했어요.": "Image saved.",
+  "이미지를 저장하지 못했어요.": "Couldn't save the image.",
+  "{team} · {month} 배정표": "{team} · {month} assignments",
 };
