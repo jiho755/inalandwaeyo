@@ -152,7 +152,7 @@ ok(store.get('polls/' + pid).status === 'confirmed', 'poll confirmed');
 const confirmed = store.get('polls/' + pid);
 ok(Object.keys(confirmed.assignments).length >= 1 && Object.values(confirmed.assignments).every(l => l.every(a => a.role && a.memberId && a.name)), 'assignments uploaded');
 const pubText = (await lp.locator('dialog[open] .pre').innerText());
-ok(pubText === `[운영팀] 1월 배정이 나왔어요.\n링크에서 내 배정 날짜를 확인 후 캘린더 앱에 저장해주세요.\n${link}`, 'publish copy text', pubText);
+ok(pubText === `[운영팀] 1월 배정이 나왔어요.\n링크에서 내 배정 날짜를 확인 후 캘린더 앱에 저장해 주세요.\n${link}`, 'publish copy text', pubText);
 await click(lp, '문구 복사', 'dialog[open]');
 // 팀원 보기
 const someDuty = Object.entries(confirmed.assignments)[0]; const dutyMember = someDuty[1][0];
@@ -271,7 +271,7 @@ ok(store.get('leaders/u2') === undefined || !cj('u2').members.length, 'previous 
 ok(JSON.stringify(store.get('leaders/u1')) === before, 'old account cloud untouched');
 ok((await gs(lp)).members.length === 0, 'new account starts empty');
 // 로그아웃 + 지우기
-await click(lp, '로그아웃'); await lp.waitForSelector('dialog[open]'); ok((await lp.locator('dialog[open]').innerText()).includes('로그아웃해도 자료는 계정에 남습니다. 로그아웃 하시겠습니까?') && (await lp.locator('dialog[open] .dlg-acts button').allInnerTexts()).join() === '취소,확인', 'logout dialog: new text, only 취소/확인'); await lp.locator('dialog[open] button[data-fk=logout-go]').click();
+await click(lp, '로그아웃'); await lp.waitForSelector('dialog[open]'); ok((await lp.locator('dialog[open]').innerText()).includes('로그아웃해도 자료는 계정에 남아요. 로그아웃할까요?') && (await lp.locator('dialog[open] .dlg-acts button').allInnerTexts()).join() === '취소,확인', 'logout dialog: new text, only 취소/확인'); await lp.locator('dialog[open] button[data-fk=logout-go]').click();
 ok(await until(async () => (await lp.locator('main').innerText()).includes('구글로 로그인')), 'logout and erase');
 // 다시 u1 로그인: 이 폰은 비어 있고 클라우드에 있음 -> 불러옴
 await lp.evaluate(() => { window.__nextSignIn = { uid: 'u1', email: 'leader@example.com' }; });

@@ -86,7 +86,11 @@ table.cal{ width:100%; border-collapse:separate; border-spacing:2px; table-layou
 .cal .sun{ color:var(--sun); }
 .cal .sat{ color:var(--sat); }
 .day{ width:100%; height:50px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; border-radius:10px; border:1px solid transparent; background:none; line-height:1.25; padding:0; font-size:16px; }
-.day .n{ display:flex; align-items:center; gap:2px; }
+.day .n{ display:flex; align-items:center; gap:2px; white-space:nowrap; }
+@media (max-width:360px){ .day .n{ gap:1px; } .day .n svg.ic{ width:11px; height:11px; } }
+/* 답을 보낸 뒤에 새로 생긴 날: 점선 테두리와 점 */
+button.day.new{ position:relative; border:2px dashed var(--acc-line); }
+button.day.new::after{ content:''; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:var(--acc-line); }
 .day .l{ font-size:13px; font-weight:500; min-height:16px; display:flex; align-items:center; gap:1px; white-space:nowrap; }
 button.day.svc{ background:var(--plum-soft); font-weight:700; cursor:pointer; border-color:var(--line); }
 button.day.svc .l{ color:var(--plum); }
@@ -210,6 +214,8 @@ Object.assign(EN_DICT, {
   "불러오지 못했어요": "Couldn't load",
   "잠시 뒤에 다시 시도해 주세요.": "Please try again in a moment.",
   "보내는 중이에요": "Sending",
+  "새로 생긴 날": "new date",
+  "새로 생긴 날이 있어요: {days}. 안 되는 날이면 눌러서 다시 보내 주세요.": "There are new dates: {days}. If you can't make one, tap it and send again.",
 });
 const IN_KAKAO = /KAKAOTALK/i.test(navigator.userAgent || '');
 const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (/Macintosh/.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
@@ -294,9 +300,9 @@ function randomAlnum(n) {
 function readMine() { try { const t = localStorage.getItem(KEY); const o = t && JSON.parse(t); return o && typeof o === 'object' && o.polls ? o : { polls: {} }; } catch (e) { return { polls: {} }; } }
 function writeMine(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } }
 const mineFor = pid => (readMine().polls[pid] || { last: null, answers: {} });
-function rememberAnswer(pid, rid, name, off) {
+function rememberAnswer(pid, rid, name, off, dates) {
   const o = readMine(); const p = o.polls[pid] || { last: null, answers: {} };
-  p.answers[rid] = { name, off, at: Date.now() }; p.last = rid; o.polls[pid] = p; writeMine(o);
+  p.answers[rid] = { name, off, dates, at: Date.now() }; p.last = rid; o.polls[pid] = p; writeMine(o);
 }
 function rememberLast(pid, rid) { const o = readMine(); const p = o.polls[pid] || { last: null, answers: {} }; p.last = rid; o.polls[pid] = p; writeMine(o); }
 
@@ -381,6 +387,13 @@ const meName = () => app.meId && member(app.meId) ? member(app.meId).name : '';
 const myAnswer = () => app.meId ? (mineFor(app.pollId).answers[app.meId] || null) : null;
 const isClosed = () => !!(app.data.closesAtMs && Date.now() >= app.data.closesAtMs);
 const monthNum = () => parseM(app.data.month).m;
+// 답을 보낼 때 링크에 없던 날. 이 폰에 그때의 날짜가 남아 있을 때만 알 수 있어요
+function newDates() {
+  const r = myAnswer();
+  if (!r || !Array.isArray(r.dates) || app.data.status === 'confirmed' || isClosed()) return [];
+  return app.data.dates.filter(d => !r.dates.includes(d));
+}
+const shortD = s => { const p = parseD(s); return EN ? MON_EN[p.m - 1] + ' ' + p.d + ' (' + DOWS[dowOf(s)] + ')' : p.m + '/' + p.d + '(' + DOWS[dowOf(s)] + ')'; };
 const titleText = () => t('[{team}] {m}월 일정', { team: app.data.team, m: monthNum() });
 function myDuties() {
   if (!app.meId) return [];
@@ -404,6 +417,7 @@ function route() {
   const known = !!myAnswer();
   if (app.data.status === 'confirmed') app.screen = 'mine';
   else if (isClosed()) app.screen = known ? 'done' : 'closed';
+  else if (known && newDates().length) { app.off = new Set(myAnswer().off.filter(d => app.data.dates.includes(d))); app.screen = 'pick'; }   // 달력을 바로 보여 줘요
   else if (known) app.screen = 'done';
   else {
     app.off = new Set(); app.screen = 'pick';
@@ -470,10 +484,10 @@ async function recheck(sentName) {
 async function send() {
   if (app.sending) return;
   app.sending = true; app.error = ''; paintBar();
-  const rid = app.meId, name = meName().trim(), off = [...app.off].sort();
+  const rid = app.meId, name = meName().trim(), off = [...app.off].sort(), dates = app.data.dates.slice();
   try {
     await backend.answerSet(app.pollId, rid, name, off);
-    rememberAnswer(app.pollId, rid, name, off);
+    rememberAnswer(app.pollId, rid, name, off, dates);
     app.sending = false; app.failed = false; app.screen = 'done'; render(); window.scrollTo(0, 0);
   } catch (e) {
     app.sending = false; app.failed = true;
@@ -519,7 +533,9 @@ function buildCalendar(month, opt) {
 }
 function paintDay(btn, date, on) {
   btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  btn.setAttribute('aria-label', longD(date) + (on ? ', ' + t('안 돼요') : ', ' + t('가능')));
+  const fresh = newDates().includes(date);
+  btn.classList.toggle('new', fresh);
+  btn.setAttribute('aria-label', longD(date) + (on ? ', ' + t('안 돼요') : ', ' + t('가능')) + (fresh ? ', ' + t('새로 생긴 날') : ''));
   btn.replaceChildren(h('span', { class: 'n' }, on ? xIcon() : null, String(parseD(date).d)),
     h('span', { class: 'l', text: on ? t('안 돼요') : t('가능') }));
 }
@@ -546,9 +562,9 @@ function viewWho() {
     const inp = h('input', { type: 'text', id: 'search', placeholder: t('이름 찾기'), 'aria-label': t('이름 찾기'), autocomplete: 'off', value: app.search });
     const list = h('div', { class: 'names' });
     const paint = () => {
-      const q = app.search.trim();
+      const plain = s => s.replace(/\s+/g, '').toLowerCase(), q = plain(app.search);
       list.replaceChildren();
-      const shown = d.members.filter(m => !q || m.name.includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      const shown = d.members.filter(m => !q || plain(m.name).includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
       shown.forEach(m => list.append(h('button', { type: 'button', class: 'nm', onclick: () => choose(m.id) }, h('span', { text: m.name }))));
       if (!shown.length) list.append(h('p', { class: 'hint', style: 'grid-column:1/-1', text: t('찾는 이름이 없어요. 팀장님께 말씀해 주세요.') }));
     };
@@ -581,6 +597,8 @@ function viewPick() {
       sum.replaceChildren(...sumText()); paintBar();
     }
   });
+  const fresh = newDates();
+  if (fresh.length) root.append(h('p', { class: 'err', id: 'newdays', role: 'status', text: t('새로 생긴 날이 있어요: {days}. 안 되는 날이면 눌러서 다시 보내 주세요.', { days: fresh.map(shortD).join(', ') }) }));
   root.append(cal, sum);
   if (app.error) root.append(h('p', { class: 'err', role: 'alert', text: app.error }));
   return root;

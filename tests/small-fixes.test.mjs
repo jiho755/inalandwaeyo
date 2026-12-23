@@ -131,7 +131,7 @@ await p.keyboard.press('Escape');
   }
   await nav(q, '일정 조율'); await q.locator('button[data-fk=mklink]').click(); await q.waitForSelector('dialog[open]'); await closeDlg(q);
   // 링크 칸 위 안내: 만든 직후에는 없고, 날짜·팀원이 바뀌면 보여요
-  const HINT = '수정된 정보가 있습니다. 아래 링크를 복사한 후 단톡방에 다시 공유해주세요.';
+  const HINT = '수정된 정보가 있어요. 아래 링크를 복사한 뒤 단톡방에 다시 공유해 주세요.';
   const stub = () => q.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); });
   const hint = () => q.locator('#redohint').count();
   const top16 = () => q.locator('#linkbox').evaluate(e => e.getBoundingClientRect().top - e.previousElementSibling.getBoundingClientRect().bottom);
@@ -190,7 +190,7 @@ await p.keyboard.press('Escape');
   const share = await q.evaluate(() => { const R = window.__rota, s = R.getState(); s.polls[s.month].status = 'confirmed'; return R.pollShareText(s.month); });
   await nav(q, '일정 조율'); ok(!(await q.locator('#redohint').count()) && await q.locator('#linkbox').evaluate(e => getComputedStyle(e).marginTop) === '16px', 'confirmed: no hint, link field keeps 16px');
   await nav(q, '배정표'); ok(!(await q.locator('button[data-fk=plansendlink], button[data-fk=planmklink]').count()), 'confirmed month: no link button');
-  ok(share.includes('배정이 나왔어요.\n링크에서 내 배정 날짜를 확인 후 캘린더 앱에 저장해주세요.'), 'confirmed link share text', share);
+  ok(share.includes('배정이 나왔어요.\n링크에서 내 배정 날짜를 확인 후 캘린더 앱에 저장해 주세요.'), 'confirmed link share text', share);
   await nav(q, '팀 관리'); if (!(await q.locator('button[data-fk=teamdel]').count())) await q.locator('.tcard', { hasText: '안내팀' }).click();
   await q.locator('button[data-fk=teamdel]').click();
   const dt = await q.locator('dialog[open]').innerText();

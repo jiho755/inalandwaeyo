@@ -52,7 +52,7 @@ async function leader(opts = {}) {
   ok((await p.locator('#tStart').count()) === 0, 'after editing 모이는 날 it starts folded');
   await p.locator('button[data-fk=gather]').click();
   await p.locator('button[data-fk="wd:0"]').click();
-  await tab(p, '배정표'); ok((await main(p)).includes('일정 조율 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해주세요.'), '배정표 empty state points to 일정 조율');
+  await tab(p, '배정표'); ok((await main(p)).includes('일정 조율 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해 주세요.'), '배정표 empty state points to 일정 조율');
   await tab(p, '일정 조율');
   ok((await p.locator('#tStart').count()) === 1 && (await p.locator('#gsum').innerText()).startsWith('정해진 요일 없음'), 'open by default while no weekday and no date');
   // no members yet
@@ -61,7 +61,7 @@ async function leader(opts = {}) {
   const fresh = await device(browser, makeStore()); const f = fresh.page; await f.goto(base); await f.waitForSelector('.sample');
   await createTeam(f, { name: '빈팀' });
   await tab(f, '일정 조율'); t = await main(f);
-  ok(t.includes('팀원이 없어요. 팀 관리 탭에서 팀원을 추가해주세요.') && (await f.locator('button[data-fk=goteam]').count()) === 1 && (await f.locator('button[data-fk=gather]').count()) === 0, 'no members: only the message and 팀 관리 이동');
+  ok(t.includes('팀원이 없어요. 팀 관리 탭에서 팀원을 추가해 주세요.') && (await f.locator('button[data-fk=goteam]').count()) === 1 && (await f.locator('button[data-fk=gather]').count()) === 0, 'no members: only the message and 팀 관리 이동');
   await f.evaluate(() => { const s = window.__rota.getState(); s.members.push({ id: 'mx1', name: '한명', roleIds: [] }); });
   await tab(f, '배정표'); await tab(f, '일정 조율');
   ok((await f.locator('button[data-fk=gather]').count()) === 1, 'with a member the 모이는 날 section is there');
