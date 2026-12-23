@@ -87,14 +87,12 @@ svg.ic{ width:1.375rem; height:1.375rem; fill:none; stroke:currentColor; stroke-
 svg.ic.sm{ width:1rem; height:1rem; }
 .sample .btn.link{ padding:0; }
 .sample{ display:flex; align-items:center; justify-content:space-between; gap:0.5rem; flex-wrap:wrap; font-size:max(13px,0.875rem); color:var(--muted); margin:-4px 0 0.75rem; }
-.acts{ display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; }
-.acts .primary{ grid-column:1/-1; }
 .stack{ display:grid; gap:0.5rem; margin-top:0.625rem; }
 .note{ min-height:1.375rem; margin:0.75rem 0 0.25rem; font-size:max(13px,0.875rem); color:var(--muted); }
 .note:empty{ min-height:0; margin:0; }
 .note.attn{ color:var(--acc-ink); background:var(--acc-bg); border-radius:0.625rem; padding:0.5rem 0.75rem; }
 .card{ background:var(--surface); border:1px solid var(--line); border-radius:1rem; padding:0.75rem 0.875rem; margin-top:0.75rem; box-shadow:var(--shadow); }
-.chead{ display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin:-4px -8px 0.25rem 0; }
+.chead{ display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin:-4px -8px 0.25rem 0; flex-wrap:wrap; }
 .chead h3{ font-size:1.0625rem; font-weight:600; }
 .dlab{ white-space:nowrap; }
 /* 배정표: 날짜를 넣고 뺄 때 안내는 날짜 상세 칸에 3px로 붙여요 (링크 안내와 버튼 사이도 3px) */
@@ -102,8 +100,8 @@ svg.ic.sm{ width:1rem; height:1rem; }
 #dlgTitle:focus{ outline:none; }
 .dow{ display:inline-block; font-size:max(13px,0.8125rem); font-weight:500; color:var(--plum); background:var(--plum-soft); border-radius:0.5rem; padding:0 0.5rem; margin-left:0.25rem; line-height:1.375rem; }
 /* 일요일 날짜는 달력의 일요일과 같은 빨간색 (고른 버튼 안에서는 달력처럼 버튼 글자색) */
-.sun,.sumrow .d.sun,.dbtn .a.sun{ color:light-dark(#b3261e,#ff9d94); }
-[aria-pressed=true] .sun,.dbtn[aria-pressed=true] .a.sun{ color:inherit; }
+.sun{ color:light-dark(#b3261e,#ff9d94); }
+[aria-pressed=true] .sun{ color:inherit; }
 [aria-pressed=true] .dow{ background:rgba(255,255,255,.22); color:inherit; }
 .role{ display:grid; grid-template-columns:3.6rem minmax(0,1fr); gap:0.5rem; align-items:start; padding:0.375rem 0; border-top:1px solid var(--line); }
 .role:first-of-type{ border-top:0; }
@@ -136,7 +134,6 @@ textarea{ min-height:6rem; resize:vertical; }
 .linkrow svg{ flex:none; color:var(--muted); }
 .dtp{ display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:0.5rem; }
 .dtp input{ min-width:0; }
-.chips{ display:flex; gap:0.5rem; overflow-x:auto; padding:2px 2px 0.5rem; margin:0.5rem -2px 0; scroll-snap-type:x proximity; }
 .chip{
   flex:none; min-height:max(44px,2.75rem); padding:0 1rem; border-radius:1.375rem; border:1px solid var(--line); background:var(--surface); cursor:pointer; font-weight:500; scroll-snap-align:start;
 }
@@ -145,18 +142,16 @@ textarea{ min-height:6rem; resize:vertical; }
 .mgrid .chip.mc{ padding:0.25rem 0.5rem; min-width:0; }
 .mgrid .chip.mc span{ max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .chead h3 .tot{ font-size:max(13px,0.875rem); font-weight:400; color:var(--muted); margin-left:0.5rem; }
-.chead{ flex-wrap:wrap; }
 #daycard{ padding:0.75rem; }   /* 네 방향 안쪽 여백을 같게 */
 #daycard .chead{ margin:0 0 0.75rem; }   /* 인원 조정 버튼의 위·아래 간격을 같게 */
 #daycard .role:last-child{ padding-bottom:0; }
 .btn.sm{ padding:0 0.75rem; font-size:0.9375rem; }
 .need-row{ display:flex; align-items:center; justify-content:space-between; gap:0.5rem; padding:0.25rem 0; border-top:1px solid var(--line); }
 /* 배정 상세처럼: 첫 줄 위에도 구분선, 구분선은 위아래 내용 사이 가운데 */
-.dlg-list.need-list{ gap:0; }
+.dlg-list.need-list{ gap:0; overflow:visible; }
 .need-list .need-row{ padding:0.375rem 0; }
 .need-total{ font-weight:600; font-size:1.0625rem; }
 /* 큰 글자·좁은 화면: 역할 이름은 두 줄까지 보이고 −/+는 같은 줄에. 목록은 따로 넘기지 않고 창 전체가 한 번에 넘어가요 */
-.dlg-list.need-list{ overflow:visible; }
 .need-row > :first-child{ flex:1; min-width:0; }
 .need-row .nm{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; word-break:keep-all; overflow-wrap:anywhere; }
 .need-row .step{ flex:none; }
@@ -189,10 +184,8 @@ textarea{ min-height:6rem; resize:vertical; }
 .step output{ min-width:2.25rem; text-align:center; font-weight:600; font-variant-numeric:tabular-nums; }
 .item{ padding:0.75rem 0; border-top:1px solid var(--line); }
 .item:first-of-type{ border-top:0; }
-.item .meta{ display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-top:0.375rem; }
 .rolechips{ display:flex; flex-wrap:wrap; gap:0.375rem; margin-top:0.5rem; }
 .empty-state{ padding:1.75rem 0.5rem; text-align:center; color:var(--muted); }
-.empty-state .btn{ margin-top:0.75rem; }
 /* 팀원·역할이 없을 때: 문구는 화면 가운데, 버튼은 아래 */
 .fillv{ display:flex; flex-direction:column; min-height:calc(100dvh - max(44px,3.75rem) - env(safe-area-inset-bottom) - 3rem); }
 .empty-full{ flex:1; display:flex; flex-direction:column; justify-content:flex-end; }
@@ -219,8 +212,6 @@ body.fixed .fscroll{ flex:1; min-height:0; overflow-y:auto; overscroll-behavior:
 .fscroll::-webkit-scrollbar{ display:none; }
 .fmid > .fbar{ right:calc(11px - 1rem); }
 body.fixed .frame.more > .fbot{ box-shadow:0 -1px 0 var(--line); }   /* 더 넘길 내용이 있을 때만 */
-body.fixed main:has(.frame:not(.hasbot)){ padding-bottom:0; }
-body.fixed .frame:not(.hasbot) .fin{ padding-bottom:1.75rem; }
 body.fixed #pbar{ display:none; }
 @media (min-height:520px){ .empty-full .msg{ position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(100% - 2rem, 30rem); } }
 .prow{ padding:0.625rem 0; border-top:1px solid var(--line); }
@@ -255,7 +246,7 @@ input[aria-invalid=true],textarea[aria-invalid=true]{ border-color:var(--acc-lin
 .cal-d{ min-height:max(44px,2.75rem); padding:2px 0; border-radius:0.625rem; border:1px solid transparent; background:none; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.15; font:inherit; color:var(--text); }
 .cal-d .n{ font-size:0.9375rem; font-weight:500; }
 .cal-d .s{ font-size:max(13px,0.8125rem); color:var(--muted); min-height:0.9375rem; white-space:nowrap; }
-.cal-d .s.vac,.cal-d .s.bad{ color:var(--acc-ink); font-weight:600; }
+.cal-d .s.vac{ color:var(--acc-ink); font-weight:600; }
 .cal-d .s .x{ color:light-dark(#d32f2f,#ff8a80); font-weight:800; }
 .cal-d[aria-pressed=true] .s .x{ color:#ffb4ab; }
 span.cal-d{ opacity:.55; }
@@ -275,11 +266,10 @@ button.cal-d[aria-pressed=true] .n,button.cal-d[aria-pressed=true] .s{ color:var
 @media (prefers-reduced-motion: no-preference){ #toast{ transition:opacity .12s; } }
 dialog{
   border:1px solid var(--line); border-radius:1.25rem; padding:0; width:min(92vw,27.5rem); max-height:86vh; max-height:86dvh;
-  background:var(--surface); color:var(--text); box-shadow:0 0.75rem 2.5rem rgba(30,10,25,.3);
+  background:var(--surface); color:var(--text); box-shadow:0 0.75rem 2.5rem rgba(30,10,25,.3); overflow:hidden;
 }
 dialog::backdrop{ background:rgba(30,15,26,.5); }
 .dlg-in{ padding:1.125rem; display:flex; flex-direction:column; gap:0.75rem; max-height:calc(86vh - 2px); max-height:calc(86dvh - 2px); }
-dialog{ overflow:hidden; }
 .dlg-in > h2, .dlg-acts{ flex:none; }
 .dlg-mid{ position:relative; flex:1 1 auto; min-height:0; display:flex; }
 .dlg-scroll{ flex:1; min-width:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
@@ -343,7 +333,6 @@ html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
 .tcard .tc-h{ font-size:1.0625rem; } .tcard .tc-n{ font-size:0.9375rem; line-height:1.5; word-break:keep-all; overflow-wrap:break-word; }
 .tag{ display:inline-block; padding:0 0.375rem; border-radius:0.375rem; background:var(--soft); color:var(--plum); font-size:max(13px,0.8125rem); font-weight:600; }
 .back{ min-height:max(44px,2.75rem); padding:0; }
-.fillv > .back{ align-self:flex-start; }   /* 화면 아래로 버튼을 미는 레이아웃에서도 왼쪽에 붙여요 */
 .mnav.small{ background:none; padding:0; min-height:max(44px,2.75rem); }
 .mnav.small h2{ font-size:1.0625rem; }
 .btn.danger{ color:light-dark(#b3261e, #ffb4ab); }
@@ -410,12 +399,11 @@ html.veil body > .app, html.veil #dlg, html.veil #toast{ visibility:hidden; }
 .mvtable thead tr > th:first-child{ z-index:3; }
 .mvtable tbody tr:first-child > *{ border-top:0; }
 .mvtable tr > :first-child{ border-left:0; position:sticky; left:0; z-index:1; white-space:nowrap; font-weight:500; }
-.mvtable tbody th{ background:var(--surface); }
+.mvtable tbody th{ background:var(--surface); white-space:normal; }
 .mvtable .mvc{ display:block; width:max-content; max-width:11em; overflow-wrap:anywhere; }
 .mvtable .mvc .tag{ margin-left:0.25rem; }
 .mvtable .none{ color:var(--muted); }
 .mvtable .mvc.none{ white-space:nowrap; }
-.mvtable tbody th{ white-space:normal; }
 .mvtable tbody th .dlab{ display:inline-flex; flex-wrap:wrap; align-items:center; gap:0.25rem; min-width:min(6.5em, 26vw); max-width:28vw; }
 .mvtable tbody th .dlab > span{ white-space:nowrap; margin:0; }
 </style>
@@ -1049,7 +1037,6 @@ const ICONS = {
   plan: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
   off: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M10 14l4 4M14 14l-4 4"/>',
   people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17.5 14.6c2.4.2 3.7 1.8 4 4.4"/>',
-  cal: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
@@ -1092,9 +1079,7 @@ function frame(kind, top, mid, bot) {
   const inner = h('div', { class: 'fin' }, mid), sc = h('div', { class: 'fscroll' }, inner);
   const root = h('div', { class: 'frame f-' + kind });
   const { bar } = fadeBar(sc, inner, 'fbar', more => root.classList.toggle('more', more));
-  bot = bot.filter(Boolean);
-  if (bot.length) root.classList.add('hasbot');
-  root.append(h('div', { class: 'ftop' }, top), h('div', { class: 'fmid' }, sc, bar), bot.length ? h('div', { class: 'fbot bottom-act' }, bot) : '');
+  root.append(h('div', { class: 'ftop' }, top), h('div', { class: 'fmid' }, sc, bar), h('div', { class: 'fbot bottom-act' }, bot));
   return root;
 }
 // 지금 화면 크기에서 고정할 수 있는지 재요
@@ -2076,7 +2061,7 @@ function tourRect(q) {
   if (box) { const c = box.getBoundingClientRect(), a = Math.max(y1, c.top), b = Math.min(y2, c.bottom); if (b > a) { y1 = a; y2 = b; } }
   return n ? { left: x1, top: y1, right: x2, bottom: y2, width: x2 - x1, height: y2 - y1 } : null;
 }
-function tourOpen(manual) {
+function tourOpen() {
   if (tourEl || document.querySelector('.tour')) return;
   const all = tourSteps();
   let st = all, idx = 0, anim = 0;
@@ -2132,7 +2117,6 @@ function tourOpen(manual) {
   document.body.appendChild(root); tourEl = root;
   document.addEventListener('keydown', key, true); window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
   show(0, true); try { b.focus({ preventScroll: true }); } catch (z) { /* ignore */ }
-  void manual;
 }
 // 처음 설치하고 연 사람에게만 한 번 보여요. 이미 쓰던 사람(우리 팀이 있거나 로그인한 사람)에게는 띄우지 않아요
 function tourAuto() {
@@ -2144,11 +2128,11 @@ function tourAuto() {
     if (sync.user || R.teams.some(t => !t.sample)) { tourMark(); return; }
     if (locked || dlg.open || document.hidden || ui.nt || document.documentElement.classList.contains('veil')) { if (++tries < 400) setTimeout(tick, 300); return; }
     if (ui.tab !== 'plan') go('plan');
-    tourOpen(false);
+    tourOpen();
   };
   setTimeout(tick, 600);
 }
-function tourAgain() { closeDlg(); go('plan'); window.scrollTo(0, 0); setTimeout(() => tourOpen(true), 50); }
+function tourAgain() { closeDlg(); go('plan'); window.scrollTo(0, 0); setTimeout(() => tourOpen(), 50); }
 /* ---- 화면 스크롤 막대 (팝업 막대와 같은 모양) ---- */
 // 사람이 직접 넘길 때만 막대를 보여요 (탭을 옮기며 맨 위로 갈 때 같은 자동 스크롤에는 안 보여요)
 let userScrollT = 0;
@@ -2197,7 +2181,7 @@ function writeMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(meta)
 let meta = readMeta();
 let lastHash = hash(serRoot());
 if (freshState) { meta.base = lastHash; writeMeta(); }
-const sync = { user: null, status: 'off', ready: false, saving: false, again: false, timer: null, retry: null, signingIn: false, after: null, note: '', checkedAt: 0 };
+const sync = { user: null, status: 'off', ready: false, saving: false, timer: null, retry: null, signingIn: false, after: null, note: '', checkedAt: 0 };
 let storageErr = null;
 const localDirty = () => {
   const h = hash(serRoot());
@@ -2216,13 +2200,14 @@ function toast(msg) {
   toastT2 = setTimeout(() => { el.textContent = ''; }, TOAST_MS + 150);
 }
 function save() {
-  try { localStorage.setItem(KEY, serRoot()); storageErr = null; }
+  const json = serRoot();
+  try { localStorage.setItem(KEY, json); storageErr = null; }
   catch (e) { storageErr = e && (e.name === 'QuotaExceededError' || e.code === 22) ? 'quota' : 'blocked'; }
-  afterSave();
+  afterSave(json);
   return !storageErr;
 }
-function afterSave() {
-  const hh = hash(serRoot());
+function afterSave(json) {
+  const hh = hash(json);
   if (hh !== lastHash) { lastHash = hh; meta.changedAt = Date.now(); writeMeta(); }
   if (sync.user && sync.ready) { scheduleSave(); R.teams.forEach(t => Object.keys(t.polls).forEach(m => schedulePoll(t.id, m))); }
 }
@@ -2235,7 +2220,7 @@ function scheduleSave(ms) { clearTimeout(sync.timer); sync.timer = setTimeout(fl
 function setStatus(s) { sync.status = s; if (ui.tab) bgRender(); }
 async function flush() {
   if (!sync.user || !sync.ready || sync.deleting || sync.status === 'conflict') return;
-  if (sync.saving) { sync.again = true; return; }
+  if (sync.saving) return;
   const json = serRoot();
   if (hash(json) === meta.syncedHash && meta.uid === sync.user.uid) { if (sync.status !== 'saved') setStatus('saved'); return; }
   if (json.length > 850000) { sync.note = T('자료가 너무 커서 저장하지 못했어요.'); setStatus('error'); return; }
@@ -2293,7 +2278,7 @@ async function reconcile() {
       sync.ready = true; if (dirty) await flush(); else setStatus('saved');
     } else if (!dirty) {
       adopt(cloud);
-    } else { sync.cloudPeek = cloud; await openChoice(meta.uid === user.uid ? 'other' : 'first', cloud); return; }
+    } else { await openChoice(meta.uid === user.uid ? 'other' : 'first', cloud); return; }
   } catch (e) { sync.note = T('자료를 맞추지 못했어요.'); setStatus('error'); return; }
   sync.ready = true; if (sync.status !== 'offline' && sync.status !== 'error') setStatus('saved');
   ensureWatchers(); bgRender();
@@ -3164,7 +3149,7 @@ function linkSection() {
   sec.append(h('div', { style: 'margin-top:6px' }, h('label', { class: 'fld', style: 'font-weight:700', id: 'deadlineLbl', for: 'deadline', text: T('답장 마감 (선택)') }), pk.el, errBox('deadline')));
   if (dli) sec.append(h('p', { class: 'hint' + (dli.left <= 0 ? ' attn' : ''), id: 'dlstatus', style: 'margin:6px 0 0' }, dateEl(dlDate(st.deadline[month])), (dlTime(st.deadline[month]) ? ' ' + timeKo(dlTime(st.deadline[month])) : '') + ' · ' + dli.label));
   const done = st.members.filter(m => isAnswered(st, m.id, month)), un = st.members.filter(m => !isAnswered(st, m.id, month));
-  const countLines = () => [h('p', { style: 'margin-top:8px' + '', text: T('{total}명 중 {n}명 답했어요', { total: st.members.length, n: done.length }) }), un.length ? h('p', { class: 'hint attn', text: T('아직 안 한 사람: {names}', { names: un.map(m => m.name).join(', ') }) }) : h('p', { class: 'hint', text: T('모두 답했어요.') + ' ' + T('배정표 메뉴로 이동해서 역할에 맞는 팀원을 설정해 주세요.') })];
+  const countLines = () => [h('p', { style: 'margin-top:8px', text: T('{total}명 중 {n}명 답했어요', { total: st.members.length, n: done.length }) }), un.length ? h('p', { class: 'hint attn', text: T('아직 안 한 사람: {names}', { names: un.map(m => m.name).join(', ') }) }) : h('p', { class: 'hint', text: T('모두 답했어요.') + ' ' + T('배정표 메뉴로 이동해서 역할에 맞는 팀원을 설정해 주세요.') })];
   if (!p) {
     if (done.length) sec.append(...countLines());
     // 안내 문구와 링크 만들기 버튼은 한 묶음으로, 위 내용과는 두 배(8px → 16px) 띄워요
@@ -3587,7 +3572,7 @@ function askPromote(st, t) {
     tt.temps = tt.temps.filter(x => x.id !== tmp.id);
   });
   const go2 = () => {
-    const pe = peerNames(st, t.name).filter(x => true);
+    const pe = peerNames(st, t.name);
     if (!pe.length) { doIt(null); return; }
     openDlg(T('같은 사람인가요?'), h('p', { text: T('{team} {name} 님과 같은 사람인가요?', { team: pe[0].t.team.trim(), name: t.name }) }), [h('button', { class: 'btn ghost', fk: 'diffp', text: T('다른 사람이에요'), onclick: () => { closeDlg(); doIt(null); } }), h('button', { class: 'btn fill', fk: 'samep', text: T('같은 사람이에요'), onclick: () => { closeDlg(); doIt(pe[0].m.personId); } })]);
   };

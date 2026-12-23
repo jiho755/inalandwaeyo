@@ -13,6 +13,7 @@
 <meta property="og:description" content="안 되는 날을 고르고 배정 결과를 확인해요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preload" href="../vendor/firebase-member.js" as="script">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
 <style>
@@ -74,8 +75,6 @@ input[type=text]{
 }
 .names{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:12px; }
 .nm{ min-height:52px; padding:6px 12px; border-radius:12px; border:1px solid var(--line); background:var(--surface); cursor:pointer; text-align:left; display:flex; flex-direction:column; justify-content:center; font-weight:500; }
-.nm .t{ font-size:13px; font-weight:400; color:var(--muted); }
-.nm.done{ background:var(--soft); }
 .hint{ font-size:14px; color:var(--muted); }
 .hint.attn{ color:var(--acc-ink); }
 .err{ background:var(--acc-bg); color:var(--acc-ink); border-radius:10px; padding:8px 12px; font-size:14px; margin-top:10px; }
@@ -186,7 +185,6 @@ Object.assign(EN_DICT, {
   "아직 고른 날이 없어요": "No days chosen yet",
   "이름 다시 고르기": "Pick your name again",
   "{name} 님": "{name}",
-  "이 폰에는 보낸 답이 없어요. 다른 폰에서 보냈다면 다시 보내 주세요. 새 답으로 바뀌어요.": "Nothing was sent from this phone. If you sent it from another phone, send again. It will replace the old answer.",
   "안 되는 날을 눌러 주세요.": "Tap the days you can't make it.",
   "이 달에는 정해진 날짜가 없어요.": "No dates are set for this month.",
   "답을 보냈어요": "Answer sent",
@@ -284,17 +282,6 @@ const backend = (() => {
     }
   };
 })();
-
-/* ---------- ids ---------- */
-const ALNUM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-function randomAlnum(n) {
-  let out = '';
-  while (out.length < n) {
-    const b = crypto.getRandomValues(new Uint8Array(n * 2));
-    for (let i = 0; i < b.length && out.length < n; i++) if (b[i] < 248) out += ALNUM[b[i] % 62];
-  }
-  return out;
-}
 
 /* ---------- device memory (own answers per poll) ---------- */
 function readMine() { try { const t = localStorage.getItem(KEY); const o = t && JSON.parse(t); return o && typeof o === 'object' && o.polls ? o : { polls: {} }; } catch (e) { return { polls: {} }; } }
@@ -692,7 +679,7 @@ function render() {
   window.scrollTo(0, sy);
 }
 
-window.__member = { buildIcs, calendarModel, foldLine, getApp: () => app, randomAlnum };
+window.__member = { buildIcs, calendarModel, foldLine, getApp: () => app };
 boot();
 })();
 </script>
