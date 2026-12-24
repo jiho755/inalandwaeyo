@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 시작 화면과 로딩 화면의 달력 얼굴. 안드로이드 시작 화면은 아이콘을 지름 192dp 원으로 잘라서 보여 주기 때문에,
+     모서리까지 그 원 안에 들어오는 크기예요. 그림은 웹 로딩 화면(index.html 의 #splash)과 같아요. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="460.8"
+    android:viewportHeight="460.8">
+    <group
+        android:translateX="110.4"
+        android:translateY="107.4">
+        <path
+            android:fillColor="#ffffff"
+            android:pathData="M0,76a52,52 0,0 1,52 -52h136a52,52 0,0 1,52 52v118a52,52 0,0 1,-52 52h-136a52,52 0,0 1,-52 -52z" />
+        <path
+            android:fillColor="#ff6b57"
+            android:pathData="M0,88V76a52,52 0,0 1,52 -52h136a52,52 0,0 1,52 52v12z" />
+        <path
+            android:pathData="M63,10v34M177,10v34"
+            android:strokeWidth="20"
+            android:strokeColor="@color/splash_ink"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M51,122l32,22 -32,22M189,122l-32,22 32,22"
+            android:strokeWidth="17"
+            android:strokeColor="@color/splash_ink"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M100,198c7,-15 17,-12 22,0s16,13 22,-2"
+            android:strokeWidth="13"
+            android:strokeColor="@color/splash_ink"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

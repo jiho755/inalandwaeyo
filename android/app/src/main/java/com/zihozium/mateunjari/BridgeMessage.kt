@@ -17,8 +17,11 @@ sealed class BridgeRequest {
     /** 지문·얼굴 확인. action 은 "available"(쓸 수 있는지 묻기) 또는 "auth"(확인 창 띄우기). */
     data class Biometric(override val id: String, val action: String, val title: String, val cancel: String) : BridgeRequest()
 
-    /** 상태 표시줄 글자색을 앱 화면 모드에 맞춰요. mode 는 system, light, dark. */
-    data class Theme(override val id: String, val mode: String) : BridgeRequest()
+    /**
+     * 상태 표시줄 글자색과 그 자리의 바탕색을 앱 화면에 맞춰요. mode 는 system, light, dark.
+     * bg 는 "#rrggbb", lang 은 ko, en. 예전 웹은 보내지 않아서 없을 수 있어요.
+     */
+    data class Theme(override val id: String, val mode: String, val bg: String? = null, val lang: String? = null) : BridgeRequest()
 
     /** 답 알림을 받을 이 기기의 토큰. */
     data class PushToken(override val id: String) : BridgeRequest()
@@ -44,6 +47,7 @@ object BridgeMessage {
     /** shareImage 만 이만큼 긴 메시지를 받아요. JSON 이 base64 의 '/' 를 '\/' 로 쓰면 최대 두 배가 돼요. */
     const val MAX_IMAGE_RAW = (MAX_IMAGE_BYTES + 2) / 3 * 4 * 2 + 1_000
     private val idRe = Regex("^[A-Za-z0-9_-]{1,64}$")
+    private val colorRe = Regex("^#[0-9a-fA-F]{6}$")
     private val clientIdRe = Regex("^[A-Za-z0-9._-]{1,200}$")
 
     fun parse(raw: String?): ParseResult {
@@ -86,7 +90,11 @@ object BridgeMessage {
             }
             "theme" -> {
                 val m = o.opt("mode") as? String
-                if (m == "system" || m == "light" || m == "dark") ParseResult.Ok(BridgeRequest.Theme(id, m)) else ParseResult.Invalid(id)
+                if (m == "system" || m == "light" || m == "dark") {
+                    val bg = (o.opt("bg") as? String)?.takeIf { colorRe.matches(it) }
+                    val lang = (o.opt("lang") as? String)?.takeIf { it == "ko" || it == "en" }
+                    ParseResult.Ok(BridgeRequest.Theme(id, m, bg, lang))
+                } else ParseResult.Invalid(id)
             }
             "pushToken" -> ParseResult.Ok(BridgeRequest.PushToken(id))
             "pushPermission" -> ParseResult.Ok(BridgeRequest.PushPermission(id))

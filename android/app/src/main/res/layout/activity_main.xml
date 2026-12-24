@@ -1,51 +1,124 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/page_bg">
+    android:layout_height="match_parent">
 
-    <WebView
-        android:id="@+id/web"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
-
-    <LinearLayout
-        android:id="@+id/offline"
+    <FrameLayout
+        android:id="@+id/root"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/page_bg"
+        android:background="@color/page_bg">
+
+        <WebView
+            android:id="@+id/web"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <LinearLayout
+            android:id="@+id/offline"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/page_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="24dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="@string/offline_title"
+                android:textColor="@color/page_text"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="@string/offline_hint"
+                android:textColor="@color/page_text"
+                android:textSize="16sp" />
+
+            <Button
+                android:id="@+id/retry"
+                style="@style/Widget.Mateunjari.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="@string/offline_retry" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- 로딩 화면. 안드로이드 시작 화면과 바탕색·아이콘 자리(가운데 288dp)가 같아서 끊김 없이 이어져요.
+         상태 표시줄까지 덮으려고 여백을 받는 root 밖에 둬요. 움직임과 걷는 때는 StartCover.kt -->
+    <FrameLayout
+        android:id="@+id/cover"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/icon_bg"
         android:clickable="true"
         android:focusable="true"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="24dp"
         android:visibility="gone">
 
+        <ImageView
+            android:id="@+id/cover_icon"
+            android:layout_width="288dp"
+            android:layout_height="288dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no"
+            android:src="@drawable/splash_icon" />
+
         <TextView
+            android:id="@+id/cover_name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="center"
-            android:text="@string/offline_title"
-            android:textColor="@color/page_text"
-            android:textSize="20sp"
+            android:layout_gravity="center"
+            android:layout_marginTop="112dp"
+            android:text="@string/name_ko"
+            android:textColor="@color/splash_ink"
+            android:textSize="26sp"
             android:textStyle="bold" />
 
-        <TextView
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:text="@string/offline_hint"
-            android:textColor="@color/page_text"
-            android:textSize="16sp" />
+            android:layout_gravity="center"
+            android:layout_marginTop="158dp"
+            android:importantForAccessibility="noHideDescendants"
+            android:orientation="horizontal">
 
-        <Button
-            android:id="@+id/retry"
-            style="@style/Widget.Mateunjari.Button"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="@string/offline_retry" />
-    </LinearLayout>
+            <View
+                android:id="@+id/dot1"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
+                android:alpha="0.25"
+                android:background="@drawable/splash_dot" />
+
+            <View
+                android:id="@+id/dot2"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
+                android:alpha="0.25"
+                android:background="@drawable/splash_dot" />
+
+            <View
+                android:id="@+id/dot3"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
+                android:alpha="0.25"
+                android:background="@drawable/splash_dot" />
+        </LinearLayout>
+    </FrameLayout>
 </FrameLayout>

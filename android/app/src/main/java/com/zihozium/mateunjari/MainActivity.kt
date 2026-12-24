@@ -23,6 +23,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -32,6 +33,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
@@ -50,6 +52,9 @@ import java.io.File
 class MainActivity : AppCompatActivity() {
     private var webView: WebView? = null
     private lateinit var offline: View
+    private lateinit var root: View
+    private lateinit var cover: StartCover
+    private var darkPage = false
     private var pageLoaded = false
     private var mainFrameFailed = false
     private var rendererGone = false
@@ -64,12 +69,20 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        // 시작 화면은 움직임 없이 바로 걷어요. 바로 뒤에 똑같이 생긴 로딩 화면이 있어서 이어져 보여요.
+        // 걷을 때 막대 색과 화면 채우기가 기본값으로 돌아가서 다시 정해요
+        installSplashScreen().setOnExitAnimationListener {
+            it.remove()
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            paintBars()
+        }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         )
+        // 버튼 세 개짜리 내비게이션 막대 뒤에 안드로이드가 까는 흰 막을 꺼서, 막대 자리도 화면과 같은 색으로 보여요
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         setContentView(R.layout.activity_main)
         Push.createChannel(this)
         // 새로 열 때만 알림의 탭을 따라요. 화면을 되살리거나 최근 앱에서 다시 열 때는 따르지 않아요.
@@ -77,7 +90,14 @@ class MainActivity : AppCompatActivity() {
             startUrl = UrlPolicy.startUrl(intent.getStringExtra(Push.EXTRA_TAB), intent.getStringExtra(Push.EXTRA_POLL))
         }
 
-        val root = findViewById<View>(R.id.root)
+        root = findViewById(R.id.root)
+        darkPage = systemDark()
+        val lang = getSharedPreferences(PREFS, MODE_PRIVATE).getString("lang", null) ?: java.util.Locale.getDefault().language
+        findViewById<TextView>(R.id.cover_name).setText(if (lang == "en") R.string.name_en else R.string.name_ko)
+        // 화면을 되살릴 때(다크 모드 전환 등)는 웹이 그려질 때까지만 덮어요
+        cover = StartCover(findViewById(R.id.cover), if (savedInstanceState == null) StartCover.SHOW_MS else 0L) { paintBars() }
+        cover.start()
+        paintBars()
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or
@@ -102,7 +122,7 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val w = webView
-                if (w == null || !pageLoaded || offline.visibility == View.VISIBLE) {
+                if (w == null || !pageLoaded || cover.showing || offline.visibility == View.VISIBLE) {
                     leaveApp(this)
                     return
                 }
@@ -210,6 +230,13 @@ class MainActivity : AppCompatActivity() {
                 if (!mainFrameFailed) {
                     pageLoaded = true
                     offline.visibility = View.GONE
+                    // 지금 내용이 화면에 그려진 다음에 걷어요. 답이 늦어도 0.6초 뒤에는 걷어요
+                    if (cover.showing) {
+                        view.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+                            override fun onComplete(requestId: Long) = cover.pageReady()
+                        })
+                        view.postDelayed({ cover.pageReady() }, 600)
+                    }
                 }
             }
 
@@ -244,7 +271,10 @@ class MainActivity : AppCompatActivity() {
     /** 처음 불러오기에 실패했을 때만 안내 화면을 보여요. 이미 열린 화면은 그대로 둬요. */
     private fun showOfflineIfFirstLoad() {
         mainFrameFailed = true
-        if (!pageLoaded) offline.visibility = View.VISIBLE
+        if (!pageLoaded) {
+            offline.visibility = View.VISIBLE
+            cover.hide()
+        }
     }
 
     private fun handleNavigation(uri: Uri): Boolean {
@@ -299,7 +329,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 is BridgeRequest.Biometric -> handleBiometric(r, reply)
                 is BridgeRequest.Theme -> {
-                    applyTheme(r.mode)
+                    applyTheme(r)
                     reply.postMessage(BridgeMessage.okReply(r.id))
                 }
                 is BridgeRequest.PushToken -> Push.token(this) { token, reason ->
@@ -333,6 +363,7 @@ class MainActivity : AppCompatActivity() {
             reply.postMessage(BridgeMessage.failReply(r.id, "unavailable"))
             return
         }
+        cover.hide()   // 앱 잠금이 켜져 있으면 로딩 화면 위가 아니라 잠금 화면 위에서 물어봐요
         try {
             val executor = ContextCompat.getMainExecutor(this)
             val prompt = BiometricPrompt(this, executor, object : BiometricPrompt.AuthenticationCallback() {
@@ -363,19 +394,29 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** 앱의 화면 모드에 맞춰 상태 표시줄·내비게이션 막대의 아이콘 색을 정해요. */
-    private fun applyTheme(mode: String) {
-        val dark = when (mode) {
+    private fun systemDark(): Boolean =
+        (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    /** 웹의 화면 모드와 테마 색상에 맞춰 상태 표시줄·내비게이션 막대 자리의 바탕색과 아이콘 색을 정해요. */
+    private fun applyTheme(r: BridgeRequest.Theme) {
+        darkPage = when (r.mode) {
             "dark" -> true
             "light" -> false
-            else -> (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            else -> systemDark()
         }
+        r.lang?.let { getSharedPreferences(PREFS, MODE_PRIVATE).edit { putString("lang", it) } }
         runOnUiThread {
-            val c = WindowCompat.getInsetsController(window, window.decorView)
-            c.isAppearanceLightStatusBars = !dark
-            c.isAppearanceLightNavigationBars = !dark
+            r.bg?.let { root.setBackgroundColor(Color.parseColor(it)) }
+            paintBars()
         }
+    }
+
+    private fun paintBars() {
+        val dark = darkPage && !cover.showing   // 로딩 화면은 늘 밝은 하늘색이에요
+        val c = WindowCompat.getInsetsController(window, window.decorView)
+        c.isAppearanceLightStatusBars = !dark
+        c.isAppearanceLightNavigationBars = !dark
     }
 
     private fun copyText(text: String): Boolean = try {
@@ -433,6 +474,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         Push.onNewToken = null
+        cover.stop()
         webView?.let {
             (it.parent as? ViewGroup)?.removeView(it)
             it.destroy()
@@ -443,5 +485,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val STATE_WEB = "web"
+        private const val PREFS = "screen"
     }
 }
