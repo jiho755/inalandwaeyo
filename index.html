@@ -1519,7 +1519,7 @@ function dayCard(st, d) {
       slots.append(btn);
     });
     card.append(h('div', { class: 'role' }, h('div', { class: 'rn', text: r.name }), slots,
-      h('button', { class: 'icon-btn rrm', 'aria-label': T('{date} {role} 빼기', { date: labelD(d), role: r.name }), fk: 'rrm:' + d + ':' + r.id, onclick: () => askDropRole(d, r) }, icon('x'))));
+      h('button', { class: 'icon-btn rrm', 'aria-label': T('{date} {role} 삭제', { date: labelD(d), role: r.name }), fk: 'rrm:' + d + ':' + r.id, onclick: () => askDropRole(d, r) }, icon('x'))));
   });
   return card;
 }
@@ -1527,9 +1527,9 @@ function dayCard(st, d) {
 function askDropRole(d, r) {
   const st = state, names = getSlots(st, d, r).map(x => x.m == null ? null : nameOfId(st, x.m)).filter(Boolean);
   const go = () => commitSlots(s => { s.needBy[d] = Object.assign({}, s.needBy[d], { [r.id]: 0 }); }, null,
-    () => toast(T('이날 {role} 뺐어요. 인원 조정에서 다시 넣을 수 있어요.', { role: isEn() ? r.name : withEulReul(r.name) })));
+    () => toast(T('이날 {role} 삭제했어요. 인원 조정에서 다시 넣을 수 있어요.', { role: isEn() ? r.name : withEulReul(r.name) })));
   if (!names.length) { go(); return; }
-  confirmDlg(T('역할 빼기'), T('{date} {role} 빼면 {names}님 배정도 빠져요.', { date: labelD(d), role: isEn() ? r.name : withEulReul(r.name), names: names.join(isEn() ? ', ' : '님, ') }) + ' ' + T('뺄까요?'), T('빼기'), go, true);
+  confirmDlg(T('역할 삭제'), T('{date} {role} 삭제하면 {names}님 배정도 빠져요.', { date: labelD(d), role: isEn() ? r.name : withEulReul(r.name), names: names.join(isEn() ? ', ' : '님, ') }) + ' ' + T('삭제할까요?'), T('삭제'), go, true);
 }
 /* ---------- 한눈에 보기: 한 달 배정을 표로 보고 이미지로 저장해요 ---------- */
 function monthTable(st, month) {

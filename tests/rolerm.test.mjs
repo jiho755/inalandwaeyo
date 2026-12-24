@@ -39,10 +39,10 @@ for (const [w, scheme, font] of [[390, 'light', 'm'], [412, 'dark', 'x']]) {
   // 배정된 사람이 있으면 먼저 물어봐요. 취소하면 그대로
   await fk(L, `rrm:${t.d0}:${t.a}`).click(); await L.waitForSelector('dialog[open]');
   const msg = await L.locator('dialog[open]').innerText();
-  ok(msg.includes('역할 빼기') && msg.includes('최지호님 배정도 빠져요') && msg.includes('뺄까요?'), `${tag}: confirm names the assigned person`, msg);
+  ok(msg.includes('역할 삭제') && msg.includes('음향을 삭제하면 최지호님 배정도 빠져요. 삭제할까요?'), `${tag}: confirm names the assigned person`, msg);
   await L.locator('dialog[open] .btn', { hasText: '취소' }).click();
   ok(await until(async () => !(await L.locator('dialog[open]').count()) && (await L.locator('#daycard .role').count()) === 2), `${tag}: cancel keeps the role`);
-  await fk(L, `rrm:${t.d0}:${t.a}`).click(); await L.locator('dialog[open] .btn', { hasText: '빼기' }).click();
+  await fk(L, `rrm:${t.d0}:${t.a}`).click(); await L.locator('dialog[open] .btn', { hasText: '삭제' }).last().click();
   ok(await until(async () => (await L.locator('#daycard .role').count()) === 1), `${tag}: confirm removes the role`);
   // 인원 조정에서 다시 넣을 수 있어요
   await fk(L, 'need:' + t.d0).click(); await L.waitForSelector('dialog[open]');
