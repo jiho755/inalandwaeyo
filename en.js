@@ -241,6 +241,8 @@ window.ROTA_EN = {
   "팀 삭제": "Delete team",
   "팀원 삭제": "Delete member",
   "역할 삭제": "Delete role",
+  "날짜 삭제": "Delete date",
+  "{date} 삭제하면 {names}님 배정도 빠져요.": "Deleting {date} also removes {names}.",
   "새 팀": "New team",
   "삭제할까요?": "Delete it?",
   "임시 멤버 삭제": "Delete temporary member",

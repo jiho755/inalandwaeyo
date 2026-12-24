@@ -1486,9 +1486,12 @@ function removeDate(d) {
   });
 }
 // 달력 칸을 눌러 뺄 때: 배정된 사람이 있으면 먼저 물어봐요
+// 배정된 사람이 있는 날을 빼면 먼저 물어봐요 (역할 삭제 팝업과 같은 모양)
 function askDrop(d, run) {
-  if (!Object.values(state.plan[d] || {}).some(a => a.some(x => x && x.m != null))) return run();
-  confirmDlg(T('날짜 빼기'), T('이 날의 배정도 함께 지워져요.') + ' ' + T('되돌릴 수 없어요.') + ' ' + T('{date}을 뺄까요?', { date: labelD(d) }), T('빼기'), run, true);
+  const st = state, ids = [...new Set(Object.values(st.plan[d] || {}).flatMap(a => a.map(x => x && x.m).filter(m => m != null)))];
+  const names = ids.map(id => nameOfId(st, id)).filter(Boolean);
+  if (!ids.length) return run();
+  confirmDlg(T('날짜 삭제'), T('{date} 삭제하면 {names}님 배정도 빠져요.', { date: isEn() ? labelD(d) : withEulReul(labelD(d)), names: names.join(isEn() ? ', ' : '님, ') }) + ' ' + T('삭제할까요?'), T('삭제'), run, true);
 }
 
 // 일정 취합 › 모이는 날에서 정한 시간·장소 (정한 것만)
@@ -2379,7 +2382,8 @@ function writeMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(meta)
 let meta = readMeta();
 let lastHash = hash(serRoot());
 if (freshState) { meta.base = lastHash; writeMeta(); }
-const sync = { user: null, status: 'off', ready: false, saving: false, timer: null, retry: null, signingIn: false, after: null, note: '', checkedAt: 0 };
+// known: 로그인 상태를 한 번이라도 확인했는지 (확인 전에는 '구글로 로그인' 버튼을 그리지 않아 잠깐 보였다 사라지지 않게 해요)
+const sync = { user: null, status: 'off', ready: false, saving: false, timer: null, retry: null, signingIn: false, after: null, note: '', checkedAt: 0, known: false };
 let storageErr = null;
 const localDirty = () => {
   const h = hash(serRoot());
@@ -2600,7 +2604,8 @@ async function doLogout2() {
   render();
 }
 function startCloud() {
-  backend.onAuth(u => { sync.user = u && u.google ? u : null; if (u && !u.google) backend.signOut().catch(() => {}); if (sync.user) { reconcile(); syncPush(); askPushPermission(); } else { sync.ready = false; sync.status = 'off'; bgRender(); } });
+  setTimeout(() => { if (!sync.known) { sync.known = true; bgRender(); } }, 4000);   // 확인이 늦어져도 4초 뒤에는 버튼을 보여 줘요
+  backend.onAuth(u => { const first = !sync.known; sync.known = true; sync.user = u && u.google ? u : null; if (u && !u.google) backend.signOut().catch(() => {}); if (sync.user) { reconcile(); syncPush(); askPushPermission(); } else { sync.ready = false; sync.status = 'off'; bgRender(); } if (first && sync.user) bgRender(); });
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !sync.user || !sync.ready || Date.now() - sync.checkedAt < 20000) return;
@@ -3110,6 +3115,7 @@ function accountSection() {
   const sec = h('section', { class: 'sec first', style: 'margin-top:16px' }, h('h2', { text: T('계정') }));
   if (storageErr) sec.append(storageBanner());
   if (!backend.available) { sec.append(h('p', { class: 'hint attn', text: T('로그인 기능을 불러오지 못했어요. 지금은 이 폰에만 저장돼요.') })); return sec; }
+  if (!sync.user && !sync.known) { sec.append(h('div', { class: 'acct-wait', style: 'min-height:6rem', 'aria-busy': 'true' })); return sec; }
   if (!sync.user) {
     sec.append(h('p', { class: 'hint', text: T('로그인하면 자료가 계정에 저장되고, 링크로 팀원 답을 받을 수 있어요.') }),
       h('button', { class: 'btn fill wide', style: 'margin-top:8px', fk: 'signin', disabled: sync.signingIn ? true : null, text: sync.signingIn ? T('로그인 창을 열었어요') : T('구글로 로그인'), onclick: () => startSignIn() }));
