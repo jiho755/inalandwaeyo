@@ -123,6 +123,7 @@ for (const scheme of ['light', 'dark']) {
   await fk(p, 'monthview').click(); await p.waitForSelector('dialog[open]');
   const first = await p.locator('.mvtable tbody tr').first().locator('td').allInnerTexts();
   ok(first[1].split('\n').join() === '이도윤,빈자리 1' && first[2] === '빈자리 2' && first[4] === '–', scheme + ': S3 vacancy text', first);
+  ok(await p.evaluate(() => { const td = [...document.querySelectorAll('.mvtable tbody tr:first-child td')][4]; return td.classList.contains('dash') && getComputedStyle(td).textAlign === 'center' && ![...document.querySelectorAll('.mvtable td')].some(x => x.textContent.includes('빈자리') && getComputedStyle(x).textAlign === 'center'); }), scheme + ': only the – cells are centred');
   await p.screenshot({ path: '/tmp/fix2-dialog-' + scheme + '.png' });
   const r = await p.evaluate(() => {
     const w = document.querySelector('.mvwrap'), sc = w.parentElement, head = () => document.querySelector('.mvtable thead th:nth-child(2)'), corner = document.querySelector('.mvtable thead th');

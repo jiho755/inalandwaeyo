@@ -464,6 +464,7 @@ html.veil body > .app, html.veil #dlg, html.veil #toast{ visibility:hidden; }
 .mvtable .mvc .tag{ margin-left:0.25rem; }
 .mvtable .none{ color:var(--muted); }
 .mvtable .mvc.none{ white-space:nowrap; }
+.mvtable td.dash{ text-align:center; }   /* 그날 필요 없는 역할(–)은 가운데 */
 .mvtable tbody th .dlab{ display:inline-flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:0.25rem; min-width:min(6.5em, 26vw); max-width:28vw; }
 .mvtable tbody th .dlab > span{ white-space:nowrap; margin:0; }
 </style>
@@ -1543,7 +1544,7 @@ function openMonthView() {
   const table = h('table', { class: 'mvtable' },
     h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: T('날짜') }), t.roles.map(r => h('th', { scope: 'col' }, h('span', { class: 'mvc', text: r }))))),
     h('tbody', {}, t.rows.map(row => h('tr', {}, h('th', { scope: 'row' }, dateEl(row.d)),
-      row.cells.map(c => h('td', {}, c.names.map(x => h('span', { class: 'mvc' }, x.name, x.tmp ? h('span', { class: 'tag', text: T('임시') }) : null)),
+      row.cells.map(c => h('td', { class: !c.open && !c.names.length ? 'dash' : null }, c.names.map(x => h('span', { class: 'mvc' }, x.name, x.tmp ? h('span', { class: 'tag', text: T('임시') }) : null)),
         c.open ? h('span', { class: 'mvc none', text: T('빈자리 {n}', { n: c.open }) }) : c.names.length ? null : h('span', { class: 'none', text: '–' })))))));
   openDlg(T('한눈에 보기'), h('div', { class: 'mvbox' }, t.meta ? h('p', { class: 'hint mvmeta', text: t.meta }) : null, h('div', { class: 'mvwrap' }, table)), [
     h('button', { class: 'btn ghost', text: T('닫기'), onclick: closeDlg }),
@@ -1621,7 +1622,7 @@ function drawMonthImage(t) {
     c.fill();
     text(day, bx + 6, mid, SF, sun ? '#b3261e' : '#5b2a4e');
     let cx = PAD + cols[0];
-    body[ri].forEach((l, i) => { l.forEach((v, k) => text(v.s, cx + CX, mid + k * LH, BF, v.muted ? '#6a5864' : '#2b1b26')); cx += cols[i + 1]; });
+    body[ri].forEach((l, i) => { l.forEach((v, k) => text(v.s, v.s === '–' ? cx + (cols[i + 1] - width('–', BF)) / 2 : cx + CX, mid + k * LH, BF, v.muted ? '#6a5864' : '#2b1b26')); cx += cols[i + 1]; });
     y += rh[ri];
   });
   c.strokeStyle = '#e6dae1'; c.lineWidth = 1; c.beginPath();
