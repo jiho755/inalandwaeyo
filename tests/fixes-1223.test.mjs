@@ -1,11 +1,12 @@
 // 탐색 시험에서 나온 고침 모음: 적던 글 보존, 삭제 실패 창, 요일 적용 시점, 마감, 빈 팀, 문구·화면
-import { chromium, startServer, makeStore, device, ok, summary, createTeam, bulkAdd } from './harness.mjs';
+import { chromium, startServer, makeStore, device, ok, summary, createTeam, bulkAdd, openDay, openSheet, closeSheet } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(50); } return false; };
 const { srv, base } = await startServer();
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const U = { uid: 'u1', email: 'leader@example.com' };
-const tab = (p, t) => p.locator('nav button', { hasText: t }).click();
+const tab = async (p, t) => { await closeSheet(p); await p.locator('nav button', { hasText: t }).click(); };
+const sheetText = p => p.locator('#sheet').innerText();
 const main = p => p.locator('main').innerText();
 const fk = (p, k) => p.locator('[data-fk="' + k + '"]');
 const gs = p => p.evaluate(() => window.__rota.getState());
@@ -60,10 +61,10 @@ async function ime(p, cdp, steps, final) {
   ok(await until(() => p.evaluate(() => !window.__node.isConnected), 2000), 'the postponed render runs after composing');
   await calm(p);
   // 포커스를 옮기지 않고 칸이 접혀도(아이폰처럼) 적던 값은 저장돼요
-  await tab(p, '일정 취합'); if (!(await p.locator('#place').count())) await fk(p, 'gather').click();
+  await tab(p, '일정 취합'); await openSheet(p, 'gather');
   await p.locator('#place').click(); await slow(p, '접기전');
-  await fk(p, 'gather').evaluate(b => b.click()); await sleep(150);
-  ok((await gs(p)).place === '접기전', 'folding the section still saves the typed place', (await gs(p)).place);
+  await p.locator('#sheet button[data-fk=shclose]').evaluate(b => b.click()); await sleep(150);
+  ok((await gs(p)).place === '접기전', 'closing the sheet still saves the typed place', (await gs(p)).place);
   await toTeam(p);
   // 다른 팀으로 가면 적던 글이 따라가지 않아요
   await p.locator('#newMember').fill('남기면안됨');
@@ -78,11 +79,11 @@ async function ime(p, cdp, steps, final) {
   ok(await val(p, '#newMember') === '', 'typed text does not move to another team', await val(p, '#newMember'));
   await calm(p);
   // 장소, 여러 명(창), 이름 찾기
-  await tab(p, '일정 취합'); if (!(await p.locator('#place').count())) await fk(p, 'gather').click();
+  await tab(p, '일정 취합'); await openSheet(p, 'gather');
   await churn(p);
   await p.locator('#place').click(); await slow(p, '이층 회의실');
   ok(await val(p, '#place') === '이층 회의실', 'place survives', await val(p, '#place'));
-  await calm(p); await p.locator('h1').first().click();
+  await calm(p); await p.locator('#shTitle').click();
   ok((await gs(p)).place === '이층 회의실', 'place saved on leave', (await gs(p)).place);
   await toTeam(p);
   await churn(p);
@@ -102,7 +103,7 @@ async function ime(p, cdp, steps, final) {
   const { p, ctx, store } = await dev({ user: U });
   await createTeam(p, { name: '답팀', roles: ['접수'], members: ['가나', '다라'] });
   await tab(p, '일정 취합'); await fk(p, 'mklink').click(); await p.waitForSelector('dialog[open]'); await p.keyboard.press('Escape');
-  if (!(await p.locator('#place').count())) await fk(p, 'gather').click();
+  await openSheet(p, 'gather');
   await p.locator('#place').click(); await slow(p, '본관');
   const [pid] = [...store.docs.keys()].filter(k => /^polls\/[^/]+$/.test(k)).map(k => k.slice(6));
   const m = await device(browser, store); await m.page.goto(base + 'r/#' + pid); await m.page.waitForSelector('.nm');
@@ -152,15 +153,16 @@ for (const how of ['button', 'escape', 'backdrop', 'back']) {
   const jan = await dates('2027-01');
   await p.evaluate(() => { const s = window.__rota.getState(); s.published['2027-01'] = { assignments: {}, at: 1 }; });
   await fk(p, 'mnext').click(); await fk(p, 'mklink').click(); await p.waitForSelector('dialog[open]'); await p.keyboard.press('Escape');
-  if (!(await fk(p, 'wd:3').count())) await fk(p, 'gather').click();
+  await openSheet(p, 'gather');
   await fk(p, 'wd:3').click(); await fk(p, 'wd:0').click();
   ok(JSON.stringify(await dates('2027-01')) === JSON.stringify(jan), 'earlier month unchanged', await dates('2027-01'));
   ok((await dates('2027-02'))[0] === '2027-02-03' && (await dates('2027-03'))[0] === '2027-03-03', 'shown month and later use the new weekday', await dates('2027-02'));
   ok((await p.locator('#gsum').innerText()).startsWith('매주 수요일'), 'summary follows shown month');
   const pid = () => [...store.docs.keys()].find(k => /^polls\/[^/]+$/.test(k));
   ok(await until(() => (store.get(pid()).dates || [])[0] === '2027-02-03'), 'open link of the later month updates', store.get(pid()).dates);
-  await fk(p, 'mprev').click();
-  ok((await p.locator('#gsum').innerText()).startsWith('매주 일요일') && await fk(p, 'wd:0').getAttribute('aria-pressed') === 'true', 'earlier month shows old weekdays');
+  await closeSheet(p); await fk(p, 'mprev').click();
+  const sum = await p.locator('#gsum').innerText(); await openSheet(p, 'gather');
+  ok(sum.startsWith('매주 일요일') && await fk(p, 'wd:0').getAttribute('aria-pressed') === 'true', 'earlier month shows old weekdays');
   const r = await p.evaluate(() => { const s = JSON.parse(window.__rota.serRoot()).teams[0]; return [s.weekdays, s.wdFrom]; });
   ok(JSON.stringify(r) === JSON.stringify([[0], [{ from: '2027-02', days: [3] }]]), 'history stored', r);
   await p.reload(); await p.waitForSelector('nav button');
@@ -175,11 +177,11 @@ for (const vacant of [false, true]) {
   const { p, ctx } = await dev();
   await createTeam(p, { name: '안내팀', roles: ['접수'], members: ['가나'] });
   await p.evaluate(v => { const s = window.__rota.getState(), r = s.roles[0]; s.plan['2027-01-10'] = { [r.id]: [{ m: s.members[0].id, lock: false }] }; if (v) { r.need = 2; } }, vacant);
-  await tab(p, '일정 취합'); await fk(p, 'hand').click(); await p.locator('.dbtn', { hasText: '10' }).first().click();
-  const note = await main(p);
+  await tab(p, '일정 취합'); await openSheet(p, 'hand'); await p.locator('.dbtn', { hasText: '10' }).first().click();
+  const note = await sheetText(p);
   ok(vacant ? note.includes('이 날 자동으로 채우기를 눌러 주세요') : note.includes('! 표시가 있는 자리를 눌러 다른 팀원으로 바꿔 주세요') && !note.includes('자동으로 채우기'), 'note matches the screen, vacant=' + vacant, note);
-  await fk(p, 'goplan').click();
-  ok((await p.locator('#daycard h3').innerText()).includes('1월 10일') && (await fk(p, 'dayauto').count()) === (vacant ? 1 : 0), '배정표 opens that day; auto button only when vacant');
+  await fk(p, 'goplan').click(); await p.waitForSelector('#sheet.on #daycard');
+  ok((await p.locator('#shTitle').innerText()).includes('1월 10일') && (await fk(p, 'dayauto').count()) === (vacant ? 1 : 0), '배정표 opens that day; auto button only when vacant');
   await ctx.close();
 }
 
@@ -292,8 +294,9 @@ for (const [w, locale] of [[320, 'ko-KR'], [360, 'ko-KR'], [320, 'en-US']]) {
 {
   const { p, ctx } = await dev();
   await createTeam(p, { name: '빈역할', roles: ['접수'], members: ['가나'], allRoles: false });
-  await tab(p, '배정표'); await fk(p, 'dayauto').click();
-  ok((await main(p)).includes('맡을 수 있는 팀원이 없는 역할이 있어요. 팀 관리에서 팀원마다 역할을 골라 주세요.'), 'day auto explains');
+  await openDay(p); await fk(p, 'dayauto').click();
+  ok((await p.locator('#sheet .note.pn').innerText()).includes('맡을 수 있는 팀원이 없는 역할이 있어요. 팀 관리에서 팀원마다 역할을 골라 주세요.'), 'day auto explains');
+  await closeSheet(p);
   await p.evaluate(() => window.__rota.runAuto());
   ok((await main(p)).includes('맡을 수 있는 팀원이 없는 역할이 있어요.'), 'month auto explains');
   await ctx.close();
@@ -327,7 +330,7 @@ for (const [w, locale] of [[320, 'ko-KR'], [360, 'ko-KR'], [320, 'en-US']]) {
   const { p, ctx } = await dev({ w: 320, h: 640 });
   await createTeam(p, { name: '큰글자', roles: ['접수', '안내데스크', '촬영', '음향', '조명', '자막', '방송송출', '주차안내', '간식', '정리'], members: ['가나'] });
   await p.evaluate(() => window.__rota.setPref('font', 'x'));
-  await tab(p, '배정표'); await p.locator('[data-fk^="need:"]').click(); await p.waitForTimeout(200);
+  await openDay(p); await p.locator('#sheet [data-fk^="need:"]').click(); await p.waitForTimeout(200);
   const r = await p.evaluate(() => { const rows = [...document.querySelectorAll('.need-row')], sc = document.querySelector('.dlg-scroll'), l = document.querySelector('.need-list'), d = document.querySelector('#dlg').getBoundingClientRect(); return {
     one: rows.every(x => { const s = x.querySelector('.step').getBoundingClientRect(), n = x.querySelector('.nm').getBoundingClientRect(); return n.right <= s.left + 0.5 && s.top < n.bottom && s.bottom > n.top && s.right <= x.getBoundingClientRect().right + 0.5; }),
     names: rows.map(x => { const n = x.querySelector('.nm'); return [n.getBoundingClientRect().width, n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)]; }),

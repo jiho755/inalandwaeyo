@@ -1,13 +1,13 @@
 // 2026-12-24 고침 모음: 고른 날 고리, 대타 사유 비공개, 덧붙이는 말, 새 팀원 배지, 팀 삭제 알림, 문구(삭제·님·대타), 배정을 바로 바꿀 때의 대타 요청
 import fs from 'node:fs';
-import { chromium, startServer, makeStore, device, ok, summary, createTeam, bulkAdd } from './harness.mjs';
+import { chromium, startServer, makeStore, device, ok, summary, createTeam, bulkAdd, openDay, closeSheet } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await fn()) return true; } catch (e) { /* 다시 */ } await sleep(60); } return false; };
 const { srv, base } = await startServer();
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const U = { uid: 'u1', email: 'leader@example.com' }, V = { w: 390, h: 844 }, SHOT = '/tmp/f1224-';
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const nav = (p, t) => p.locator('nav button', { hasText: t }).click();
+const nav = async (p, t) => { await closeSheet(p); await p.locator('nav button', { hasText: t }).click(); };
 const fk = (p, k) => p.locator('[data-fk="' + k + '"]');
 const clip = p => p.evaluate(() => navigator.clipboard.readText());
 const dlgText = p => p.locator('dialog[open]').innerText();
@@ -134,7 +134,7 @@ async function request(t, p, i, reason, shot) {
 
   // 팀장이 배정을 바로 바꾸기: 취소하면 그대로
   const slot = (i, m) => L.evaluate(([d, r]) => window.__rota.getState().plan[d]?.[r]?.[0]?.m ?? null, [dates[i], t.sound]);
-  await fk(L, `cal:${d1}`).click(); await fk(L, `slot:${d1}:${t.sound}:0`).click(); await fk(L, 'cand:' + t.ids['현우']).click();
+  await openDay(L, d1); await fk(L, `slot:${d1}:${t.sound}:0`).click(); await fk(L, 'cand:' + t.ids['현우']).click();
   await L.waitForSelector('dialog[open] [data-fk=swdrop]');
   ok((await L.locator('#dlgTitle').innerText()) === '대타 확인' && (await L.locator('dialog[open] .dlg-scroll').innerText()).trim() === '민수님 대신 현우님이 맡는 게 맞을까요?' && (await L.locator('dialog[open] .dlg-acts button').allInnerTexts()).join() === '취소,확인', 'direct change dialog');
   await L.screenshot({ path: SHOT + 'direct-change.png' });
@@ -149,7 +149,7 @@ async function request(t, p, i, reason, shot) {
   ok(await until(async () => (await L.locator('#swapcard .swrow').count()) === 1) && !!t.doc('swaps', s0), 'only that request is removed');
 
   // 비우기, 인원 줄이기, 날짜 빼기, 팀원 삭제: 모두 먼저 물어요
-  await fk(L, `cal:${dates[0]}`).click();
+  await openDay(L, dates[0]);
   await fk(L, `slot:${dates[0]}:${t.sound}:0`).click(); await L.locator('dialog[open] button', { hasText: '비우기' }).click();
   ok((await dlgText(L)).includes('민수님의') && (await dlgText(L)).includes('자리를 바꾸는 게 맞을까요?'), 'clearing a slot asks'); await fk(L, 'swkeep').click(); await closed(L);
   await fk(L, 'need:' + dates[0]).click(); await fk(L, 'nd:' + t.sound).click();

@@ -1,4 +1,4 @@
-import { createTeam, addRole, closeDlg, setTeamName, syncStatus, chromium, startServer, makeStore, device, ok, summary, answerOne } from './harness.mjs';
+import { createTeam, addRole, closeDlg, setTeamName, syncStatus, chromium, startServer, makeStore, device, ok, summary, answerOne, openDay, closeSheet } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(40); } return false; };
 const { srv, base } = await startServer();
@@ -130,7 +130,7 @@ for (const w of [320, 360]) {
   await p.evaluate(() => { const R = window.__rota, s = R.getState(); s.month = '2026-12'; s.plan['2026-12-20'] = { [s.roles[0].id]: [{ m: s.members[0].id, lock: false }] }; s.needBy['2027-01-10'] = { [s.roles[0].id]: 5 }; s.month = '2027-01'; R.setRoot(R.getRoot()); });
   await tab(p, '배정표');
   const dates = await p.evaluate(() => window.__rota.monthDates(window.__rota.getState(), '2027-01'));
-  await p.locator('button[aria-label="1월 3일 인원 조정"]').click();
+  await openDay(p, '2027-01-03'); await p.locator('button[aria-label="1월 3일 인원 조정"]').click();
   for (let i = 0; i < 2; i++) await p.locator('dialog button[aria-label="자막 늘리기"]').click();
   await p.locator('dialog button[aria-label="카메라 늘리기"]').click();
   ok((await dlgText(p)).includes('5명'), 'dialog shows 3+2');
@@ -144,7 +144,7 @@ for (const w of [320, 360]) {
   ok(await p.evaluate(() => { const R = window.__rota, st = R.getState(); return R.getSlots(st, '2026-12-20', st.roles[0]).length === 1 && R.getSlots(st, '2026-12-20', st.roles[1]).length === 1 && R.getSlots(st, '2027-01-10', st.roles[0]).length === 3; }), 'earlier months keep their numbers (pinned), later months use the new default');
   ok((await p.locator('button[data-fk=undo]').count()) === 0 && c.includes('되돌릴 수 없어요'), 'no undo; the confirm says so');
   // 평소대로 stays
-  await p.locator('button[data-fk="cal:2027-01-10"]').click(); await p.locator('button[aria-label="1월 10일 인원 조정"]').click(); ok((await p.locator('dialog[open] button[data-fk=needreset]').count()) === 1, '평소대로 still there');
+  await openDay(p, '2027-01-10'); await p.locator('button[aria-label="1월 10일 인원 조정"]').click(); ok((await p.locator('dialog[open] button[data-fk=needreset]').count()) === 1, '평소대로 still there');
 }
 
 /* ===== 6. 링크 창과 링크 줄 (못 하는 날) ===== */
@@ -219,9 +219,9 @@ for (const w of [320, 360]) {
   await closeDlg(p);
   ok((await main(p)).includes('공유한 배정과 같아요') && (await p.locator('button[data-fk=republish]').count()) === 0, 'published card: 배정 결과를 공유해요, unchanged');
   // changed -> confirmation path, changed-people text
-  await p.locator('button.slot').first().click(); await p.locator('dialog[open] .cand[aria-pressed=false]').first().click();
+  await openDay(p); await p.locator('button.slot').first().click(); await p.locator('dialog[open] .cand[aria-pressed=false]').first().click();
   ok((await main(p)).includes('공유한 배정과 달라요') && (await p.locator('button[data-fk=republish]').count()) === 1, 'changed: card shows changed people and 바뀐 배정 다시 공유');
-  await answerOne(p); await p.locator('button[data-fk=share]').click();
+  await closeSheet(p); await answerOne(p); await p.locator('button[data-fk=share]').click();
   ok(await until(async () => { const d = await dlgText(p).catch(() => ''); return d.includes('그래도 공유할까요?') || d.includes('팀원이 링크에서 내 날짜를 볼 수 있어요'); }), 'changed: goes through the publish confirm / dialog');
   if ((await dlgText(p)).includes('그래도 공유할까요?')) await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click();
   ok(await until(async () => (await dlgText(p).catch(() => '')).includes('팀원이 링크에서 내 날짜를 볼 수 있어요')) && (await p.locator('dialog[open] .pre').innerText()).includes('배정이 바뀌었어요') && (await p.locator('dialog[open] .pre').innerText()).includes('바뀐 사람:'), 'changed: dialog text says 바뀌었어요 + 바뀐 사람');

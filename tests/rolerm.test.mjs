@@ -1,5 +1,5 @@
 // 배정표 날짜 카드: 그날 필요 없는 역할을 X로 빼기
-import { chromium, startServer, makeStore, device, ok, summary, createTeam } from './harness.mjs';
+import { chromium, startServer, makeStore, device, ok, summary, createTeam, openDay } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await fn()) return true; } catch (e) { /* 다시 */ } await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -7,7 +7,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 const U = { uid: 'u1', email: 'leader@example.com' };
 const fk = (p, k) => p.locator('[data-fk="' + k + '"]');
 const nav = (p, t) => p.locator('nav button', { hasText: t }).click();
-const box = l => l.evaluate(e => { const r = e.getBoundingClientRect(); return { cx: r.x + r.width / 2, cy: r.y + r.height / 2, right: r.right }; });
+const box = l => l.evaluate(e => { const r = e.getBoundingClientRect(); return { cx: r.x + r.width / 2, cy: r.y + r.height / 2, right: r.right, w: r.width }; });
 
 for (const [w, scheme, font] of [[390, 'light', 'm'], [412, 'dark', 'x']]) {
   const tag = `${w} ${scheme} ${font}`;
@@ -25,10 +25,16 @@ for (const [w, scheme, font] of [[390, 'light', 'm'], [412, 'dark', 'x']]) {
     return { d0: dates[0], a, b, c };
   });
   await nav(L, '일정 취합'); await nav(L, '배정표');
-  await fk(L, 'cal:' + t.d0).click(); await L.waitForSelector('#daycard');
-  // X가 역할 줄마다 있고, 날짜 빼기 X와 같은 세로줄
-  const dayX = await box(fk(L, 'rm:' + t.d0)), roleX = await box(fk(L, `rrm:${t.d0}:${t.c}`));
-  if (dayX.cx > w / 2) ok(Math.abs(dayX.cx - roleX.cx) <= 1, `${tag}: role X lines up with the date X`, [dayX, roleX]);
+  await openDay(L, t.d0);
+  // X가 역할 줄마다 있고, 시트 내용의 오른쪽 끝에서 배정 칸과 가운데를 맞춰요
+  const edge = await L.locator('#sheet .sh-in').evaluate(e => e.getBoundingClientRect().right - parseFloat(getComputedStyle(e).paddingRight));
+  for (const rid of [t.a, t.b, t.c]) {
+    const x = fk(L, `rrm:${t.d0}:${rid}`), roleX = await box(x), slot = await box(x.locator('xpath=..').locator('.slot').first());
+    // X 아이콘 버튼은 누르는 칸이 넓어 0.5rem 만큼 여백 쪽으로 나가요
+    const rem = await L.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+    ok(Math.abs(roleX.right - (edge + rem / 2)) <= 1 && slot.right <= roleX.right - roleX.w + 1, `${tag}: role X sits at the right edge of the sheet content`, [edge, rem, roleX, slot]);
+    ok(Math.abs(roleX.cy - slot.cy) <= 1, `${tag}: role X is vertically centred on the slot button`, [roleX, slot]);
+  }
   ok((await L.locator('#daycard .rrm').count()) === 3, `${tag}: one X per role row`);
   await L.screenshot({ path: `/tmp/rolerm-${w}-${scheme}-${font}.png` });
   // 아무도 없는 역할은 바로 빠지고 안내가 떠요

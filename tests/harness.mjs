@@ -221,8 +221,8 @@ export function makeStore() {
 
 /* ---------- 기기(브라우저 컨텍스트) 하나 ---------- */
 const FAKE = fs.readFileSync(new URL('./fakesdk.js', import.meta.url), 'utf8');
-export async function device(browser, store, { w = 360, h = 800, date = new Date(2026, 11, 17, 12), user = null, sdk = true, ua, colorScheme, tz, clock = false, locale = 'ko-KR', touch = false, tour = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale, timezoneId: tz, acceptDownloads: true, userAgent: ua, colorScheme, hasTouch: touch, isMobile: touch, permissions: [] });
+export async function device(browser, store, { w = 360, h = 800, date = new Date(2026, 11, 17, 12), user = null, sdk = true, ua, colorScheme, tz, clock = false, locale = 'ko-KR', touch = false, tour = false, motion = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale, timezoneId: tz, acceptDownloads: true, userAgent: ua, colorScheme, hasTouch: touch, isMobile: touch, permissions: [], reducedMotion: motion ? 'no-preference' : 'reduce' });   // 움직임은 그것을 보는 시험(motion: true)에서만 켜요
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   if (sdk) {
     await ctx.exposeBinding('__fbCall', (source, op, a) => store.handle(source, op, a));
@@ -251,11 +251,24 @@ export async function setTeamName(p, name, toSettings = false) {
   await p.locator('#teamName').fill(name); await p.locator('#teamName').blur();
   if (toSettings) await p.locator('nav button', { hasText: '설정' }).click();
 }
+/* 아래에서 올라오는 시트: 배정표의 날짜 상세, 모이는 날, 팀장이 직접 고치기, 날짜별로 못 하는 사람, 설정의 고르기 */
+export const sheetOpen = p => p.evaluate(() => { const s = document.getElementById('sheet'); return !s.hidden && s.classList.contains('on'); });
+export async function closeSheet(p) { if (await sheetOpen(p)) { await p.locator('#sheet button[data-fk=shclose]').click(); await p.waitForFunction(() => document.getElementById('sheet').hidden); } }
+// 배정표에서 날짜 상세 열기. d를 안 주면 오늘 이후 첫 모이는 날 (예전에 처음부터 펼쳐져 있던 날)
+export async function openDay(p, d) {
+  await closeSheet(p);
+  if ((await p.locator('nav button[aria-current=page]').getAttribute('data-tab')) !== 'plan') await p.locator('nav button[data-tab=plan]').click();
+  if (!d) d = await p.evaluate(() => { const R = window.__rota, s = R.getState(), l = R.monthDates(s, s.month), n = new Date(), t = [n.getFullYear(), String(n.getMonth() + 1).padStart(2, '0'), String(n.getDate()).padStart(2, '0')].join('-'); return l.find(x => x >= t) || l[0]; });
+  await p.locator('button[data-fk="cal:' + d + '"]').click(); await p.waitForSelector('#sheet.on #daycard');
+}
+export async function openSheet(p, fk) { await closeSheet(p); await p.locator('main button[data-fk="' + fk + '"]').click(); await p.waitForSelector('#sheet.on'); }
+
 export async function setGather(p, { start, end, place, days }) {
   await p.locator('nav button', { hasText: '일정 취합' }).click();
-  if (!(await p.locator('#tStart').count())) await p.locator('button[data-fk=gather]').click();
+  if (!(await p.locator('#tStart').count())) await openSheet(p, 'gather');
   if (start != null) await p.locator('#tStart').fill(start); if (end != null) await p.locator('#tEnd').fill(end);
   if (place != null) { await p.locator('#place').fill(place); await p.locator('#place').blur(); }
+  await closeSheet(p);
 }
 
 // 팀 추가 화면으로 팀 만들기 (reset=true: 예시 팀에서 '새로 시작'으로 들어가요)

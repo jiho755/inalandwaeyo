@@ -1,4 +1,4 @@
-import { createTeam, addRole, closeDlg, setTeamName, setGather, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary, answerOne } from './harness.mjs';
+import { createTeam, addRole, closeDlg, setTeamName, setGather, syncStatus, bulkAdd, openSheet, closeSheet, sheetOpen, chromium, startServer, makeStore, device, ok, summary, answerOne } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -9,7 +9,7 @@ const gs = p => p.evaluate(() => window.__rota.getState());
 const tab = (p, t) => p.locator('nav button', { hasText: t }).click();
 const main = p => p.locator('main').innerText();
 const keep = p => p.evaluate(() => JSON.stringify(window.__rota.getRoot()));
-const back = async (p, snap, reopen) => { await tab(p, '배정표'); await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), snap); await tab(p, '일정 취합'); if (reopen) await p.locator('button[data-fk=hand]').click(); };   // 되돌리기가 없어서 시험에서 직접 되돌려요
+const back = async (p, snap, reopen) => { await closeSheet(p); await tab(p, '배정표'); await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), snap); await tab(p, '일정 취합'); if (reopen) await openSheet(p, 'hand'); };   // 되돌리기가 없어서 시험에서 직접 되돌려요
 const NAMES = ['김서연', '이도윤', '박지우', '최민준', '정하은', '강현우', '윤서아', '조은우'];
 const stubClip = p => p.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); });
 const shot = async (p, n) => { await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + n + '.png', fullPage: true }); };
@@ -29,22 +29,22 @@ ok(t.indexOf('링크로 답 받기') >= 0 && t.indexOf('링크로 답 받기') <
 ok(!/카톡으로 받기|답장 붙여넣기|읽어 보기|적용하기|물어보기|답장 문구/.test(t) && (await lp.locator('main textarea').count()) === 0, 'removed sections are gone', [t.match(/카톡으로 받기|답장 붙여넣기|읽어 보기|적용하기|물어보기|답장 문구/), await lp.locator('main textarea').count()]);
 ok(await lp.evaluate(() => !('askText' in window.__rota) && !('parseReplies' in window.__rota)), 'askText / parseReplies not exported');
 ok((await lp.locator('button[data-fk=nudge]').count()) === 0, 'no nudge button without a link');
-ok((await lp.locator('.chip.mc').count()) === 0 && (await lp.locator('button[data-fk=hand]').getAttribute('aria-expanded')) === 'false', 'leader correction collapsed by default');
-ok(t.includes('링크를 못 여는 분이 있거나 답을 고쳐야 할 때 써요.'), 'hint under the collapsed button');
-const lbl = await lp.locator('button[data-fk=hand]').innerText();
-ok(lbl.trim() === '설정' && (await lp.locator('main h2', { hasText: '팀장이 직접 고치기' }).innerText()) === '팀장이 직접 고치기', 'header without count, button labelled 설정', lbl);
-await lp.locator('button[data-fk=hand]').click();
-ok((await lp.locator('.chip.mc').count()) === 8 && (await lp.locator('button[data-fk=hand]').getAttribute('aria-expanded')) === 'true', 'opens to the member grid');
+ok((await lp.locator('.chip.mc').count()) === 0 && !(await sheetOpen(lp)), 'leader correction closed by default');
+const lbl = await lp.locator('main button[data-fk=hand] .sl').innerText(), val = await lp.locator('main button[data-fk=hand] .sv').innerText();
+ok(lbl.trim() === '팀장이 직접 고치기' && val.trim() === '0/8명 답함' && (await lp.locator('main button[data-fk=hand] svg').count()) === 0, 'row: label, answered value, no arrow', [lbl, val]);
+await openSheet(lp, 'hand');
+ok((await lp.locator('#sheet').innerText()).includes('링크를 못 여는 분이 있거나 답을 고쳐야 할 때 써요.'), 'hint in the sheet');
+ok((await lp.locator('#sheet .chip.mc').count()) === 8 && await sheetOpen(lp), 'opens to the member grid');
 const r1 = await keep(lp);
 await lp.locator('.chip.mc', { hasText: '김서연' }).click(); await lp.locator('.dbtn').first().click();
 t = await main(lp);
 ok(/8명 중 1명 답했어요/.test(t) && t.includes('아직 안 한 사람: ') && !t.includes('아직 안 한 사람: 김서연'), 'no link: count + unanswered list once an answer exists');
-ok((await lp.locator('.chip.mc').count()) === 8, 'stays open after the action');
-ok((await lp.locator('button[data-fk=undo-off]').count()) === 0 && !/되돌리기|초기화/.test(await main(lp)), 'no undo/reset button on the off tab');
+ok((await lp.locator('.chip.mc').count()) === 8 && await sheetOpen(lp), 'stays open after the action');
+ok((await lp.locator('button[data-fk=undo-off]').count()) === 0 && !/되돌리기|초기화/.test(await main(lp) + await lp.locator('#sheet').innerText()), 'no undo/reset button on the off tab');
 await shot(lp, 'a-nolink-light');
 await back(lp, r1, true);
-await tab(lp, '배정표'); await tab(lp, '일정 취합');
-ok((await lp.locator('.chip.mc').count()) === 0, 'collapsed again after leaving the tab');
+await closeSheet(lp); await tab(lp, '배정표'); await tab(lp, '일정 취합');
+ok((await lp.locator('.chip.mc').count()) === 0 && !(await sheetOpen(lp)), 'collapsed again after leaving the tab');
 
 /* 2. 링크 열림 + 안 한 사람 */
 await lp.locator('#deadline').fill('2026-12-20');
@@ -78,7 +78,7 @@ for (const [dl, want] of [['2026-12-17', '오늘 오후 9시까지예요'], ['20
 await lp.locator('#deadline').fill('2026-12-20'); await lp.locator('#deadline').blur();
 await shot(lp, 'b-open-light');
 // leader correction while a link exists
-await lp.locator('button[data-fk=hand]').click();
+await openSheet(lp, 'hand');
 const r2 = await keep(lp);
 await lp.locator('.chip.mc', { hasText: '윤서아' }).click(); await lp.locator('button', { hasText: '다 돼요' }).last().click();
 ok(/8명 중 7명 답했어요/.test(await main(lp)), 'leader correction marks answered');
@@ -88,7 +88,7 @@ await lp.locator('.chip.mc', { hasText: '조은우' }).click(); await lp.locator
 t = await main(lp);
 ok(/8명 중 8명 답했어요/.test(t) && t.includes('모두 답했어요') && (await lp.locator('button[data-fk=nudge]').count()) === 0, 'all answered: no nudge button');
 ok(!t.includes('답 받는 중이에요') && !/\bnull\b/.test(t), 'all answered: no "답 받는 중이에요", no stray null', t.slice(0, 200));
-await lp.locator('button[data-fk=hand]').click(); await shot(lp, 'c-all-light');
+await closeSheet(lp); await shot(lp, 'c-all-light');
 
 /* 3. 확정 */
 await tab(lp, '배정표'); await lp.evaluate(() => window.__rota.runAuto());
@@ -105,7 +105,7 @@ ok(lp.errs.length === 0, 'no console errors', lp.errs);
 /* 4. 어두운 화면 */
 const D = await device(browser, store, { colorScheme: 'dark', user: { uid: 'u1', email: 'leader@example.com' } }); const dp = D.page;
 await dp.goto(base); await until(async () => (await dp.locator('.tsw .nm').innerText().catch(() => '')) === '운영팀', 12000); await sleep(500);
-await tab(dp, '일정 취합'); await dp.locator('button[data-fk=hand]').click(); await sleep(300);
+await tab(dp, '일정 취합'); await openSheet(dp, 'hand'); await sleep(300);
 await shot(dp, 'e-dark');
 const sw = await dp.evaluate(() => document.documentElement.scrollWidth); ok(sw <= 360, 'no horizontal scroll at 360', sw);
 srv.close(); await browser.close(); process.exit(summary() ? 1 : 0);

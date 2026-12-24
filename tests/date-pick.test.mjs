@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { chromium, startServer, makeStore, device, createTeam, ok, summary } from './harness.mjs';
+import { chromium, startServer, makeStore, device, createTeam, ok, summary, openDay, openSheet, closeSheet, sheetOpen } from './harness.mjs';
 const SHOT = '/home/claude/rota/shots14/';
 fs.mkdirSync(SHOT, { recursive: true });
 const { srv, base } = await startServer();
@@ -7,7 +7,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 const d = await device(browser, makeStore(), { w: 360, h: 800 }), p = d.page;
 await p.goto(base); await p.waitForSelector('.tsw');
 await createTeam(p, { name: '미디어팀', roles: ['자막'], members: ['김서연', '이도윤'] });
-const nav = t => p.locator('nav button', { hasText: t }).click();
+const nav = async t => { await closeSheet(p); await p.locator('nav button', { hasText: t }).click(); };
 const gs = () => p.evaluate(() => window.__rota.getState());
 const dates = () => p.evaluate(() => { const st = window.__rota.getState(); return window.__rota.monthDates(st, st.month); });
 const g = x => p.locator('button[data-fk="gd:2027-01-' + x + '"]');
@@ -17,7 +17,7 @@ const gsum = () => p.locator('#gsum').innerText();
 const dlgOpen = () => p.locator('dialog[open]').count();
 
 await nav('일정 취합');
-if (!(await p.locator('#gbody').count())) await p.locator('button[data-fk=gather]').click();
+await openSheet(p, 'gather');
 ok((await pressed()).join() === (await dates()).join() && (await dates()).length === 5, 'meeting dates are pressed');
 ok((await g('03').getAttribute('aria-label')) === '1월 3일 일요일 모이는 날' && (await g('14').getAttribute('aria-label')) === '1월 14일 목요일', 'cell names');
 const size = await p.evaluate(() => { const b = [...document.querySelectorAll('#gbody button.cal-d')].map(e => e.getBoundingClientRect()); return { w: Math.min(...b.map(r => r.width)), h: Math.min(...b.map(r => r.height)), over: document.documentElement.scrollWidth }; });
@@ -34,7 +34,7 @@ await p.screenshot({ path: SHOT + 'gather-open.png' });
 await nav('배정표');
 ok(!/모이는 날 아님/.test(await c('14').getAttribute('aria-label')), 'added date is in 배정표 calendar');
 await nav('일정 취합');
-if (!(await p.locator('#gbody').count())) await p.locator('button[data-fk=gather]').click();
+await openSheet(p, 'gather');
 await g('14').click();
 ok((await g('14').getAttribute('aria-pressed')) === 'false' && !(await dates()).includes('2027-01-14') && (await dlgOpen()) === 0, 'tap again removes it, no question when nobody assigned');
 await g('14').click();
@@ -53,36 +53,38 @@ await p.locator('button[data-fk="wd:0"]').click();
 
 // 배정표: 다시 누르기
 await nav('배정표');
-await c('14').click();
-ok((await p.locator('button[data-fk=addday]').count()) === 1 && !(await dates()).includes('2027-01-14'), 'first tap only selects');
-await c('14').click();
-ok((await dates()).includes('2027-01-14') && (await p.locator('#daycard h3').count()) === 1, 'second tap adds');
-await c('14').click();
-ok(!(await dates()).includes('2027-01-14') && (await dlgOpen()) === 0 && (await p.locator('button[data-fk=addday]').count()) === 1, 'third tap removes (nobody assigned)');
+const rm = x => p.locator('#sheet button[data-fk="rm:2027-01-' + x + '"]');
+const addDay = () => p.locator('#sheet button[data-fk=addday]').click();
+await c('14').click(); await p.waitForSelector('#sheet.on #daycard');
+ok((await p.locator('#sheet button[data-fk=addday]').count()) === 1 && !(await dates()).includes('2027-01-14'), 'tapping a free date only opens it');
+await addDay();
+ok((await dates()).includes('2027-01-14') && (await sheetOpen(p)) && (await rm('14').count()) === 1 && /1월 14일/.test(await p.locator('#shTitle').innerText()), '이 날 추가 adds and shows the day');
+await rm('14').click();
+ok(!(await dates()).includes('2027-01-14') && (await dlgOpen()) === 0 && !(await sheetOpen(p)), '날짜 삭제 removes and closes the sheet (nobody assigned)');
 ok((await p.locator('button[data-fk=undo]').count()) === 0, '배정표 has no undo button');
-await c('14').click();
+await openDay(p, '2027-01-14'); await addDay();
 
-await c('03').click();
-ok((await dates()).includes('2027-01-03'), 'first tap on a meeting date only selects');
+await openDay(p, '2027-01-03');
+ok((await dates()).includes('2027-01-03') && (await c('03').getAttribute('aria-pressed')) === 'true', 'tap on a meeting date only selects');
 await p.locator('button[data-fk=dayauto]').click();
 const people = async () => Object.values((await gs()).plan['2027-01-03'] || {}).flat().filter(x => x.m).length;
 const n = await people(); ok(n > 0, 'people assigned');
-await c('03').click();
+await rm('03').click();
 const txt = await p.locator('dialog[open]').innerText();
 ok((await p.locator('dialog[open] h2').innerText()) === '날짜 삭제' && /1월 3일을 삭제하면 .+님 배정도 빠져요\. 삭제할까요\?/.test(txt) && (await p.locator('dialog[open] button.red', { hasText: '삭제' }).count()) === 1, 'asks before removing assigned people', txt);
 await p.locator('dialog[open] button', { hasText: '취소' }).click();
 ok((await dates()).includes('2027-01-03') && (await people()) === n, 'cancel keeps the date');
-await c('03').click(); await p.locator('dialog[open] button.red', { hasText: '삭제' }).click();
+await rm('03').click(); await p.locator('dialog[open] button.red', { hasText: '삭제' }).click();
 ok(!(await dates()).includes('2027-01-03') && (await people()) === 0, 'confirm removes');
-await c('03').click();
-ok((await dates()).includes('2027-01-03') && (await people()) === 0, 'tap adds the removed date back, empty');
+await openDay(p, '2027-01-03'); await addDay();
+ok((await dates()).includes('2027-01-03') && (await people()) === 0, '이 날 추가 adds the removed date back, empty');
 await p.locator('button[data-fk=dayauto]').click();
 ok((await people()) === n, 'refilled');
 await p.screenshot({ path: SHOT + 'plan-after-toggles.png' });
 
 // 날짜 고르기에서도 배정된 날은 물어봐요
 await nav('일정 취합');
-if (!(await p.locator('#gbody').count())) await p.locator('button[data-fk=gather]').click();
+await openSheet(p, 'gather');
 await g('03').click();
 ok((await dlgOpen()) === 1 && (await dates()).includes('2027-01-03'), 'picker asks too');
 await p.locator('dialog[open] button', { hasText: '삭제' }).click();

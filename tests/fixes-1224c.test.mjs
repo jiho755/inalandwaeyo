@@ -1,13 +1,13 @@
 // 2026-12-24 세 번째 고침 모음: 내 일정 팝업, 시간·장소, 삭제 버튼, 필터 인원 수, 대타 확인, 글자 수 정렬, 비밀번호 점, 요청 취소 버튼
 import fs from 'node:fs';
-import { chromium, startServer, makeStore, device, ok, summary, createTeam } from './harness.mjs';
+import { chromium, startServer, makeStore, device, ok, summary, createTeam, openDay, closeSheet } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await fn()) return true; } catch (e) { /* 다시 */ } await sleep(60); } return false; };
 const { srv, base } = await startServer();
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const U = { uid: 'u1', email: 'leader@example.com' }, SHOT = '/tmp/f1224c-';
 const fk = (p, k) => p.locator('[data-fk="' + k + '"]');
-const nav = (p, t) => p.locator('nav button', { hasText: t }).click();
+const nav = async (p, t) => { await closeSheet(p); await p.locator('nav button', { hasText: t }).click(); };
 const rect = l => l.evaluate(e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; });
 const css = (l, k) => l.evaluate((e, k) => getComputedStyle(e)[k], k);
 const closed = p => until(async () => !(await p.locator('dialog[open]').count()));
@@ -42,9 +42,11 @@ async function run(w, scheme, font) {
   });
   await nav(L, '일정 취합'); await nav(L, '배정표');
 
-  // 3. 시간·장소
+  // 3. 시간·장소 (날짜 카드는 날짜를 누르면 올라오는 시트에 있어요)
+  await openDay(L);
   ok((await L.locator('#daycard .gmeta').innerText()) === META, `${tag}: time/place on the day card`);
   await shot(L, 'daycard'); await fits(L, 'plan');
+  await closeSheet(L); await fits(L, 'plan (sheet closed)');
   await fk(L, 'monthview').click(); await L.waitForSelector('dialog[open] .mvtable');
   ok((await L.locator('dialog[open] .mvmeta').innerText()) === META, `${tag}: time/place in the month dialog`);
   await shot(L, 'month');

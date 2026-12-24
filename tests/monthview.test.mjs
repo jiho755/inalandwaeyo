@@ -1,6 +1,6 @@
 // 한눈에 보기: 한 달 배정표 팝업, 이미지로 저장 (웹 내려받기, 앱 shareImage)
 import fs from 'node:fs';
-import { chromium, startServer, makeStore, device, createTeam, ok, summary } from './harness.mjs';
+import { chromium, startServer, makeStore, device, createTeam, ok, summary, openDay, closeSheet } from './harness.mjs';
 const { srv, base } = await startServer();
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'], env: { ...process.env, LANG: 'C.UTF-8' } });   // 한글 내려받기 파일 이름이 깨지지 않게
 const LONG = '남궁아름다운하늘별빛';
@@ -74,12 +74,12 @@ for (const mode of ['light', 'dark']) {
   const p = await open();
   const d0 = await p.evaluate(() => { const R = window.__rota, s = R.getState(); return R.monthDates(s, s.month)[0]; });
   const cell = async i => (await p.locator('.mvtable tbody tr').first().locator('td').nth(i).innerText()).trim();
-  await p.locator('button[data-fk="cal:' + d0 + '"]').click();
+  await openDay(p, d0);
   // 음향은 빈자리라 바로, 촬영은 최민준이 있어 물어보고 삭제돼요
   const rid = i => p.evaluate(i => window.__rota.getState().roles[i].id, i);
   await p.locator('button[data-fk="rrm:' + d0 + ':' + (await rid(4)) + '"]').click();
   await p.locator('button[data-fk="rrm:' + d0 + ':' + (await rid(2)) + '"]').click(); await p.locator('dialog[open] button.red').click();
-  await btn(p).click(); await p.waitForSelector('dialog[open] .mvtable');
+  await closeSheet(p); await btn(p).click(); await p.waitForSelector('dialog[open] .mvtable');
   ok(await cell(2) === '' && await cell(4) === '' && await cell(0) === LONG, 'deleted roles are blank that day', [await cell(2), await cell(4)]);
   ok(await p.locator('.mvtable thead th').count() === 6, 'columns stay while other dates use the role');
   await p.screenshot({ path: '/tmp/monthview-off.png' });

@@ -1,4 +1,4 @@
-import { closeDlg, createTeam, addRole, setTeamName, setGather, syncStatus, bulkAdd, chromium, startServer, makeStore, device, ok, summary, answerOne } from './harness.mjs';
+import { closeDlg, createTeam, addRole, setTeamName, setGather, syncStatus, bulkAdd, openDay, openSheet, closeSheet, chromium, startServer, makeStore, device, ok, summary, answerOne } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -87,8 +87,9 @@ ok(!busy.includes(dateBtns[1]) && !busy.includes(dateBtns[2]), 'auto assign avoi
 /* ===== 6. 팀장이 고친 것과 들어온 답 ===== */
 await tab(lp, '일정 취합');
 const m2id = st0.members.find(m => m.name === '이도윤').id, m3id = st0.members.find(m => m.name === '박지우').id;
-await lp.locator('button[data-fk="hand"]').click(); await lp.locator('.chip.mc', { hasText: '박지우' }).click(); await lp.locator(`button.dbtn[data-fk="off:${dateBtns[0]}"]`).click();
+await openSheet(lp, 'hand'); await lp.locator('.chip.mc', { hasText: '박지우' }).click(); await lp.locator(`button.dbtn[data-fk="off:${dateBtns[0]}"]`).click();
 ok(((await gs(lp)).off[m3id] || []).includes(dateBtns[0]), 'manual edit by leader');
+await closeSheet(lp);
 const M2 = await device(browser, store); const m2 = M2.page;
 await m2.goto(link); await m2.waitForSelector('.nm'); await m2.locator('.nm', { hasText: '이도윤' }).click(); await m2.waitForSelector('table.cal');
 await m2.locator(`[data-date="${dateBtns[3]}"]`).click(); await m2.click('#sendbtn'); await m2.waitForSelector('h1:has-text("답을 보냈어요")');
@@ -109,7 +110,9 @@ const mname = NAMES[pl2.members.findIndex(m => m.id === cm)];
 await m1.getByRole('button', { name: '다른 사람 이름으로 답하기' }).click();
 await m1.locator('.nm', { hasText: mname }).click(); await m1.waitForSelector('table.cal'); await m1.locator(`[data-date="${cd}"]`).click(); await m1.click('#sendbtn'); await m1.waitForSelector('h1:has-text("답을 보냈어요")');
 ok(await until(async () => (await lp.locator('main').innerText()).includes('겹치는 자리가 1곳 있어요')), 'conflict count at top of 배정표');
+await openDay(lp, cd);
 ok((await lp.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) === 1, 'warning on slot');
+await closeSheet(lp);
 await lp.evaluate(() => window.__rota.runAuto());
 ok(!(await lp.locator('main').innerText()).includes('겹치는 자리'), 're-run clears conflict');
 
@@ -178,11 +181,13 @@ ok((body.match(/BEGIN:VEVENT/g) || []).length === 1 && body.includes('SUMMARY:�
 await lp.bringToFront(); await click(lp, '닫기', 'dialog[open]').catch(() => {});
 await lp.waitForFunction(() => !document.querySelector('dialog[open]'));
 ok(!(await lp.locator('main').innerText()).includes('공유한 배정과 달라요. 바뀐'), 'no change banner right after publishing');
+await openDay(lp);
 const slotBtn = lp.locator('.slot').first(); await slotBtn.click();
 const cands = lp.locator('dialog[open] .cand'); const cn = await cands.count();
 let swapped = false;
 for (let i = 0; i < cn && !swapped; i++) { const t = await cands.nth(i).innerText(); const cur = await slotBtn.innerText(); if (!cur.includes(t.split('\n')[0])) { await cands.nth(i).click(); swapped = true; } }
 ok(swapped && (await lp.locator('main').innerText()).includes('공유한 배정과 달라요'), 'edit after confirm shows 공유한 배정과 달라요');
+await closeSheet(lp);
 const changedNames = await lp.evaluate(() => window.__rota.changedPeople('2027-01'));
 await click(lp, '바뀐 배정 다시 공유');
 await lp.waitForSelector('dialog[open]'); if ((await lp.locator('dialog[open]').innerText()).includes('그래도 공유할까요')) await lp.locator('dialog[open] button', { hasText: /^공유하기$/ }).click();

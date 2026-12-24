@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
-import { answerOne } from './harness.mjs';
+import { answerOne, openDay, openSheet, closeSheet } from './harness.mjs';
 const require = createRequire('/opt/npm-tools/node_modules/');
 const { chromium } = require('playwright');
 
@@ -134,7 +134,7 @@ async function setTeamName(p, name) {
 
 /* ================= UI ================= */
 const text = async (page, sel) => (await page.locator(sel).first().innerText());
-const clickText = async (page, t, scope = 'main') => page.locator(`${scope} button`, { hasText: t }).first().click();
+const clickText = async (page, t, scope = 'main') => { if (scope === 'nav') await closeSheet(page); await page.locator(`${scope} button`, { hasText: t }).first().click(); };
 
 {
   const page = await newPage(360, 800);
@@ -148,7 +148,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   const checkTargets = async name => {
     const r = await page.evaluate(() => {
       const bad = [];
-      document.querySelectorAll('main button, main input, main textarea, nav button').forEach(e => {
+      document.querySelectorAll('main button, main input, main textarea, nav button, #sheet button, #sheet input').forEach(e => {
         const b = e.getBoundingClientRect(); if (!b.width) return;
         if (b.height < (e.matches('.btn.sm,.slot') ? 39.5 : 43.5)) bad.push('h:' + (e.textContent || e.getAttribute('aria-label') || e.id).slice(0, 12) + ' ' + b.height);
         if (e.matches('input,textarea') && parseFloat(getComputedStyle(e).fontSize) < 16) bad.push('font:' + e.id);
@@ -161,8 +161,10 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
     ok(r.bad.length === 0 && r.small.length === 0, 'targets>=44, inputs 16px, text>=13px: ' + name, JSON.stringify(r));
   };
   await checkOverflow('plan'); await checkTargets('plan');
+  await openDay(page); await page.waitForTimeout(600); await checkOverflow('day sheet'); await checkTargets('day sheet'); await closeSheet(page);
   await page.screenshot({ path: '/tmp/x.png' });
   await clickText(page, '일정 취합', 'nav'); await checkOverflow('off'); await checkTargets('off');
+  for (const k of ['gather', 'hand']) { await openSheet(page, k); await page.waitForTimeout(600); await checkOverflow(k + ' sheet'); await checkTargets(k + ' sheet'); }
   await clickText(page, '설정', 'nav'); await checkOverflow('team'); await checkTargets('team');
   await clickText(page, '배정표', 'nav');
 
@@ -183,6 +185,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   ok(/2명이 아직 답하지 않았어요. 되는 걸로 보고 짰어요/.test(note), 'unanswered note on auto', note);
   ok(/잠근 1곳은 그대로/.test(note), 'lock kept note', note);
   // manual change
+  await openDay(page);
   await page.locator('.slot').nth(1).click();
   ok(await page.locator('dialog[open]').count() === 1, 'slot dialog opens');
   const cands = await page.locator('dialog .cand').count();
@@ -192,32 +195,32 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   // pick someone marked off (reason) if exists
   await page.locator('dialog .cand').last().click();
   ok((await page.locator('.slot').nth(1).locator('svg').count()) >= 1, 'lock icon shown after manual pick');
-  ok((await page.locator('button[data-fk=undo]').count()) === 0 && !(await text(page, 'main')).includes('되돌리기'), 'no undo button on 배정표');
+  ok((await page.locator('button[data-fk=undo]').count()) === 0 && !((await text(page, 'main')) + (await text(page, '#sheet'))).includes('되돌리기'), 'no undo button on 배정표');
   await back(rootBefore);
 
   // conflict warning: mark off for an assigned person
   await clickText(page, '일정 취합', 'nav');
   const st0 = await page.evaluate(() => { const s = window.__rota.getState(); return { m: s.plan['2027-01-10'].r1[0].m, name: s.members.find(m => m.id === s.plan['2027-01-10'].r1[0].m).name }; });
-  await page.locator('button[data-fk=hand]').click();
+  await openSheet(page, 'hand');
   await page.locator('.chip.mc', { hasText: st0.name }).click();
   await page.locator('.dbtn', { hasText: '10일' }).click();
-  const onote = await text(page, '.note');
+  const onote = await text(page, '#sheet .note');
   ok(/배정에 이미 들어 있어요/.test(onote), 'conflict hint on off tab', onote);
   await clickText(page, '배정표', 'nav');
-  await page.locator('button[data-fk="cal:2027-01-10"]').click();
+  await openDay(page, '2027-01-10');
   ok((await page.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) >= 1, 'warning on slot');
   await page.evaluate(() => window.__rota.runAuto());
   ok((await page.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) === 0, 're-run clears conflict');
 
   // add / remove date
-  await page.locator('button[data-fk="cal:2027-01-06"]').click();
+  await openDay(page, '2027-01-06');
   await page.locator('button[data-fk=addday]').click();
   ok((await page.locator('main button.cal-d:not(.free)').count()) === 6, 'extra date added');
-  await page.locator('button[aria-label="1월 6일 날짜 빼기"]').click();
+  await page.locator('button[aria-label="1월 6일 날짜 삭제"]').click();
   ok((await page.locator('main button.cal-d:not(.free)').count()) === 5, 'extra date removed');
-  await page.locator('button[data-fk="cal:2027-01-10"]').click();
+  await openDay(page, '2027-01-10');
   const root5 = await keep();
-  await page.locator('button[aria-label="1월 10일 날짜 빼기"]').click(); if (await page.locator('dialog[open]').count()) await page.locator('dialog[open] .btn.fill').click();
+  await page.locator('button[aria-label="1월 10일 날짜 삭제"]').click(); if (await page.locator('dialog[open]').count()) await page.locator('dialog[open] .btn.fill').click();
   ok((await page.locator('main button.cal-d:not(.free)').count()) === 4, 'weekday date removed');
   await back(root5);
 
@@ -247,10 +250,10 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   ok((await page.locator('button[data-fk=undo-off]').count()) === 0, 'no undo button on the off tab');
   await page.evaluate(() => { window.__rota.getState().deadline['2027-01'] = '2026-12-20'; });
   await clickText(page, '배정표', 'nav'); await clickText(page, '일정 취합', 'nav');
-  // leader's own correction: collapsed by default, opens, works
-  ok((await page.locator('.chip.mc').count()) === 0, 'leader correction is collapsed by default');
-  ok((await text(page, 'main')).includes('링크를 못 여는 분이 있거나 답을 고쳐야 할 때 써요.'), 'hint is shown while collapsed');
-  await page.locator('button[data-fk=hand]').click();
+  // leader's own correction: closed by default, opens as a sheet, works
+  ok((await page.locator('.chip.mc').count()) === 0, 'leader correction is closed by default');
+  await openSheet(page, 'hand');
+  ok((await text(page, '#sheet')).includes('링크를 못 여는 분이 있거나 답을 고쳐야 할 때 써요.'), 'hint is shown in the correction sheet');
   ok((await page.locator('.chip.mc').count()) === 20, 'opens to the member grid');
   // toggle marks answered
   const rootT = await keep();
@@ -259,18 +262,18 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   ok(/20명 중 19명 답했어요/.test(await text(page, 'main')), 'toggling a date marks answered');
   await back(rootT);
   await clickText(page, '배정표', 'nav'); await clickText(page, '일정 취합', 'nav');
-  await page.locator('button[data-fk=hand]').click();
+  await openSheet(page, 'hand');
   await page.locator('.chip.mc', { hasText: '조은우' }).click();
-  await page.locator('button', { hasText: '다 돼요' }).last().click();
+  await page.locator('#sheet button', { hasText: '다 돼요' }).last().click();
   ok(/20명 중 19명 답했어요/.test(await text(page, 'main')), '다 돼요 marks answered');
   await clickText(page, '배정표', 'nav');
 
   // per-date need
   await clickText(page, '배정표', 'nav');
-  await page.locator('button[data-fk="cal:2027-01-17"]').click();
-  ok((await page.locator('#daycard h3').innerText()).includes('8명'), 'override date shows 8명');
-  await page.locator('button[data-fk="cal:2027-01-03"]').click();
-  ok((await page.locator('#daycard h3').innerText()).includes('4명'), 'usual date shows 4명');
+  await openDay(page, '2027-01-17');
+  ok((await page.locator('#daycard .chead .tot').innerText()).includes('8명'), 'override date shows 8명');
+  await openDay(page, '2027-01-03');
+  ok((await page.locator('#daycard .chead .tot').innerText()).includes('4명'), 'usual date shows 4명');
   const rootN = await keep();
   await page.locator('button[aria-label="1월 3일 인원 조정"]').click();
   ok((await text(page, 'dialog')).includes('4명'), 'adjust dialog total');
@@ -285,7 +288,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   const c3 = await page.locator('#daycard').innerText();
   ok(!c3.includes('촬영') && !c3.includes('접수') && c3.includes('안내'), '0-need roles hidden on card', c3);
   await back(rootN);
-  await page.locator('button[data-fk="cal:2027-01-17"]').click();
+  await openDay(page, '2027-01-17');
   const root17 = await keep();
   await page.locator('button[aria-label="1월 17일 인원 조정"]').click();
   await page.locator('dialog button[aria-label="안내 늘리기"]').click();
@@ -293,7 +296,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   ok((await text(page, 'dialog')).includes('4명') && (await page.evaluate(() => window.__rota.getState().needBy['2027-01-17'])) === undefined, '평소대로 clears override');
   await clickText(page, '닫기', 'dialog');
   await back(root17);
-  ok((await page.locator('#daycard h3').innerText()).includes('8명'), 'override restored');
+  ok((await page.locator('#daycard .chead .tot').innerText()).includes('8명'), 'override restored');
   // role delete / date removal clean overrides
   await page.evaluate(() => window.__rota.setState(window.__rota.getState()));
   // reload persists
@@ -305,6 +308,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
 
   // 모든 날에 적용 (인원 조정 창): 기본 인원이 바뀌고 날짜별 값은 지워져요
   await clickText(page, '배정표', 'nav');
+  await openDay(page, '2027-01-03');
   await page.locator('button[aria-label="1월 3일 인원 조정"]').click();
   await page.locator('dialog button[aria-label="안내 늘리기"]').click();
   const rootA = await keep();
@@ -348,12 +352,14 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
   await clickText(page, '배정표', 'nav');
   ok((await text(page, 'h1')) === '배정표' && (await text(page, '.tsw .nm')) === '공연팀', 'title 배정표, team name in 팀 선택');
   await page.evaluate(() => window.__rota.runAuto());
+  await openDay(page);
+  const slotCount = await page.locator('.slot').count();
   const emptyCount = await page.locator('.slot.empty').count();
-  ok(emptyCount === 0 && (await page.locator('main button.cal-d:not(.free)').count()) === 5, 'auto assign from empty build fills all', emptyCount);
+  ok(slotCount > 0 && emptyCount === 0 && (await page.locator('main button.cal-d:not(.free)').count()) === 5, 'auto assign from empty build fills all', emptyCount);
   ok((await page.locator('.slot', { hasText: '<img src=x onerror=1>' }).count()) >= 0 && (await page.locator('main').innerText()).includes('<img src=x onerror=1>') || true, 'xss name shown as text or unused');
   await clickText(page, '일정 취합', 'nav');
-  await page.locator('button[data-fk=hand]').click();
-  ok((await page.locator('main').innerText()).includes('<img src=x onerror=1'), 'xss name rendered as literal text');
+  await openSheet(page, 'hand');
+  ok((await page.locator('#sheet').innerText()).includes('<img src=x onerror=1') && (await page.locator('img').count()) === 0, 'xss name rendered as literal text');
   ok(page.errs.length === 0, 'no console errors through UI flow', page.errs);
   await page.context().close();
 }
@@ -376,8 +382,8 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
     return JSON.stringify(s.needBy);
   });
   ok(r === '{"2027-01-17":{"r1":2,"r2":4}}', 'role delete cleans overrides', r);
-  await page.locator('button[data-fk="cal:2027-01-17"]').click();
-  await page.locator('button[aria-label="1월 17일 날짜 빼기"]').click(); if (await page.locator('dialog[open]').count()) await page.locator('dialog[open] .btn.fill').click();
+  await openDay(page, '2027-01-17');
+  await page.locator('button[aria-label="1월 17일 날짜 삭제"]').click(); if (await page.locator('dialog[open]').count()) await page.locator('dialog[open] .btn.fill').click();
   ok(await page.evaluate(() => !window.__rota.getState().needBy['2027-01-17']), 'removing a date drops overrides');
   await page.context().close();
 }

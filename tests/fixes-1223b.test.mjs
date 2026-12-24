@@ -1,12 +1,12 @@
 // N1~N4, 한눈에 보기 S1~S5: 날짜·시간 칸 입력 보존, 누른 버튼 안 먹히기, 요일 고정, 표 머리글, 빈자리, 두 번 누르기, 영어 예시
 import fs from 'node:fs';
-import { chromium, startServer, makeStore, device, ok, summary, createTeam } from './harness.mjs';
+import { chromium, startServer, makeStore, device, ok, summary, createTeam, openSheet, closeSheet } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const { srv, base } = await startServer();
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'], env: { ...process.env, LANG: 'C.UTF-8' } });
 const gs = p => p.evaluate(() => window.__rota.getState());
 const fk = (p, k) => p.locator('[data-fk="' + k + '"]');
-const tab = (p, k) => p.locator('nav button[data-tab=' + k + ']').click();
+const tab = async (p, k) => { await closeSheet(p); await p.locator('nav button[data-tab=' + k + ']').click(); };
 const HANGUL = /[가-힣]/;
 async function dev(o = {}, font) {
   const d = await device(browser, makeStore(), o);
@@ -18,7 +18,7 @@ async function gather(o) {
   const { page: p, ctx } = await dev(o);
   await createTeam(p, { name: '입력팀', roles: ['접수'], members: ['가나'] });
   await tab(p, 'off');
-  if (!(await p.locator('#tStart').count())) await fk(p, 'gather').click();
+  await openSheet(p, 'gather');
   return { p, ctx };
 }
 const saved = p => p.evaluate(() => window.__rota.setStatus('saved'));
@@ -36,24 +36,25 @@ const hourField = (p, sel) => p.locator(sel).focus();
   ok(await p.evaluate(() => window.__node.isConnected), 'N1: no background re-render while typing a time');
   await keys(p, '30a');
   ok(await p.locator('#tStart').inputValue() === '07:30', 'N1: 07:30 typed into empty field survives setStatus', await p.locator('#tStart').inputValue());
-  await p.locator('h1').first().click(); await sleep(100);
+  await p.locator('#shTitle').click(); await sleep(100);
   ok(await p.locator('#tStart').inputValue() === '07:30' && await p.evaluate(() => !window.__node.isConnected), 'N1: queued render runs after leaving the field');
 
-  await p.locator('#tStart').fill('10:00'); await p.locator('#tEnd').fill('12:00'); await p.locator('h1').first().click(); await sleep(100);
+  await p.locator('#tStart').fill('10:00'); await p.locator('#tEnd').fill('12:00'); await p.locator('#shTitle').click(); await sleep(100);
   ok((await gs(p)).time.start === '10:00', 'N4: setup 10:00');
   await hourField(p, '#tStart');
   await p.evaluate(() => { window.__node = document.querySelector('#tStart'); });
   await keys(p, '0745');
   ok((await gs(p)).time.start === '07:45', 'N4: typed 0745 over 10:00 is saved as 07:45', (await gs(p)).time);
   ok(await p.evaluate(() => window.__node.isConnected && document.activeElement === window.__node), 'N4: no re-render while focused');
-  await p.keyboard.press('Tab'); await p.keyboard.press('Tab'); await p.locator('h1').first().click(); await sleep(150);
+  await p.keyboard.press('Tab'); await p.keyboard.press('Tab'); await p.locator('#shTitle').click(); await sleep(150);
   ok((await p.locator('#gsum').innerText()).includes('07:45–12:00'), 'N4: summary updates after blur', await p.locator('#gsum').innerText());
 
   // 고르기 창처럼 키를 누르지 않고 바뀌면 바로 저장하고 바로 그려요
   await p.locator('#tStart').fill('08:00'); await sleep(50);
   ok((await gs(p)).time.start === '08:00' && (await p.locator('#gsum').innerText()).includes('08:00'), 'N4: picker-style change saves and shows at once');
 
-  /* N1 날짜 */
+  /* N1 날짜 (마감 칸은 시트 밖, 화면에 있어요) */
+  await closeSheet(p);
   await p.locator('#deadline').focus();
   await keys(p, '01'); await saved(p); await keys(p, '15'); await saved(p); await keys(p, '202'); await saved(p); await keys(p, '7'); await saved(p);
   ok(await p.locator('#deadline').inputValue() === '2027-01-15', 'N1: typed date survives setStatus', await p.locator('#deadline').inputValue());
@@ -76,8 +77,12 @@ for (const touch of [false, true]) {
   await type('회의실'); await press(fk(p, 'wd:3')); await sleep(150);
   ok(await fk(p, 'wd:3').getAttribute('aria-pressed') !== before && (await gs(p)).place === '회의실', mode + ': N3 weekday chip toggles and place saved', [(await gs(p)).place, await fk(p, 'wd:3').getAttribute('aria-pressed')]);
   const m = (await gs(p)).month;
-  await type('소망실'); await press(fk(p, 'mnext')); await sleep(150);
+  // 시트가 열려 있으면 달 넘기기는 못 눌러요: 적던 칸에서 X를 한 번 눌러 닫고 저장한 뒤 다음 달을 눌러요
+  await type('소망실'); await press(fk(p, 'shclose')); await p.waitForFunction(() => document.getElementById('sheet').hidden);
+  ok((await gs(p)).place === '소망실', mode + ': N3 X works at once while typing and place saved', (await gs(p)).place);
+  await press(fk(p, 'mnext')); await sleep(150);
   ok((await gs(p)).month !== m && (await gs(p)).place === '소망실', mode + ': N3 next month works and place saved', [(await gs(p)).month, (await gs(p)).place]);
+  await openSheet(p, 'gather');
   // 시간 칸에 적다가 버튼을 눌러도 한 번에 눌려요
   await p.locator('#tStart').fill('10:00'); await p.locator('#tEnd').fill('12:00');
   await hourField(p, '#tStart'); await keys(p, '09');
@@ -93,12 +98,12 @@ for (const touch of [false, true]) {
 /* N2 */
 {
   const { p } = await gather();
-  const goMonth = async want => { for (let i = 0; i < 12 && (await gs(p)).month !== want; i++) await fk(p, (await gs(p)).month < want ? 'mnext' : 'mprev').click(); };
-  await goMonth('2027-03'); await fk(p, 'wd:3').click(); await fk(p, 'wd:3').click();
+  const goMonth = async want => { await closeSheet(p); for (let i = 0; i < 12 && (await gs(p)).month !== want; i++) await fk(p, (await gs(p)).month < want ? 'mnext' : 'mprev').click(); };
+  await goMonth('2027-03'); await openSheet(p, 'gather'); await fk(p, 'wd:3').click(); await fk(p, 'wd:3').click();
   ok(!('wdFrom' in (await gs(p))) || !(await gs(p)).wdFrom, 'N2: tap and undo leaves no wdFrom', (await gs(p)).wdFrom);
-  await goMonth('2027-01'); await fk(p, 'wd:6').click(); await fk(p, 'wd:0').click();
+  await goMonth('2027-01'); await openSheet(p, 'gather'); await fk(p, 'wd:6').click(); await fk(p, 'wd:0').click();
   for (const m of ['2027-01', '2027-02', '2027-03', '2027-04']) {
-    await goMonth(m);
+    await goMonth(m); await openSheet(p, 'gather');
     ok(await fk(p, 'wd:6').getAttribute('aria-pressed') === 'true' && await fk(p, 'wd:0').getAttribute('aria-pressed') === 'false', 'N2: ' + m + ' is Saturday only');
   }
 }

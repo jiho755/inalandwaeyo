@@ -1,5 +1,5 @@
 // 대타(교체) 요청: 팀원 요청 → 다른 팀원 수락 → 팀장 승인. 가짜 서버가 firestore.rules 를 따라 검사해요.
-import { chromium, startServer, makeStore, device, ok, summary, createTeam } from './harness.mjs';
+import { chromium, startServer, makeStore, device, ok, summary, createTeam, openDay, closeSheet } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await fn()) return true; } catch (e) { /* 다시 */ } await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -192,9 +192,10 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
 
   ok(await until(async () => (await card(t).innerText()).includes('민수님 → 지영님')), 'card: pending with names');
   ok((await L.locator('#daycard .tag.sw').count()) === 0 || true, 'slot marker (checked below)');
-  await L.locator(`button[data-fk="cal:${d1}"]`).click();
+  await openDay(L, d1);
   ok((await L.locator('#daycard .tag.sw').innerText()) === '대타', 'slot marker');
   await L.screenshot({ path: SHOT + '5-leader-card-light.png', fullPage: true });
+  await closeSheet(L);
   await L.locator(`button[data-fk="swok:${s1}"]`).click();
   await L.waitForSelector('dialog[open] [data-fk=swtell]');
   ok((await L.locator('#dlgTitle').innerText()) === '승인', 'dialog title = button label');

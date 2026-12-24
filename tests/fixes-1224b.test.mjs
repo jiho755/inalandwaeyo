@@ -1,12 +1,12 @@
 // 2026-12-24 두 번째 고침 모음: 공유 창 체크 위치, 팀원 고르기 창, 요청 취소 버튼, 결과 화면의 '대타 구해요', 작은 버튼 비율
-import { chromium, startServer, makeStore, device, ok, summary, createTeam } from './harness.mjs';
+import { chromium, startServer, makeStore, device, ok, summary, createTeam, openDay, openSheet, closeSheet } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await fn()) return true; } catch (e) { /* 다시 */ } await sleep(60); } return false; };
 const { srv, base } = await startServer();
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const U = { uid: 'u1', email: 'leader@example.com' }, SHOT = '/tmp/f1224b-';
 const fk = (p, k) => p.locator('[data-fk="' + k + '"]');
-const nav = (p, t) => p.locator('nav button', { hasText: t }).click();
+const nav = async (p, t) => { await closeSheet(p); await p.locator('nav button', { hasText: t }).click(); };
 const rect = l => l.evaluate(e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; });
 const css = (l, k) => l.evaluate((e, k) => getComputedStyle(e)[k], k);
 const overflow = p => p.evaluate(() => {
@@ -49,8 +49,7 @@ async function run(w, scheme, font) {
   const pid = [...store.docs.keys()].find(k => /^polls\/[^/]+$/.test(k)).split('/')[1];
 
   // 2. 팀원 고르기 창
-  await fk(L, 'cal:' + d0).click().catch(() => {});
-  if (await L.locator('dialog[open]').count()) await L.keyboard.press('Escape');
+  await openDay(L, d0);
   await fk(L, `slot:${d0}:${t.b}:1`).click();
   const title = await L.locator('#dlgTitle').innerText();
   ok(title.endsWith('CL3') && !title.includes('번째'), `${tag}: title has no ordinal`, title);
@@ -117,8 +116,6 @@ async function run(w, scheme, font) {
 
   // 5. 작은 버튼 높이
   await nav(L, '일정 취합'); await nav(L, '배정표'); await L.waitForSelector('#swapcard');
-  await fk(L, 'cal:' + d0).click().catch(() => {});
-  if (await L.locator('dialog[open]').count()) await L.keyboard.press('Escape');
   const rem = await L.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
   const small = async (sel, label, max = 2.5) => {
     const hs = await L.locator(sel).evaluateAll(e => e.map(x => x.getBoundingClientRect().height));
@@ -127,6 +124,7 @@ async function run(w, scheme, font) {
   };
   for (const x of await L.locator('#swapcard .swhead[aria-expanded=false]').all()) await x.click();
   await small('#swapcard .swbody .btn', 'swap card buttons');
+  await openDay(L, d0);
   await small('[data-fk=monthview], [data-fk^="need:"]', '한눈에 보기 / 인원 조정');
   await small('#daycard .slot:not(.bad)', 'name chips');
   const sr = await rect(L.locator('#swapcard .swrow').first()), last = await rect(L.locator('#swapcard .swrow').first().locator('.swbtns .btn').last());
@@ -134,10 +132,14 @@ async function run(w, scheme, font) {
   if (await fk(L, 'republish').count()) { const h3 = await rect(L.locator('section.card h3', { hasText: '공유한 배정과 달라요' })), rb = await rect(fk(L, 'republish')); ok(rb.y >= h3.bottom - (font === 'm' ? 12 : 0), `${tag}: republish button clear of the title`, { h3, rb }); }
   await fits(L, 'plan'); await shot(L, 'plan');
   await nav(L, '일정 취합');
-  if (!(await L.locator('[data-fk=hand][aria-expanded=true]').count())) await fk(L, 'hand').click();
-  if (!(await L.locator('#tStart').count())) await fk(L, 'gather').click();
-  await small('[data-fk=hand], [data-fk=gather]', '설정 toggles');
-  await small('#deadline, #deadlineTime, #tStart, #tEnd', 'date/time inputs', 2.75);
+  // 모이는 날·직접 고치기는 '설정' 접기 버튼이 아니라 줄을 눌러 시트로 열어요
+  const rows = await L.locator('main [data-fk=hand], main [data-fk=gather]').evaluateAll(l => l.map(e => { const r = e.getBoundingClientRect(), v = e.querySelector('.sv').getBoundingClientRect(); return { h: r.height, arrow: !!e.querySelector('svg'), gap: r.right - v.right, pad: parseFloat(getComputedStyle(e).paddingRight) }; }));
+  ok(rows.length === 2 && rows.every(x => x.h >= 44 && !x.arrow && Math.abs(x.gap - x.pad) <= 1.5), `${tag}: setting rows are touch sized, no arrow, value on the right`, rows);
+  await small('#deadline, #deadlineTime', 'date/time inputs', 2.75);
+  await openSheet(L, 'gather');
+  await small('#tStart, #tEnd', 'time inputs in the sheet', 2.75);
+  await fits(L, '모이는 날 시트');
+  await openSheet(L, 'hand');
   const cols = await L.locator('.mgrid').evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length);
   ok(cols === (w >= 520 ? 4 : 3), `${tag}: tile columns`, cols);
   const th = await L.locator('.mgrid .chip, .dgrid .dbtn').evaluateAll(e => e.map(x => x.getBoundingClientRect().height));

@@ -1,4 +1,4 @@
-import { chromium, startServer, makeStore, device, ok, summary, createTeam, closeDlg } from './harness.mjs';
+import { chromium, startServer, makeStore, device, ok, summary, createTeam, closeDlg, openDay, openSheet, closeSheet, sheetOpen } from './harness.mjs';
 const SHOT = '/home/claude/rota/shots16/'; (await import('node:fs')).mkdirSync(SHOT, { recursive: true });
 const { srv, base } = await startServer();
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -7,15 +7,13 @@ await p.goto(base); await p.waitForSelector('.tsw');
 await p.locator('nav button', { hasText: '설정' }).click();
 ok(!(await p.locator('header.top').innerText()).includes('이날안돼요'), 'no app name under 설정', await p.locator('header.top').innerText());
 await p.locator('nav button', { hasText: '일정 취합' }).click();
-const rot = () => p.locator('button[data-fk=gather] svg').evaluate(e => getComputedStyle(e).transform);
-await p.locator('button[data-fk=gather]').click(); await p.waitForTimeout(300);
-const closed = await rot(); await p.locator('button[data-fk=gather]').click(); await p.waitForTimeout(300); const open = await rot();
-ok(closed === 'none' && open !== 'none', 'arrow down when folded, up when open', closed + ' / ' + open);
-const hrot = () => p.locator('button[data-fk=hand] svg').evaluate(e => getComputedStyle(e).transform);
-const h0 = await hrot(); await p.locator('button[data-fk=hand]').click(); await p.waitForTimeout(300); const h1 = await hrot(); await p.locator('button[data-fk=hand]').click(); await p.waitForTimeout(300);
-ok(h0 === 'none' && h1 !== 'none' && (await p.locator('button[data-fk=hand]').innerText()) === '설정' && (await p.locator('button[data-fk=gather]').innerText()) === '설정' && !(await p.locator('.disc').count()), 'both toggles are 설정 buttons with a turning chevron', h0 + ' / ' + h1);
-ok((await p.locator('main').innerText()).includes('고른 요일이 매주 모이는 날이 돼요. 이번 달부터 다시 바꿀 때까지 적용돼요.'), 'weekly text');
-ok((await p.locator('main').innerText()).includes('날짜 고르기') && (await p.locator('#gbody button[data-fk^="gd:"]').count()) === 31, 'date picker in 일정 취합');
+const rows = await p.evaluate(() => ['gather', 'hand', 'offdays'].map(k => { const b = document.querySelector('main button[data-fk=' + k + ']'), v = b.querySelector('.sv'); return { k, svg: b.querySelectorAll('svg').length, gap: Math.abs(b.getBoundingClientRect().right - parseFloat(getComputedStyle(b).paddingRight) - v.getBoundingClientRect().right), align: getComputedStyle(v).textAlign, text: v.textContent }; }));
+ok(rows.every(x => x.svg === 0 && x.gap <= 1 && x.align === 'right' && x.text && x.text !== '설정') && !(await p.locator('.disc').count()) && !(await p.locator('main button', { hasText: /^설정$/ }).count()), 'rows: no arrow, value right-aligned, no 설정 toggle buttons', rows);
+for (const k of ['gather', 'hand']) { await openSheet(p, k); ok(await sheetOpen(p), k + ' row opens the sheet'); await closeSheet(p); }
+await openSheet(p, 'gather');
+const sheet = () => p.locator('#sheet').innerText();
+ok((await sheet()).includes('고른 요일이 매주 모이는 날이 돼요. 이번 달부터 다시 바꿀 때까지 적용돼요.'), 'weekly text');
+ok((await sheet()).includes('날짜 고르기') && (await p.locator('#gbody button[data-fk^="gd:"]').count()) === 31, 'date picker in the 모이는 날 sheet');
 await p.screenshot({ path: '/tmp/g.png' });
 
 // 일정 취합: 문구, 굵게, 일요일 빨간색
@@ -23,21 +21,25 @@ const nav = (pg, t) => pg.locator('nav button', { hasText: t }).click();
 const main = () => p.locator('main').innerText();
 const weight = sel => p.locator(sel).first().evaluate(e => getComputedStyle(e).fontWeight);
 const color = loc => loc.first().evaluate(e => getComputedStyle(e).color);
-ok((await main()).includes('모이는 시간과 장소 (선택)') && !(await main()).includes('정하지 않아도 돼요. 팀원 달력에'), 'place heading (선택), hint gone');
+ok((await sheet()).includes('모이는 시간과 장소 (선택)') && !(await sheet()).includes('정하지 않아도 돼요. 팀원 달력에'), 'place heading (선택), hint gone');
+await closeSheet(p);
 ok(await weight('#deadlineLbl') === '700', 'deadline label bold');
-await p.locator('button[data-fk=hand]').click();
-ok(!(await main()).includes('일이에요') && !(await p.locator('button[data-fk=nextun]').count()), 'no count sentence / next-person button');
+await openSheet(p, 'hand');
+ok(!(await sheet()).includes('일이에요') && !(await main()).includes('일이에요') && !(await p.locator('button[data-fk=nextun]').count()), 'no count sentence / next-person button');
 const red = 'rgb(179, 38, 30)';
-await p.locator('button[data-fk=offdays]').click(); await p.waitForSelector('dialog[open] .sumrow');
-ok(await color(p.locator('.sumrow .d .sun')) === red && await color(p.locator('.dbtn[aria-pressed=false] .a .sun')) === red, 'Sunday dates red in 일정 취합');
-await p.locator('button[data-fk=shclose]').click(); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+const dred = await color(p.locator('#sheet .dbtn[aria-pressed=false] .a .sun'));
+await openSheet(p, 'offdays'); await p.waitForSelector('#sheet.on .sumrow');
+ok(await color(p.locator('.sumrow .d .sun')) === red && dred === red, 'Sunday dates red in 일정 취합');
+await closeSheet(p);
 // 배정표: 팀원 넣기, 인원 조정 위·아래 간격
 await nav(p, '배정표');
-const g = await p.evaluate(() => { const c = document.querySelector('#daycard'), b = c.querySelector('[data-fk^="need:"]').getBoundingClientRect(); return [b.top - c.getBoundingClientRect().top - 1, c.querySelector('.role').getBoundingClientRect().top - b.bottom]; });
-ok(Math.abs(g[0] - g[1]) <= 0.5, '인원 조정 spacing equal', g);
-const pads = await p.evaluate(() => { const c = document.querySelector('#daycard'), r = c.getBoundingClientRect(), b = [...c.querySelectorAll('h3 > span, button, .rn, .slot')].map(e => e.getBoundingClientRect()); return [Math.min(...b.map(x => x.top)) - r.top - 1, r.right - 1 - Math.max(...b.map(x => x.right)), r.bottom - 1 - Math.max(...b.map(x => x.bottom)), Math.min(...b.map(x => x.left)) - r.left - 1]; });
-ok(pads.every(v => Math.abs(v - 12) <= 0.5), 'day card: same inner space on all four sides', pads);
-ok(await color(p.locator('#daycard h3 span.sun')) === red, 'Sunday red in day card');
+await openDay(p);
+const g = await p.evaluate(() => { const c = document.querySelector('#daycard'), b = c.querySelector('[data-fk^="need:"]').getBoundingClientRect(); return c.querySelector('.gmeta, .role').getBoundingClientRect().top - b.bottom; });
+ok(Math.abs(g - 12) <= 0.5, '인원 조정 has 12px below it', g);
+const pads = await p.evaluate(() => { const c = document.querySelector('#daycard'), r = c.getBoundingClientRect(), i = getComputedStyle(document.querySelector('#sheet .sh-in')), b = [...c.querySelectorAll('button, .tot, .rn, .slot')].map(e => e.getBoundingClientRect()); return [parseFloat(i.paddingLeft), parseFloat(i.paddingRight), Math.min(...b.map(x => x.left)) - r.left, r.right - c.querySelector('.chead button:last-child').getBoundingClientRect().right]; });
+ok(Math.abs(pads[0] - pads[1]) <= 0.5 && Math.abs(pads[2]) <= 0.5 && Math.abs(pads[3]) <= 0.5, 'day sheet: same side padding, content flush to it on both sides', pads);
+ok(await color(p.locator('#shTitle span.sun')) === red, 'Sunday red in the day sheet title');
+await closeSheet(p);
 // 팀 관리
 await nav(p, '팀 관리');
 ok((await p.locator('.tcard').first().locator('.tc-roles .dow').allInnerTexts()).join() === '접수,안내,촬영' && !/역할 /.test(await p.locator('.tcard').first().innerText()), 'roles shown as badges, no 역할 prefix');
@@ -190,10 +192,11 @@ if (await p.locator('#daycard [data-fk^="need:"]').count()) {
   ok(nd[0] === '1px' && nd[1] === 0 && nd[2], 'need popup: divider above first row, centred dividers', nd);
   await p.keyboard.press('Escape');
 }
+await closeSheet(p);
 // ✕로 날짜를 뺄 때도 배정된 사람이 있으면 먼저 물어봐요
 await nav(p, '배정표');
 { const d = await p.evaluate(() => { const st = window.__rota.getState(); return Object.keys(st.plan).find(k => Object.values(st.plan[k]).some(a => a.some(x => x && x.m != null)) && k.startsWith(st.month)); });
-  if (d) { await p.locator('button[data-fk="cal:' + d + '"]').click(); await p.locator('button[data-fk="rm:' + d + '"]').click(); await p.waitForTimeout(200);
+  if (d) { await openDay(p, d); await p.locator('button[data-fk="rm:' + d + '"]').click(); await p.waitForTimeout(200);
     ok((await p.locator('dialog[open]').count()) === 1 && (await p.locator('dialog[open]').innerText()).includes('배정도 빠져요. 삭제할까요?'), '✕ on a date with people asks first');
     await p.locator('dialog[open] .btn.ghost').click(); } }
 summary(); await browser.close(); srv.close();

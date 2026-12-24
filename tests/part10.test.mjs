@@ -1,6 +1,6 @@
 // 설정 2차: 화면 모드, 글자 크기, 시작 화면, 언어(영어), 앱 잠금, 계정 삭제, 정보 페이지
 import fs from 'node:fs';
-import { createTeam, closeDlg, chromium, startServer, makeStore, device, ok, summary, answerOne } from './harness.mjs';
+import { createTeam, closeDlg, chromium, startServer, makeStore, device, ok, summary, answerOne, openDay, openSheet, closeSheet, sheetOpen } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(40); } return false; };
 const { srv, base } = await startServer();
@@ -17,7 +17,7 @@ async function dev(opts = {}) {
   if (opts.native) await d.ctx.addInitScript(opts.native);
   await p.goto(base); await p.waitForSelector('main'); await sleep(150); return { store, p, ctx: d.ctx };
 }
-const pick = async (p, row, value) => { await fk(p, row).click(); await p.locator('dialog[open] [data-fk="opt:' + value + '"]').click(); await sleep(60); };
+const pick = async (p, row, value) => { await openSheet(p, row); await p.locator('#sheet [data-fk="opt:' + value + '"]').click(); await p.waitForSelector('#sheet', { state: 'hidden' }); await sleep(60); };
 const overflowX = p => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const setBio = (p, o) => p.evaluate(o => { window.__bio = Object.assign(window.__bio, o); sessionStorage.setItem('__bio', JSON.stringify(window.__bio)); }, o);
 const hangul = s => /[가-힣]/.test(s);
@@ -43,6 +43,12 @@ const FAKE_BIO = () => {
   const t = await main(p);
   ok(['계정', '화면', '일반', '보안', '정보'].every(g => t.includes(g)), 'settings groups present', t);
   ok((await p.locator('.srow').first().boundingBox()).height < 70, 'rows are compact');
+  for (const row of ['s-theme', 's-font', 's-start', 's-lang']) {
+    ok((await p.locator('main button[data-fk=' + row + '] svg').count()) === 0, 'no arrow on ' + row);
+  }
+  await openSheet(p, 's-theme');
+  ok(await sheetOpen(p) && (await p.locator('#sheet .cand[data-fk^="opt:"]').count()) === 3 && (await p.locator('dialog[open]').count()) === 0 && (await p.locator('#sheet button[data-fk=shclose]').count()) === 1, 'choices open in the bottom sheet with an X, not a dialog');
+  await closeSheet(p);
   await pick(p, 's-theme', 'dark');
   ok(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark' && await p.evaluate(() => getComputedStyle(document.body).backgroundColor) !== 'rgb(255, 253, 252)', 'dark theme applied');
   await pick(p, 's-font', 'x');
@@ -79,12 +85,12 @@ const FAKE_BIO = () => {
     ok(await overflowX(p) <= 0, 'no horizontal scroll at 360 / extra large: ' + label, await overflowX(p));
   }
   await tab(p, '배정표');
-  await p.locator('button[data-fk="cal:2027-01-03"]').click().catch(() => {}); await sleep(100);
-  ok(await overflowX(p) <= 0, 'no horizontal scroll with a day opened');
+  await openDay(p, '2027-01-03'); await sleep(100);
+  ok(await overflowX(p) <= 0 && await p.evaluate(() => { const e = document.querySelector('#sheet .sh-scroll'); return e.scrollWidth - e.clientWidth <= 0; }), 'no horizontal scroll with a day opened');
   await p.locator('button.slot').first().click().catch(() => {}); await sleep(120);
   const dw = await p.evaluate(() => { const d = document.querySelector('dialog[open]'); return d ? d.scrollWidth - d.clientWidth : 0; });
   ok(dw <= 0, 'dialog does not overflow at extra large', dw); await closeDlg(p);
-  await tab(p, '팀 관리'); await p.locator('button[data-fk=tmpadd]').click().catch(() => {}); await sleep(120);
+  await closeSheet(p); await tab(p, '팀 관리'); await p.locator('button[data-fk=tmpadd]').click().catch(() => {}); await sleep(120);
   const dw2 = await p.evaluate(() => { const d = document.querySelector('dialog[open]'); return d ? d.scrollWidth - d.clientWidth : 0; });
   ok(dw2 <= 0, 'guest dialog does not overflow at extra large', dw2); await closeDlg(p);
   await tab(p, '배정표'); await p.screenshot({ path: SHOT + 'plan-xl.png' });
@@ -119,23 +125,24 @@ async function hangulScan(p, where, allowed = []) {
   const A = ['한국어'];
   await hangulScan(p, 'settings', A);
   // 각 설정 선택창
-  for (const row of ['s-theme', 's-font', 's-start', 's-lang']) { await fk(p, row).click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'settings ' + row, A); await closeDlg(p); }
+  for (const row of ['s-theme', 's-font', 's-start', 's-lang']) { await openSheet(p, row); await hangulScan(p, 'settings ' + row, A); await closeSheet(p); }
   await fk(p, 's-contact').click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'contact', A); await closeDlg(p);
   await fk(p, 's-lock').click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'pin setup', A); await closeDlg(p);
   await fk(p, 'delacct').click().catch(() => {}); await closeDlg(p);
   await tab(p, 'Schedule'); await hangulScan(p, 'plan', A);
   await p.evaluate(() => window.__rota.runAuto()); await sleep(150); await hangulScan(p, 'plan after auto', A);
-  await p.locator('button[data-fk="cal:2027-01-03"]').click(); await sleep(100); await hangulScan(p, 'plan day', A);
-  await p.locator('button[data-fk="cal:2027-01-14"]').click(); await sleep(100); await hangulScan(p, 'free day card', A);
-  ok(!/meeting day/.test(await p.locator('#daycard').innerText()) && (await p.locator('button[data-fk=addday]').getAttribute('aria-label')) === 'Add Jan 14 Thursday', 'English card: no sentence, aria-label on the button', await p.locator('button[data-fk=addday]').getAttribute('aria-label'));
+  await openDay(p, '2027-01-03'); await sleep(100); await hangulScan(p, 'plan day', A);
+  await closeSheet(p); await p.locator('button[data-fk="cal:2027-01-14"]').click(); await sleep(100); await hangulScan(p, 'free day card', A);
+  ok(!/meeting day/.test(await p.locator('#daycard').innerText()) && (await p.locator('#daycard .slot').count()) === 0 && (await p.locator('button[data-fk=addday]').getAttribute('aria-label')) === 'Add Jan 14 Thursday', 'English card: no sentence, aria-label on the button', await p.locator('button[data-fk=addday]').getAttribute('aria-label'));
   ok(/not a meeting day/.test(await p.locator('button[data-fk="cal:2027-01-14"]').getAttribute('aria-label')) && (await p.locator('button[data-fk=addday]').innerText()) === 'Add this day', 'English aria-label and button');
   await p.locator('button[data-fk=addday]').click(); await sleep(100); await hangulScan(p, 'after adding a day', A);
-  await p.locator('button[data-fk="cal:2027-01-03"]').click(); await sleep(100);
+  await openDay(p, '2027-01-03'); await sleep(100);
   await p.locator('button.slot').first().click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'slot dialog', A); await closeDlg(p);
   const adj = p.locator('button[data-fk^="adj"]'); if (await adj.count()) { await adj.first().click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'adjust dialog', A); await closeDlg(p); }
-  await answerOne(p); await p.locator('button[data-fk=share]').click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'share dialog', A); await closeDlg(p);
+  await closeSheet(p); await answerOne(p); await p.locator('button[data-fk=share]').click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'share dialog', A); await closeDlg(p);
   await p.screenshot({ path: SHOT + 'plan-en.png' });
   await tab(p, 'Availability'); await sleep(120); await hangulScan(p, 'off days', A);
+  for (const row of ['gather', 'hand', 'offdays']) { if (!(await p.locator('main button[data-fk=' + row + ']').count())) continue; await openSheet(p, row); await sleep(100); await hangulScan(p, 'off days sheet ' + row, A); await closeSheet(p); }
   const first = p.locator('button[data-fk^="who:"]'); if (await first.count()) { await first.first().click(); await sleep(100); await hangulScan(p, 'off days member', A); }
   await tab(p, 'Teams'); await sleep(120); await hangulScan(p, 'teams', A);
   if (!(await p.locator('button[data-fk=pback]').count())) await p.locator('button[data-fk^="tcard:"]').first().click(); await sleep(120); await hangulScan(p, 'team members', A);

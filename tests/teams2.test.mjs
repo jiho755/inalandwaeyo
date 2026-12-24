@@ -1,4 +1,4 @@
-import { createTeam, addRole, closeDlg, bulkAdd, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
+import { createTeam, addRole, closeDlg, bulkAdd, chromium, startServer, makeStore, device, ok, summary, openDay, closeSheet } from './harness.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 7000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(60); } return false; };
 const { srv, base } = await startServer();
@@ -34,22 +34,23 @@ const cd = Object.keys(c2.plan).find(d => idsOn(c2, d).some(id => c2.members.fin
 ok(!!cd, 'choir has a day for the shared person');
 const shName = m2.members.find(m => m.personId === shared[0]).name;
 await tab(p, '배정표'); await p.locator('button[data-fk=tsw]').first().click(); await p.locator('.topt', { hasText: '운영팀' }).click();
-await p.locator('button[data-fk="cal:' + cd + '"]').click(); await p.locator('button.slot[data-fk^="slot:' + cd + ':"]').first().click();
+await openDay(p, cd); await p.locator('button.slot[data-fk^="slot:' + cd + ':"]').first().click();
 await p.locator('dialog[open] .cand', { hasText: shName }).first().click();
 const t1 = await txt(p);
 ok(/같은 날 공연팀에서도 맡았어요/.test(t1), 'manual pick is allowed and warns with the other team\'s name', t1.match(/같은 날[^\n]*/g));
 ok(/겹치는 자리가 1곳/.test(t1), 'the conflict line counts it', t1.match(/[^\n]*겹치는[^\n]*/g));
+await closeSheet(p);
 await p.locator('button[data-fk=tsw]').first().click(); await p.locator('.topt', { hasText: '공연팀' }).click();
-await p.locator('button[data-fk="cal:' + cd + '"]').click();
+await openDay(p, cd);
 const t2 = await txt(p);
 ok(/같은 날 운영팀에서도 맡았어요/.test(t2) && /겹치는 자리가 1곳/.test(t2), 'the other team\'s plan shows the same warning and count', t2.match(/같은 날[^\n]*/g));
-await p.locator('button[data-fk=tsw]').first().click(); await p.locator('.topt', { hasText: '운영팀' }).click();
+await closeSheet(p); await p.locator('button[data-fk=tsw]').first().click(); await p.locator('.topt', { hasText: '운영팀' }).click();
 // 후보 창: 다른 팀에서 안 된다고 한 날
 const dr = await root(p); const mm = dr.teams[0].members.find(m => m.personId === shared[1]); const cc = dr.teams[1].members.find(x => x.personId === shared[1]);
 await p.evaluate(([tid, id, d]) => { const t = window.__rota.teamById(tid); t.off[id] = [d]; }, [dr.teams[1].id, cc.id, '2027-01-03']);
-await p.locator('button[data-fk="cal:2027-01-03"]').click(); await p.locator('button.slot[data-fk^="slot:2027-01-03:"]').first().click();
+await openDay(p, '2027-01-03'); await p.locator('button.slot[data-fk^="slot:2027-01-03:"]').first().click();
 ok((await p.locator('dialog[open]').innerText()).includes('공연팀에는 안 된다고 했어요'), 'candidate dialog shows "off in the other team" as information');
-await dlgBtn(p, '닫기');
+await dlgBtn(p, '닫기'); await closeSheet(p);
 // soft penalty: 같은 후보 둘 중 다른 팀에서 안 된다고 한 사람은 뒤로
 const pen = await p.evaluate(() => {
   const R = window.__rota.getRoot(); const A = { id: 'ta', team: 'A', roles: [{ id: 'x', name: 'x', need: 1 }], members: [{ id: 'a1', name: 'a1', roleIds: ['x'], personId: 'pp1' }, { id: 'a2', name: 'a2', roleIds: ['x'], personId: 'pp2' }], gone: [], temps: [], off: {}, extra: {}, removed: {}, plan: {}, needBy: {}, weekdays: [0], polls: {}, seen: {}, answerInfo: {}, pending: {}, published: {}, answered: {}, deadline: {} };
