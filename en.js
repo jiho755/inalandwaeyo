@@ -529,4 +529,10 @@ window.ROTA_EN = {
   "{a} 님과 같은 사람을 골라 주세요. 고른 사람의 이름이 남아요.": "Pick the same person as {a}. The name you pick is kept.",
   "합치기": "Merge",
   "{a} 님을 {b} 님으로 합칠까요? {a} 님의 답과 배정이 {b} 님에게 옮겨지고 {a} 님은 명단에서 빠져요.": "Merge {a} into {b}? {a}'s answers and duties move to {b}, and {a} is removed from the list.",
+  "순서 바꾸기": "Reorder",
+  "상단 고정": "Pin to top",
+  "고정 풀기": "Unpin",
+  "위로": "Move up",
+  "아래로": "Move down",
+  "≡를 끌거나 화살표를 눌러 옮겨요. 바꾼 순서는 바로 저장돼요.": "Drag ≡ or use the arrows. Changes are saved right away.",
 };

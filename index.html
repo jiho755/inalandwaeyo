@@ -348,6 +348,22 @@ html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
 .mnav.small{ background:none; padding:0; min-height:max(44px,2.75rem); }
 .mnav.small h2{ font-size:1.0625rem; }
 .btn.danger{ color:light-dark(#b3261e, #ffb4ab); }
+/* 팀 순서 바꾸기, 상단 고정 */
+.top.has-act{ position:relative; }
+.top .hact{ position:absolute; top:0; right:0; }
+.pinmark{ display:inline-flex; vertical-align:-0.125rem; margin-left:0.25rem; color:var(--plum); flex:none; }
+.pinmark svg.ic, .tsw .pinmark svg{ width:0.9375rem; height:0.9375rem; fill:currentColor; }
+.tsw .nm.p{ flex:0 1 auto; } .tsw .nm.p + .pinmark{ margin-left:-0.25rem; margin-right:auto; }
+.tcard.tord{ display:flex; align-items:center; gap:0.25rem; cursor:default; padding-right:0.375rem; }
+.tord-main{ flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; column-gap:0.5rem; }
+.tord-main .tc-h{ flex:1 1 4.5rem; min-width:0; overflow-wrap:anywhere; }
+.tord-tools{ display:flex; }
+.tord .icon-btn[aria-pressed=true]{ background:var(--plum-soft); }
+.tord .icon-btn[aria-pressed=true] svg{ fill:currentColor; }
+.tgrip{ align-self:stretch; width:max(44px,2.75rem); min-height:max(44px,2.75rem); flex:none; display:flex; align-items:center; justify-content:center; color:var(--muted); cursor:grab; touch-action:none; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+.tcard.tord.lift{ position:fixed; z-index:8; margin:0; cursor:grabbing; box-shadow:0 0.625rem 1.5rem rgba(0,0,0,.3); border-color:var(--plum-fill); }
+.tord-gap{ box-sizing:border-box; margin-top:0.75rem; border:2px dashed var(--line); border-radius:1rem; }
+body.dragging{ cursor:grabbing; user-select:none; -webkit-user-select:none; }
 .sec.compact{ margin-top:0.875rem; }
 .note.slim{ min-height:1.375rem; margin:0.375rem 0 0; font-size:max(13px,0.875rem); color:var(--plum); }
 .mlist{ margin-top:0.375rem; }
@@ -719,9 +735,12 @@ function sanitizeTeam(raw) {
   if (isObj(raw.plan)) Object.keys(raw.plan).forEach(d => { if (isObj(raw.plan[d])) st.plan[d] = raw.plan[d]; });
   st.month = /^\d{4}-\d{2}$/.test(raw.month || '') ? raw.month : nextMonthNow();
   st.sample = !!raw.sample;
+  if (raw.pinned === true) st.pinned = true;   // 상단 고정. 없으면 칸을 만들지 않아요(저장 해시 유지)
   return st;
 }
 
+// 팀 순서는 R.teams 순서 그대로예요. 고정한 팀이 늘 앞에 와요
+const pinnedFirst = list => list.filter(t => t.pinned).concat(list.filter(t => !t.pinned));
 const DEV_KEY = 'rota.dev.v1', PRE_KEY = 'rota.backup.premigration';
 function sanitizeRoot(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -736,6 +755,7 @@ function sanitizeRoot(raw) {
     t.id = 't_main'; teams = [t];     // 예전 자료는 팀 하나로 (같은 자료는 언제나 같은 결과)
   }
   teams.forEach(fixId);
+  teams = pinnedFirst(teams);
   const pids = new Set(people.map(x => x.id));
   teams.forEach(t => t.members.concat(t.gone).forEach(m => {
     if (!m.personId) m.personId = 'p_' + m.id;
@@ -788,7 +808,8 @@ const BACK_TAB_KEY = 'rota.backtab';
 const backToSettings = (() => { try { const t = +sessionStorage.getItem(BACK_TAB_KEY) || 0; sessionStorage.removeItem(BACK_TAB_KEY); return t && Date.now() - t < 30 * 60 * 1000; } catch (e) { return false; } })();
 const NOTICE_RE = /^#tab=(off|plan)(?:&poll=([A-Za-z0-9]{20,40}))?$/;
 const fromNotice = NOTICE_RE.exec(location.hash);   // 알림을 눌러 앱이 열렸어요
-const ui = { tab: fromNotice ? fromNotice[1] : backToSettings ? 'settings' : prefs.start === 'off' ? 'off' : 'plan', oplan: '', lnote: '', sel: null, note: '', attn: false, tnote: '', onote: '', oattn: false, handOpen: false, nt: null, gatherOpen: null, peopleTeam: null, search: '', rfilter: '', tmpMonth: null, pday: null, gnote: null };
+const ui = { tab: fromNotice ? fromNotice[1] : backToSettings ? 'settings' : prefs.start === 'off' ? 'off' : 'plan', oplan: '', lnote: '', sel: null, note: '', attn: false, tnote: '', onote: '', oattn: false, handOpen: false, nt: null, gatherOpen: null, peopleTeam: null, reorder: false, search: '', rfilter: '', tmpMonth: null, pday: null, gnote: null };
+let drag = null;   // 팀 순서 바꾸기에서 끄는 중인 카드
 
 /* ---------- plan helpers ---------- */
 function needFor(st, date, role) {
@@ -1054,6 +1075,8 @@ const ICONS = {
   plan: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
   off: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M10 14l4 4M14 14l-4 4"/>',
   people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17.5 14.6c2.4.2 3.7 1.8 4 4.4"/>',
+  pin: '<path d="M9 4h6l-1 6 3 3.5H7L10 10z"/><path d="M12 13.5V21"/>',
+  up: '<path d="M6 15l6-6 6 6"/>', grip: '<path d="M5 7h14M5 12h14M5 17h14"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
@@ -1204,16 +1227,17 @@ function monthNav() {
     h('h2', { 'aria-live': 'polite', text: labelM(state.month) }),
     h('button', { class: 'icon-btn', 'aria-label': T('다음 달'), fk: 'mnext', onclick: () => go(1) }, icon('right')));
 }
+const pinMark = () => h('span', { class: 'pinmark', role: 'img', 'aria-label': T('상단 고정') }, icon('pin'));
 function teamPick() {
   if (noTeam()) return document.createDocumentFragment();
   const many = R.teams.length > 1, nm = teamName();
   return h('section', { class: 'sec', style: 'margin-top:16px' }, h('h2', { text: T('팀 선택') }),
-    h('button', { class: 'tsw', fk: 'tsw', disabled: many ? null : true, 'aria-haspopup': many ? 'dialog' : null, 'aria-label': T('팀 선택, 지금 {name}', { name: nm }), onclick: openTeamMenu }, h('span', { class: 'nm', text: nm }), h('span', { class: 'c', text: ppl(state.members.length) }), many ? icon('chev', 'sm') : null));
+    h('button', { class: 'tsw', fk: 'tsw', disabled: many ? null : true, 'aria-haspopup': many ? 'dialog' : null, 'aria-label': T('팀 선택, 지금 {name}', { name: nm }) + (state.pinned ? ', ' + T('상단 고정') : ''), onclick: openTeamMenu }, h('span', { class: state.pinned ? 'nm p' : 'nm', text: nm }), state.pinned ? pinMark() : null, h('span', { class: 'c', text: ppl(state.members.length) }), many ? icon('chev', 'sm') : null));
 }
 function openTeamMenu() {
   const body = h('div', { class: 'dlg-list' });
   R.teams.forEach(t => body.append(h('button', { class: 'cand', 'aria-pressed': t.id === R.cur ? 'true' : 'false', fk: 'team:' + t.id, onclick: () => { closeDlg(); setCur(t.id); render(); } },
-    h('span', { class: 'nm', text: teamName(t) }), h('span', { class: 'c', text: ppl(t.members.length) }))));
+    h('span', { class: 'nm' }, teamName(t), t.pinned ? pinMark() : null), h('span', { class: 'c', text: ppl(t.members.length) }))));
   openDlg(T('팀 선택'), body, [h('button', { class: 'btn ghost', text: T('닫기'), onclick: closeDlg })]);
 }
 function header(title, sub) {
@@ -1252,7 +1276,7 @@ function nudgeText(st, month) {
   const un = st.members.filter(m => !isAnswered(st, m.id, month)).map(m => m.name);
   return [T('[{team}] {mon} 답을 아직 못 받았어요.', { team: teamName(st), mon: monthName(pm.m) })].concat(dlLine, [T('{names} 님은 링크에서 안 되는 날을 골라 주세요.', { names: un.join(', ') }), pollLink(p.id)]).join('\n');
 }
-function go(tab) { if (tab === 'people' && ui.tab === 'people') ui.peopleTeam = null; ui.search = ''; ui.rfilter = ''; if (tab !== ui.tab) { ui.handOpen = false; ui.gatherOpen = null; } if (tab !== ui.tab) ui.pday = null; ferr.id = null; ferr.text = ''; ui.tab = tab; ui.gnote = null; ui.note = ''; ui.onote = ''; ui.tnote = ''; render(); toTop(); }
+function go(tab) { if (tab === 'people' && ui.tab === 'people') ui.peopleTeam = null; ui.search = ''; ui.rfilter = ''; ui.reorder = false; endDrag(false); if (tab !== ui.tab) { ui.handOpen = false; ui.gatherOpen = null; } if (tab !== ui.tab) ui.pday = null; ferr.id = null; ferr.text = ''; ui.tab = tab; ui.gnote = null; ui.note = ''; ui.onote = ''; ui.tnote = ''; render(); toTop(); }
 
 /* ---------- 배정표 ---------- */
 // 빈자리의 역할을 맡을 수 있는 팀원이 아예 없으면 이유를 덧붙여요
@@ -1845,6 +1869,8 @@ window.__appBack = () => {
   if (locked) return true;
   if (tourEl) { const xb = tourEl.querySelector('.tour-x'); if (xb) xb.click(); return true; }
   if (dlg.open) { closeDlg(); return true; }
+  if (drag) { endDrag(false); return true; }
+  if (ui.tab === 'people' && ui.reorder) { setReorder(false); return true; }
   if (ui.nt) { leaveNew(() => { render(); window.scrollTo(0, 0); }); return true; }
   if (ui.tab === 'people' && ui.peopleTeam) { ui.peopleTeam = null; ui.tnote = ''; ui.search = ''; ui.rfilter = ''; render(); return true; }
   if (ui.tab !== 'plan') { go('plan'); return true; }
@@ -2927,7 +2953,7 @@ function wipeLocal(allBackups) {
     Object.keys(localStorage).forEach(k => { if (k.startsWith('rota.backup.') && (allBackups || k === 'rota.backup.local' || (oldUid && k === 'rota.backup.' + oldUid))) localStorage.removeItem(k); });
   } catch (e) { /* ignore */ }
   writeMeta(); save();
-  ui.note = ''; ui.onote = ''; ui.tnote = ''; ui.sel = null; ui.pday = null; ui.peopleTeam = null; ui.nt = null;
+  ui.note = ''; ui.onote = ''; ui.tnote = ''; ui.sel = null; ui.pday = null; ui.peopleTeam = null; ui.reorder = false; ui.nt = null;
 }
 const del = { busy: false, paused: false, finished: false, step: '', polls: 0, pollsTotal: null, leader: false, auth: false, err: '' };
 const delWord = () => isEn() ? 'DELETE' : '삭제';
@@ -3621,13 +3647,20 @@ function viewPeople() {
   ui.peopleTeam = null;
   const root = h('div');
   const none = noTeam();
-  root.append(header(T('팀 관리'), none ? '' : T('{teams}개 팀 · {n}명', { teams: R.teams.length, n: new Set(R.teams.flatMap(t => t.members.map(m => m.personId))).size })));
+  if (none || R.teams.length < 2) ui.reorder = false;
+  const hd = header(T('팀 관리'), none ? '' : T('{teams}개 팀 · {n}명', { teams: R.teams.length, n: new Set(R.teams.flatMap(t => t.members.map(m => m.personId))).size }));
+  root.append(hd);
+  if (ui.reorder) return viewTeamOrder([...root.childNodes]);
+  if (!none && R.teams.length > 1) {
+    hd.classList.add('has-act');
+    hd.append(h('button', { class: 'btn ghost sm hact', fk: 'reorder', text: T('순서 바꾸기'), onclick: () => setReorder(true) }));
+  }
   const cards = [];
   (none ? [] : R.teams).forEach(t => {
     const names = t.members.map(m => m.name), tn = tempsOf(t, t.month).map(x => x.name);
     const fresh = t.members.filter(isNewMember).length;
-    const card = h('button', { class: 'card tcard', fk: 'tcard:' + t.id, 'aria-label': T('{name} 팀원 보기', { name: teamName(t) }) + (fresh ? ', ' + T('새 팀원 {n}', { n: fresh }) : '') + (t.roles.length ? ', ' + T('역할') + ' ' + t.roles.map(r => r.name).join(', ') : ''), onclick: () => { setCur(t.id); ui.peopleTeam = t.id; ui.tnote = ''; render(); window.scrollTo(0, 0); } },
-      h('span', { class: 'tc-h' }, h('b', { text: teamName(t) }), h('span', { class: 'hint', text: ' ' + ppl(t.members.length) }), fresh ? [' ', h('span', { class: 'tag newm', text: T('새 팀원 {n}', { n: fresh }) })] : null),
+    const card = h('button', { class: 'card tcard', fk: 'tcard:' + t.id, 'aria-label': T('{name} 팀원 보기', { name: teamName(t) }) + (t.pinned ? ', ' + T('상단 고정') : '') + (fresh ? ', ' + T('새 팀원 {n}', { n: fresh }) : '') + (t.roles.length ? ', ' + T('역할') + ' ' + t.roles.map(r => r.name).join(', ') : ''), onclick: () => { setCur(t.id); ui.peopleTeam = t.id; ui.tnote = ''; render(); window.scrollTo(0, 0); } },
+      h('span', { class: 'tc-h' }, h('b', { text: teamName(t) }), t.pinned ? pinMark() : null, h('span', { class: 'hint', text: ' ' + ppl(t.members.length) }), fresh ? [' ', h('span', { class: 'tag newm', text: T('새 팀원 {n}', { n: fresh }) })] : null),
       h('span', { class: 'tc-n', text: names.length ? names.join(', ') : T('팀원이 아직 없어요. 눌러서 추가해 주세요.') }),
       tn.length ? h('span', { class: 'hint', text: T('{mon} 임시: {names}', { mon: monthOnly(t.month), names: tn.join(', ') }) }) : null,
       t.roles.length ? h('span', { class: 'tc-roles' }, t.roles.map(r => h('span', { class: 'dow', text: r.name }))) : null);
@@ -3641,6 +3674,116 @@ function viewPeople() {
   root.append(h('div', { class: 'empty-full' }, h('p', { class: 'msg', text: T('팀이 없어요. 팀 추가를 눌러 팀을 만들어 주세요.') }), note, add));
   return root;
 }
+/* ---------- 팀 순서 바꾸기 · 상단 고정 ---------- */
+function setReorder(on) {
+  endDrag(false);
+  ui.reorder = on; ui.tnote = ''; render();
+  const b = $('main').querySelector('[data-fk="' + (on ? 'orderdone' : 'reorder') + '"]');
+  if (b) b.focus({ preventScroll: true });
+}
+// 고정한 팀끼리, 고정 안 한 팀끼리만 자리를 바꿔요. to는 그 묶음 안에서의 자리예요
+function moveTeam(id, to) {
+  commitRoot(r => {
+    const t = r.teams.find(x => x.id === id); if (!t) return;
+    const group = r.teams.filter(x => !x.pinned === !t.pinned), rest = group.filter(x => x !== t);
+    rest.splice(Math.max(0, Math.min(rest.length, to)), 0, t);
+    r.teams = t.pinned ? rest.concat(r.teams.filter(x => !x.pinned)) : r.teams.filter(x => x.pinned).concat(rest);
+  });
+}
+// 고정하면 고정 묶음의 끝으로, 풀면 나머지 묶음의 처음으로 가요 (둘 다 '다른 고정 팀들 바로 뒤'예요)
+function togglePin(id) {
+  commitRoot(r => {
+    const t = r.teams.find(x => x.id === id); if (!t) return;
+    if (t.pinned) delete t.pinned; else t.pinned = true;
+    const rest = r.teams.filter(x => x !== t);
+    rest.splice(rest.filter(x => x.pinned).length, 0, t);
+    r.teams = rest;
+  });
+}
+function viewTeamOrder(top) {
+  const cards = R.teams.map(t => {
+    const group = R.teams.filter(x => !x.pinned === !t.pinned), i = group.indexOf(t), name = teamName(t);
+    const arrow = (dir, label, off) => h('button', { class: 'icon-btn', fk: 't' + dir + ':' + t.id, 'aria-label': label, disabled: off, onclick: () => {
+      moveTeam(t.id, i + (dir === 'up' ? -1 : 1));
+      // 끝까지 가서 누른 화살표가 꺼지면 반대쪽 화살표에 포커스를 둬요
+      const main = $('main'), find = d => main.querySelector('[data-fk="' + CSS.escape('t' + d + ':' + t.id) + '"]');
+      let b = find(dir); if (b && b.disabled) b = find(dir === 'up' ? 'down' : 'up');
+      if (b) { b.focus({ preventScroll: true }); reveal(b.closest('.tord')); }
+    } }, icon(dir === 'up' ? 'up' : 'chev'));
+    const grip = h('span', { class: 'tgrip', 'aria-hidden': 'true' }, icon('grip'));
+    grip.addEventListener('pointerdown', e => startDrag(e, t.id));
+    grip.addEventListener('contextmenu', e => e.preventDefault());
+    return h('div', { class: 'card tcard tord', role: 'group', 'aria-label': name, 'data-team': t.id },
+      h('div', { class: 'tord-main' },
+        h('span', { class: 'tc-h' }, h('b', { text: name }), h('span', { class: 'hint', text: ' ' + ppl(t.members.length) })),
+        h('div', { class: 'tord-tools' },
+          h('button', { class: 'icon-btn', fk: 'tpin:' + t.id, 'aria-label': t.pinned ? T('고정 풀기') : T('상단 고정'), 'aria-pressed': t.pinned ? 'true' : 'false', onclick: () => { togglePin(t.id); reveal($('main').querySelector('.tord[data-team="' + CSS.escape(t.id) + '"]')); } }, icon('pin')),
+          arrow('up', T('위로'), i === 0), arrow('down', T('아래로'), i === group.length - 1))),
+      grip);
+  });
+  const hint = h('p', { class: 'hint', text: T('≡를 끌거나 화살표를 눌러 옮겨요. 바꾼 순서는 바로 저장돼요.') });
+  return frame('list', top, [hint, ...cards], [h('button', { class: 'btn primary', fk: 'orderdone', text: T('완료'), onclick: () => setReorder(false) })]);
+}
+/* 손잡이 끌기: 카드는 손가락을 따라 떠 있고, 빈자리(gap)가 놓일 곳을 보여 줘요 */
+function startDrag(e, id) {
+  if (drag || !e.isPrimary || e.button !== 0) return;
+  e.preventDefault();
+  const card = e.currentTarget.closest('.tord'), team = teamById(id); if (!card || !team) return;
+  const ids = new Set(R.teams.filter(x => !x.pinned === !team.pinned).map(x => x.id));
+  const rc = card.getBoundingClientRect();
+  const gap = h('div', { class: 'tord-gap', 'aria-hidden': 'true' });
+  gap.style.height = rc.height + 'px'; gap.style.marginTop = getComputedStyle(card).marginTop;
+  card.before(gap);
+  card.classList.add('lift'); card.style.width = rc.width + 'px'; card.style.left = rc.left + 'px'; card.style.top = rc.top + 'px';
+  document.body.classList.add('dragging');
+  const d = drag = { id, card, gap, pid: e.pointerId, dy: e.clientY - rc.top, y: e.clientY, y0: e.clientY, raf: 0 };
+  // 같은 묶음의 다른 카드들과 빈자리 (화면 순서)
+  const slots = () => [...gap.parentNode.children].filter(c => c === gap || (c !== card && ids.has(c.dataset.team)));
+  const place = () => {
+    let l = slots(), i = l.indexOf(gap);
+    const first = l[0].getBoundingClientRect().top, last = l[l.length - 1].getBoundingClientRect().bottom;
+    const top = Math.max(first, Math.min(last - rc.height, d.y - d.dy)), bottom = top + rc.height;
+    card.style.top = top + 'px';
+    const mid = c => { const r = c.getBoundingClientRect(); return r.top + r.height / 2; };
+    while (i > 0 && top < mid(l[i - 1])) { l[i - 1].before(gap); l = slots(); i = l.indexOf(gap); }
+    while (i < l.length - 1 && bottom > mid(l[i + 1])) { l[i + 1].after(gap); l = slots(); i = l.indexOf(gap); }
+    d.index = i;
+  };
+  // 넘기는 상자(또는 화면)의 위·아래 끝 가까이 가면 저절로 넘겨요
+  const EDGE = 56;
+  const tick = () => {
+    if (drag !== d) return;
+    const sc = fixedOn() ? card.closest('.fscroll') : null;
+    const r = sc ? sc.getBoundingClientRect() : { top: 0, bottom: $('tabs').getBoundingClientRect().top || window.innerHeight };
+    const up = r.top + EDGE - d.y, down = d.y - (r.bottom - EDGE);
+    // 손잡이를 잡기만 한 때에는 넘기지 않아요
+    const v = up > 0 && d.y < d.y0 - 4 ? -Math.ceil(Math.min(up, EDGE) / 5) : down > 0 && d.y > d.y0 + 4 ? Math.ceil(Math.min(down, EDGE) / 5) : 0;
+    if (v) { if (sc) sc.scrollTop += v; else window.scrollBy(0, v); place(); }
+    d.raf = requestAnimationFrame(tick);
+  };
+  d.move = ev => { if (ev.pointerId !== d.pid) return; ev.preventDefault(); d.y = ev.clientY; place(); };
+  d.up = ev => { if (ev.pointerId !== d.pid) return; d.y = ev.clientY; place(); endDrag(true); };
+  d.cancel = ev => { if (ev.pointerId === d.pid) endDrag(false); };
+  window.addEventListener('pointermove', d.move); window.addEventListener('pointerup', d.up); window.addEventListener('pointercancel', d.cancel);
+  place();
+  d.raf = requestAnimationFrame(tick);
+}
+function endDrag(drop) {
+  const d = drag; if (!d) return;
+  drag = null;
+  cancelAnimationFrame(d.raf);
+  window.removeEventListener('pointermove', d.move); window.removeEventListener('pointerup', d.up); window.removeEventListener('pointercancel', d.cancel);
+  document.body.classList.remove('dragging');
+  d.gap.remove(); d.card.classList.remove('lift'); d.card.style.width = d.card.style.left = d.card.style.top = '';
+  const t = teamById(d.id);
+  if (drop && t && R.teams.filter(x => !x.pinned === !t.pinned).indexOf(t) !== d.index) moveTeam(d.id, d.index);
+  else flushQueued();
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.defaultPrevented || dlg.open || tourEl || locked) return;
+  if (drag) { e.preventDefault(); endDrag(false); }
+  else if (ui.tab === 'people' && ui.reorder) { e.preventDefault(); setReorder(false); }
+});
 const NEW_MS = 7 * 864e5;
 const isNewMember = m => !!m.joinedAt && Date.now() - m.joinedAt < NEW_MS;
 const sameRole = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -3890,7 +4033,7 @@ function clearTyped(id) { const el = $('main').querySelector('#' + id); if (el) 
 const DT = 'input[type=date],input[type=time],input[type=datetime-local]';
 const isDT = el => !!(el && el.matches && el.matches(DT) && $('main').contains(el));
 let press = false, pressT = 0;   // press: 누른 뒤 click이 나가기 전까지
-const mustWait = () => press || !!(composing && composing === document.activeElement && $('main').contains(composing)) || isDT(document.activeElement);
+const mustWait = () => !!drag || press || !!(composing && composing === document.activeElement && $('main').contains(composing)) || isDT(document.activeElement);
 function bgRender() {
   if (mustWait()) { renderQueued = true; return; }
   render();
@@ -3925,6 +4068,7 @@ function restoreTyped(el, old) {
 }
 function render() {
   if (rendering) { renderAgain = true; return; }
+  endDrag(false);   // 끄는 중에 화면을 새로 그려야 하면 끌기는 없던 일로 해요
   // _typing인 칸의 change: 시에서 분으로 넘어가는 순간에는 activeElement가 비어 있어서 focusout으로만 따져요
   const ev = window.event;
   if (ev && ((press && /^(change|blur|focusout)$/.test(ev.type)) || (ev.type === 'change' && ev.target._typing))) { renderQueued = true; return; }
