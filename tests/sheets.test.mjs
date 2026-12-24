@@ -102,6 +102,15 @@ for (const [w, h, font] of [[390, 844, 'm'], [320, 640, 'x']]) {
   ok(await sheetOpen(p) && (await p.locator('#shTitle').innerText()).includes('10일') && await p.evaluate(() => Math.abs(document.getElementById('sheet').getBoundingClientRect().bottom - innerHeight) < 1), 'reopening while closing works');
   ok(p.errs.length === 0, 'motion: no errors', p.errs);
 }
+/* ===== 키보드: 장소 칸을 누르면 시트는 제자리에 있고 칸만 한 방향으로 올라와요 ===== */
+for (const steps of [[480], [780, 660, 540, 480]]) {
+  const { page: p } = await mk({ motion: true, touch: true }); await tab(p, '일정 취합'); await openSheet(p, 'gather'); await sleep(700); const n = 'keyboard (' + steps.length + ' steps): ';
+  await p.evaluate(() => { const s = document.querySelector('.sh-scroll'); s.scrollTop = 9999; window.__tr = []; const f = () => { const r = document.getElementById('place').getBoundingClientRect(); window.__tr.push([Math.round(document.getElementById('sheet').getBoundingClientRect().top), Math.round(r.top)]); window.__raf = requestAnimationFrame(f); }; f(); });
+  await p.locator('#place').tap(); await sleep(100); for (const h of steps) await p.setViewportSize({ width: 390, height: h }); await sleep(900);
+  const r = await p.evaluate(() => { cancelAnimationFrame(window.__raf); const t = window.__tr, b = document.getElementById('place').getBoundingClientRect(); return { tops: [...new Set(t.map(x => x[0]))], back: t.filter((x, i) => i && x[1] > t[i - 1][1] + 1).length, moved: new Set(t.map(x => x[1])).size, bottom: b.bottom, vh: innerHeight, on: document.activeElement.id }; });
+  ok(r.tops.length === 1, n + 'the sheet does not jump', r.tops); ok(r.back === 0 && r.moved > 4, n + 'the field glides one way only', r); ok(r.bottom <= r.vh - 8 && r.bottom > r.vh - 60 && r.on === 'place', n + 'the field ends right above the keyboard', r);
+  await p.setViewportSize({ width: 390, height: 844 }); await sleep(500); ok(await p.evaluate(t => { const s = document.getElementById('sheet').getBoundingClientRect(); return Math.round(s.top) === t && Math.abs(s.bottom - innerHeight) < 1; }, r.tops[0]), n + 'back to the same place when it goes away'); ok(p.errs.length === 0, n + 'no errors', p.errs);
+}
 /* 움직임 줄이기를 켠 폰에서는 바로 열리고 닫혀요 */
 {
   const { page: p } = await mk(); await tab(p, '배정표');

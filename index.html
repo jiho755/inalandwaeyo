@@ -456,6 +456,7 @@ html.sheeton{ overflow:hidden; }
 .sh-mid{ position:relative; flex:1 1 auto; min-height:0; display:flex; }
 .sh-scroll{ flex:1; min-width:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
 .sh-scroll::-webkit-scrollbar{ display:none; }
+.sh-box{ overflow:hidden; overflow:clip; }
 .sh-in{ padding:0.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); }
 .sh-mid > .dlg-bar{ right:3px; }
 /* 배정표의 날짜 상세 (시트 안) */
@@ -1265,7 +1266,7 @@ function closeDlg() {
    목록이 맨 위일 때는 목록을 끌어 내려도 돼요. 확인 팝업(dlg)은 시트 위에 떠요. 화면을 새로 그리면 시트 내용도 같이 새로 그려요
    o: { key, title() , body() → 내용 (null이면 닫혀요), max: 처음 열리는 높이(화면 비율), fixed: 내용이 짧아도 max 높이로, onClose } */
 const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-const sheet = $('sheet'), shdim = $('shdim'), SH = { o: null, big: false, g: null, t: 0, fk: null, lo: 0, hi: 0, sc: null, inn: null, head: null, title: null, paint: null };
+const sheet = $('sheet'), shdim = $('shdim'), SH = { o: null, big: false, g: null, t: 0, fk: null, lo: 0, hi: 0, w: 0, full: 0, sc: null, inn: null, ani: null, head: null, title: null, paint: null };
 const sheetOn = key => !!SH.o && (!key || SH.o.key === key);
 const inUI = el => $('main').contains(el) || sheet.contains(el);
 const byFk = fk => { const q = '[data-fk="' + CSS.escape(fk) + '"]'; return (sheetOn() && sheet.querySelector(q)) || $('main').querySelector(q); };
@@ -1276,7 +1277,7 @@ function openSheet(o) {
   SH.o = Object.assign({ max: 0.7 }, o); SH.big = false; SH.g = null;
   SH.title = h('h2', { id: 'shTitle', tabindex: '-1' });
   SH.head = h('div', { class: 'sh-head' }, h('span', { class: 'sh-grab', 'aria-hidden': 'true' }), h('button', { type: 'button', class: 'icon-btn', 'aria-label': T('닫기'), fk: 'shclose', onclick: () => closeSheet() }, icon('x')), SH.title);
-  SH.inn = h('div', { class: 'sh-in' }); SH.sc = h('div', { class: 'sh-scroll' }, SH.inn);
+  SH.inn = h('div', { class: 'sh-in' }); SH.sc = h('div', { class: 'sh-scroll' }, h('div', { class: 'sh-box' }, SH.inn)); SH.w = 0; SH.ani = null;
   const { bar, paint } = fadeBar(SH.sc, SH.inn, 'dlg-bar'); SH.paint = paint;
   sheet.replaceChildren(SH.head, h('div', { class: 'sh-mid' }, SH.sc, bar));
   dragSheet();
@@ -1299,14 +1300,31 @@ function paintSheet() {
   SH.inn.querySelectorAll(TYPED).forEach(el => { el._base = el.value; });   // 적던 글을 지키려면 그릴 때의 값을 기억해 둬야 해요
   fitSheet(); SH.sc.scrollTop = y; SH.paint();
 }
-// 처음 높이(lo)와 다 펼친 높이(hi). 휴대폰 키보드가 덮으면 그 위로 올라와요
-function fitSheet() {
+// 처음 높이(lo)와 다 펼친 높이(hi). 높이는 키보드가 없을 때(full) 기준으로 두고, 키보드가 덮으면 max-height가 바로 줄여요.
+// 그래야 키보드가 오르내리는 순간에도 시트의 윗변이 제자리에 있어요 (스크립트로 줄이면 한 박자 늦어 위로 튀어요)
+function fitSheet(ev) {
   if (!sheetOn() || SH.g) return;
-  const v = window.visualViewport, kb = v && Math.abs(v.scale - 1) < 0.01 ? Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) : 0, H = innerHeight - kb;
-  const need = SH.o.fixed ? H : SH.head.offsetHeight + SH.inn.offsetHeight;
-  SH.hi = Math.min(need, Math.round(H * 0.94)); SH.lo = Math.min(need, Math.round(H * SH.o.max));
-  if (SH.hi - SH.lo < 24) SH.lo = SH.hi;
-  sheet.style.bottom = kb ? kb + 'px' : ''; sheet.style.height = (SH.big ? SH.hi : SH.lo) + 'px'; sheet.classList.toggle('big', SH.big);
+  const v = window.visualViewport, vv = v && Math.abs(v.scale - 1) < 0.01, H = Math.round(vv ? v.height : innerHeight), off = vv ? Math.round(v.offsetTop) : 0, under = Math.max(0, innerHeight - H - off);
+  if (SH.w !== innerWidth) { SH.w = innerWidth; SH.full = 0; }
+  SH.full = Math.max(SH.full, H);
+  const gap = Math.round(SH.full * 0.06), most = SH.full - gap, need = SH.o.fixed ? SH.full : SH.head.offsetHeight + SH.inn.offsetHeight;
+  const hi = Math.min(need, most), l0 = Math.min(need, most, Math.round(SH.full * SH.o.max)), lo = hi - l0 < 24 ? hi : l0;
+  SH.hi = Math.min(hi, H - gap); SH.lo = Math.min(lo, H - gap);
+  const set = () => { sheet.style.bottom = under ? under + 'px' : ''; sheet.style.maxHeight = 'calc(100% - ' + (gap + off + under) + 'px)'; sheet.style.height = (SH.big ? hi : lo) + 'px'; sheet.classList.toggle('big', SH.big); };
+  if (ev && ev.type) holdField(set); else set();
+}
+/* 키보드가 오르내려 시트 높이가 바뀌어도(set) 적고 있는 칸이 보이게 해요. 자리는 한 번에 정하고, 내용은 있던 곳에서 새 자리로 한 방향으로만 미끄러져요 */
+function holdField(set) {
+  const sc = SH.sc, inn = SH.inn, was = sc.scrollTop, now = SH.ani && SH.ani.playState === 'running' ? new DOMMatrix(getComputedStyle(inn).transform).m42 : 0;
+  if (set) set();
+  const el = document.activeElement;
+  if (el && inn.contains(el) && el.matches(TYPED)) {
+    const top = el.getBoundingClientRect().top - inn.getBoundingClientRect().top, bottom = top + el.offsetHeight, view = sc.clientHeight, y = sc.scrollTop;
+    if (bottom + 16 > y + view) sc.scrollTop = bottom + 16 - view; else if (top - 40 < y) sc.scrollTop = Math.max(0, top - 40);
+  }
+  const d = sc.scrollTop - was + now;
+  if (SH.ani) { SH.ani.cancel(); SH.ani = null; }
+  if (Math.abs(d) > 1 && !calm() && inn.animate) SH.ani = inn.animate([{ transform: 'translateY(' + d + 'px)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.7,.2,1)' });
 }
 function closeSheet(now) {
   if (!sheetOn()) return;
@@ -1326,7 +1344,7 @@ function dragSheet() {
   const put = y => { const lo = SH.lo; sheet.style.height = Math.max(lo, y) + 'px'; sheet.style.transform = y < lo ? 'translateY(' + (lo - y) + 'px)' : ''; shdim.style.opacity = y < lo ? Math.max(0, y / lo) : ''; };
   const loose = on => { sheet.classList.toggle('drag', on); shdim.classList.toggle('drag', on); };
   const snap = to => { SH.big = to && SH.hi > SH.lo; loose(false); sheet.style.transform = ''; shdim.style.opacity = ''; fitSheet(); };
-  const start = y => { SH.g = { y, t: performance.now(), h: SH.big ? SH.hi : SH.lo, now: 0, v: 0, ly: y }; loose(true); };
+  const start = y => { SH.g = { y, t: performance.now(), h: sheet.offsetHeight, now: 0, v: 0, ly: y }; loose(true); };
   const move = y => {
     const g = SH.g, t = performance.now(), dt = t - g.t; if (dt > 0) { g.v = 0.6 * (y - g.ly) / dt + 0.4 * g.v; g.t = t; g.ly = y; }
     g.now = Math.min(SH.hi, Math.max(1, g.h - (y - g.y))); put(g.now);
@@ -1358,7 +1376,7 @@ function dragSheet() {
 shdim.addEventListener('click', () => closeSheet());
 window.addEventListener('resize', fitSheet);
 if (window.visualViewport) ['resize', 'scroll'].forEach(t => window.visualViewport.addEventListener(t, fitSheet));
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSheet);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitSheet());
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 dlg.addEventListener('close', () => {
   requestAnimationFrame(() => {
@@ -2378,7 +2396,7 @@ function scrollerOf(el) {
   return null;
 }
 function centerField(el) {
-  if (!el || !el.isConnected) return;
+  if (!el || !el.isConnected || sheet.contains(el)) return;   // 시트 안의 칸은 holdField가 맡아요
   const v = window.visualViewport, vv = v ? { top: v.offsetTop, height: v.height } : { top: 0, height: window.innerHeight };
   const mid = fixedOn() ? el.closest('.fscroll') : null;
   let area = vv;
@@ -2403,6 +2421,7 @@ document.addEventListener('focusin', e => {
   if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || /^(checkbox|radio|button|submit|range|file)$/.test(el.type || '')) return;
   const byTap = downEl && Date.now() - downT < 700 && (downEl === el || (downEl.closest && downEl.closest('label') && downEl.closest('label').control === el));
   if (!byTap && Date.now() - tabT > 700) return;
+  if (sheet.contains(el)) { setTimeout(() => { if (sheetOn() && !SH.g && document.activeElement === el) holdField(); }, 350); return; }
   const seq = ++fcSeq; fcMoved = false;
   const go = () => { if (seq === fcSeq && !fcMoved && document.activeElement === el) centerField(el); };
   requestAnimationFrame(go);
