@@ -14,7 +14,7 @@ ok(closed === 'none' && open !== 'none', 'arrow down when folded, up when open',
 const hrot = () => p.locator('button[data-fk=hand] svg').evaluate(e => getComputedStyle(e).transform);
 const h0 = await hrot(); await p.locator('button[data-fk=hand]').click(); await p.waitForTimeout(300); const h1 = await hrot(); await p.locator('button[data-fk=hand]').click(); await p.waitForTimeout(300);
 ok(h0 === 'none' && h1 !== 'none' && (await p.locator('button[data-fk=hand]').innerText()) === '설정' && (await p.locator('button[data-fk=gather]').innerText()) === '설정' && !(await p.locator('.disc').count()), 'both toggles are 설정 buttons with a turning chevron', h0 + ' / ' + h1);
-ok((await p.locator('main').innerText()).includes('고른 요일이 매주 모이는 날이 돼요.'), 'weekly text');
+ok((await p.locator('main').innerText()).includes('고른 요일이 매주 모이는 날이 돼요. 이번 달부터 다시 바꿀 때까지 적용돼요.'), 'weekly text');
 ok((await p.locator('main').innerText()).includes('날짜 고르기') && (await p.locator('#gbody button[data-fk^="gd:"]').count()) === 31, 'date picker in 일정 취합');
 await p.screenshot({ path: '/tmp/g.png' });
 

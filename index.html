@@ -3500,7 +3500,7 @@ function gatherSection() {
   const sec = h('section', { class: 'sec first' }, h('h2', { text: T('모이는 날') }),
     h('div', { class: 'row', style: 'margin-top:6px' }, h('p', { class: 'grow', id: 'gsum', style: 'margin:0', text: gatherSummary(st) }),
       h('button', { class: 'btn ghost sm', fk: 'gather', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': 'gbody', 'aria-label': T('{name} 설정', { name: T('모이는 날') }), onclick: () => { ui.gatherOpen = !open; render(); } }, h('span', { text: T('설정') }), icon('chev', 'sm'))));
-  if (open) sec.append(h('div', { id: 'gbody', style: 'margin-top:10px' }, h('p', { class: 'fld', style: 'font-weight:700', text: T('정해진 요일') }), h('p', { class: 'hint', text: T('고른 요일이 매주 모이는 날이 돼요.') }), wk, datePicker(st),
+  if (open) sec.append(h('div', { id: 'gbody', style: 'margin-top:10px' }, h('p', { class: 'fld', style: 'font-weight:700', text: T('정해진 요일') }), h('p', { class: 'hint', text: T('고른 요일이 매주 모이는 날이 돼요.') + ' ' + T('이번 달부터 다시 바꿀 때까지 적용돼요.') }), wk, datePicker(st),
     h('p', { class: 'fld', style: 'margin-top:24px;font-weight:700', text: T('모이는 시간과 장소 (선택)') }),
     h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tStart', text: T('시작') }), a), h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tEnd', text: T('끝') }), b)),
     st.time ? h('button', { class: 'btn ghost sm', style: 'margin-top:8px;display:block;margin-left:auto', text: T('시간 초기화'), fk: 'tclear', onclick: () => commit(s => { s.time = null; s.gatherSet = true; }) }) : null,

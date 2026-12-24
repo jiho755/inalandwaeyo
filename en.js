@@ -316,6 +316,7 @@ window.ROTA_EN = {
   "정해진 요일": "Fixed weekdays",
   "모이는 날": "Meeting days",
   "고른 요일이 매주 모이는 날이 돼요.": "The weekdays you pick become the meeting days every week.",
+  "이번 달부터 다시 바꿀 때까지 적용돼요.": "It applies from this month until you change it again.",
   "날짜 고르기": "Pick dates",
   "누르면 그 날을 넣거나 빼요. 요일을 모두 끄면 고른 날짜만 모이는 날이 돼요.": "Tap a date to add or remove it. With every weekday off, only the dates you pick are meeting days.",
   "{date} 모이는 날": "{date}, meeting day",
