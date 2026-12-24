@@ -373,7 +373,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
 .tcard{ display:grid; gap:0.25rem; width:100%; text-align:left; cursor:pointer; font:inherit; color:var(--text); }
 .tcard.newteam{ position:relative; }
 .tcard.tord.newteam::after{ display:none; }
-.tcard.newteam::after{ content:'N'; position:absolute; top:0.625rem; right:0.625rem; width:1.5rem; height:1.5rem; border-radius:50%; background:#e5322d; color:#fff; font-size:0.875rem; font-weight:700; line-height:1; display:flex; align-items:center; justify-content:center; font-variant-numeric:tabular-nums; }   /* 새 팀 3일: 글자는 원의 가로·세로 가운데 */
+.tcard.newteam::after{ content:'N'; position:absolute; top:0.625rem; right:0.625rem; width:1.25rem; height:1.25rem; border-radius:50%; background:#e5322d; color:#fff; font-size:0.875rem; font-weight:700; line-height:1; display:flex; align-items:center; justify-content:center; font-variant-numeric:tabular-nums; }   /* 새 팀 3일: 글자는 원의 가로·세로 가운데 */
 .f-list .tcard:first-child{ margin-top:calc(0.25rem - 2px); }   /* '0개 팀 · 00명' 줄은 첫 카드에 붙여요 */
 .f-list .top .sub{ margin-top:4px; }   /* 팀 목록: 제목과 '0개 팀 · 00명' 사이는 두 배(2px → 4px) */
 .tc-roles{ display:flex; flex-wrap:wrap; gap:0.25rem; margin-top:0.125rem; }
