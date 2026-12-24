@@ -79,6 +79,7 @@ ok(Object.values(store.get('polls/' + pid).assignments).flat().some(a => a.name 
 const tid = (await root(p)).teams[0].temps.find(x => x.name === '번개').id;
 const M = await device(browser, store, { w: 390, h: 844 }); const mp = M.page; await mp.goto(base + 'r/#' + pid); await mp.waitForSelector('.nm');
 await mp.locator('.nm', { hasText: '번개' }).click(); await mp.waitForSelector('.day.mine');
+await mp.locator('#myonly').click();
 ok((await mp.locator('.duty .d').first().innerText()).includes('1월 10일'), 'temp opens /r/ and sees their date and calendar buttons');
 await tab(p, '배정표'); ok((await p.getByRole('button', { name: '답 다시 받기' }).count()) === 0, 'no reopen button on the plan');
 // 정식 팀원으로

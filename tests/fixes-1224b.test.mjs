@@ -80,7 +80,7 @@ async function run(w, scheme, font) {
   await shot(A, 'mine-requester');
   await cancel.click();
   const yes = A.locator('#dayinfo [data-act=cancelyes]'), y = await rect(yes);
-  ok(info.right - y.right <= 24 && y.w < info.w / 2 && (await css(yes, 'color')) === red && y.x > (await rect(A.locator('#dayinfo .row.end button').first())).x, `${tag}: inline confirm on the right, red`, y);
+  ok(info.right - y.right <= 24 && y.w < info.w / 2 && (await css(yes, 'backgroundColor')) === red && (await yes.innerText()) === '확인' && y.x > (await rect(A.locator('#dayinfo .row.end button').first())).x, `${tag}: inline confirm on the right, red`, y);
   await yes.click();   // d2 요청은 취소
   const sid = (i) => t.dates[i].split('-').join('') + '_' + t.ids['최지호'] + '_음향';
   ok(await until(() => store.get(`polls/${pid}/swaps/${sid(2)}`).status === 'cancelled'), `${tag}: cancelled`);
@@ -89,10 +89,8 @@ async function run(w, scheme, font) {
 
   // 4. 다른 팀원의 결과 화면
   const B = await member('권용수');
-  ok(await until(async () => (await B.locator('#swlist .swi').count()) === 1), `${tag}: only the active request is listed`);
-  const card = await B.locator('#swlist').innerText();
-  ok(card.includes('대타 구해요') && card.includes('음향 · 최지호님') && card.includes('모집 중') && !card.includes('내 요청'), `${tag}: card text`, card);
-  ok((await rect(B.locator('#swlist'))).y < (await rect(B.locator('table.cal'))).y, `${tag}: card above the calendar`);
+  await B.waitForSelector('button.day.req');
+  ok(!(await B.locator('#swlist').count()), `${tag}: no top card`);
   ok((await B.locator('button.day.req').evaluateAll(e => e.map(x => x.dataset.date))).join() === d0, `${tag}: calendar marker only on the active date`);
   for (const dt of [d1, d2]) { await B.locator(`button[data-date="${dt}"]`).click(); ok(!(await B.locator('#dayinfo').innerText()).includes('대타 구해요'), `${tag}: nothing for expired/cancelled ${dt}`); }
   await B.locator(`button[data-date="${d0}"]`).click();
@@ -104,11 +102,11 @@ async function run(w, scheme, font) {
   await B.locator('#dayinfo [data-act=view]').click();
   ok(await until(async () => (await B.locator('h1').innerText()) === '대타 요청' && B.url().endsWith('/s/' + encodeURIComponent(sid(0)))), `${tag}: 대타 요청 보기 opens the substitute screen`, B.url());
   await B.locator('a', { hasText: '배정 결과 보기' }).click();
-  ok(await until(async () => (await B.locator('#swlist').count()) === 1), `${tag}: back to the result without picking the name again`);
-  await B.locator('#swlist [data-act=view]').click();
-  ok(await until(async () => (await B.locator('h1').innerText()) === '대타 요청'), `${tag}: card button navigates too`);
+  ok(await until(async () => (await B.locator('#dayinfo [data-act=view]').count()) === 1), `${tag}: back to the result without picking the name again`);
   await A.reload(); await A.locator('.btn', { hasText: '네' }).click();
-  ok(await until(async () => (await A.locator('#swlist').innerText()).includes('내 요청')), `${tag}: requester sees 내 요청`);
+  await A.waitForSelector('button.day.req'); await A.locator('#myonly').click();
+  ok((await A.locator('dialog[open]').innerText()).includes('모집 중'), `${tag}: requester sees the status in 내 일정`);
+  await A.locator('#mdclose').click();
 
   // 5. 작은 버튼 높이
   await nav(L, '일정 조율'); await nav(L, '배정표'); await L.waitForSelector('#swapcard');

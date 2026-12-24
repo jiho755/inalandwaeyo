@@ -75,11 +75,11 @@ await lp.locator('button[data-fk=mnext]').click(); await lp.locator('button[data
 /* ===== G. 링크가 있는 팀 지우기 ===== */
 await plist(lp); await lp.locator('button[data-fk="tcard:t_main"]').click();
 await lp.locator('button[data-fk=teamdel]').click(); ok((await lp.locator('dialog[open]').innerText()).includes('링크 1개'), 'delete-team dialog mentions the live link');
-await lp.evaluate(() => { window.__fbOffline = true; }); await dlgBtn(lp, '팀 삭제');
+await lp.evaluate(() => { window.__fbOffline = true; }); await dlgBtn(lp, '삭제');
 ok(await until(async () => (await txt(lp)).includes('링크를 지우지 못해서 팀은 그대로')), 'link delete failure stops the team delete');
 await lp.evaluate(() => { window.__fbOffline = false; });
 ok((await root(lp)).teams.some(t => t.id === 't_main') && store.get('polls/' + PID), 'team and poll are still there');
-await lp.locator('button[data-fk=teamdel]').click(); await dlgBtn(lp, '팀 삭제');
+await lp.locator('button[data-fk=teamdel]').click(); await dlgBtn(lp, '삭제');
 ok(await until(async () => (await root(lp)).teams.length === 1), 'second try deletes the team');
 ok(store.get('polls/' + PID) === undefined, 'poll and responses deleted first');
 ok(store.violations.length === 0, 'writes match rules', store.violations);

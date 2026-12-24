@@ -450,7 +450,7 @@ window.ROTA_EN = {
   "팀원 찾기": "Find a member",
   "역할로 거르기": "Filter by role",
   "전체": "All",
-  "역할 없음 {n}": "No role {n}",
+  "{role} {n}명": p => p.role + ': ' + (p.n==1?'1 person':p.n+' people'),
   "아직 팀원이 없어요. 위에 이름을 적고 추가를 눌러 주세요.": "No members yet. Enter a name above and tap Add.",
   "역할 없음": "No role",
   "고치기": "Edit",

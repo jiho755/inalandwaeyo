@@ -121,9 +121,12 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   put(id, poll({ status: 'confirmed', time: { start: '09:00', end: '12:00' }, place: '본당 2층', assignments: { '2027-01-03': [{ role: '접수', memberId: 'm0', name: '김서연' }, { role: '촬영', memberId: 'm0', name: '김서연' }], '2027-01-17': [{ role: '안내', memberId: 'm0', name: '김서연' }, { role: '안내', memberId: 'm1', name: '이도윤' }] } }));
   const page = await mpage(id);
   await page.locator('.nm', { hasText: '김서연' }).click(); await page.waitForSelector('.day.mine');
-  ok((await page.locator('.day.mine').count()) === 2 && (await page.locator('.duty').count()) === 2, 'my dates marked, duty list');
+  ok((await page.locator('.day.mine').count()) === 2 && (await page.locator('.duty').count()) === 0, 'my dates marked, no duty card on the page');
+  await page.click('#myonly');
+  ok((await page.locator('dialog[open] .duty').count()) === 2, 'duty list in the popup');
   ok((await page.locator('.duty .d').first().innerText()) === '1월 3일일 · 접수, 촬영' && (await page.locator('.duty .d .dow.sun').first().innerText()) === '일', 'same-day roles merged, date label with weekday badge', await page.locator('.duty .d').first().innerText());
   ok((await page.locator('.duty a').count()) === 0 && !(await page.locator('main').innerText()).includes('구글'), 'no google calendar button');
+  await page.click('#mdclose');
   await overflow(page, 'confirmed');
   await page.screenshot({ path: SHOT + 'm-4-mine.png' });
   const dl = page.waitForEvent('download'); await page.click('#icsbtn'); const f = await dl; const body = (await import('node:fs')).readFileSync(await f.path(), 'utf8');

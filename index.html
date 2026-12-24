@@ -171,7 +171,10 @@ textarea{ min-height:6rem; resize:vertical; }
 .mgrid .chip.mc span{ max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .chead h3 .tot{ font-size:max(13px,0.875rem); font-weight:400; color:var(--muted); margin-left:0.5rem; }
 #daycard{ padding:0.75rem; }   /* 네 방향 안쪽 여백을 같게 */
-#daycard .chead{ margin:0 0 0.75rem; }   /* 인원 조정 버튼의 위·아래 간격을 같게 */
+#daycard .chead{ margin:0 0 0.75rem; }
+#daycard .gmeta{ margin:-0.5rem 0 0.75rem; }
+.mvbox{ display:flex; flex-direction:column; flex:0 1 auto; min-height:0; }
+.mvmeta{ flex:none; margin:0 0 0.5rem; }   /* 인원 조정 버튼의 위·아래 간격을 같게 */
 #daycard .role:last-child{ padding-bottom:0; }
 /* 작은 버튼: 내용 옆에서 거드는 버튼. 누르는 높이는 40px 아래로 내려가지 않아요 */
 .btn.sm{ min-height:max(40px,2.5rem); padding:0 0.75rem; font-size:0.9375rem; border-radius:0.625rem; gap:0.375rem; }
@@ -430,8 +433,8 @@ dialog#lockdlg::backdrop{ background:var(--bg); }
 .lock-in svg.big{ width:2.5rem; height:2.5rem; color:var(--plum); }
 .padwrap{ display:flex; flex-direction:column; align-items:center; gap:0.5rem; width:100%; text-align:center; outline:none; }
 .dots{ display:flex; gap:1rem; margin:0.5rem 0 0.25rem; }
-.dot{ width:1rem; height:1rem; border-radius:50%; border:2px solid var(--plum); }
-.dot.on{ background:var(--plum-fill); border-color:var(--plum-fill); }
+.dot{ width:0.75rem; height:0.75rem; border-radius:50%; border:1.5px solid var(--muted); }
+.dot.on{ background:var(--text); border-color:var(--text); }
 .pad{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0.625rem; width:100%; max-width:18rem; margin-top:0.25rem; }
 .key{ min-height:max(56px,3.5rem); border-radius:1rem; border:1px solid var(--line); background:var(--surface); font-size:1.5rem; font-weight:500; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; }
 .key:disabled{ opacity:.4; cursor:default; }
@@ -1481,6 +1484,8 @@ function askDrop(d, run) {
   confirmDlg(T('날짜 빼기'), T('이 날의 배정도 함께 지워져요.') + ' ' + T('되돌릴 수 없어요.') + ' ' + T('{date}을 뺄까요?', { date: labelD(d) }), T('빼기'), run, true);
 }
 
+// 일정 조율 › 모이는 날에서 정한 시간·장소 (정한 것만)
+const gatherMeta = st => [st.time ? st.time.start + '–' + st.time.end : '', st.place || ''].filter(Boolean).join(' · ');
 function dayStats(st, d) {
   let vac = 0, con = 0, total = 0;
   st.roles.forEach(r => getSlots(st, d, r).forEach((x, i) => { total++; if (x.m == null) vac++; else if (slotWarns(st, d, r, i).length) con++; }));
@@ -1497,6 +1502,7 @@ function dayCard(st, d) {
   card.append(h('div', { class: 'chead' }, h('h3', {}, h('span', { class: sunCls(d).trim(), text: labelD(d) }), h('span', { class: 'dow' + sunCls(d), text: DOW[dowOf(d)] }), h('span', { class: 'tot', text: ppl(total) })),
     h('div', { class: 'row' }, h('button', { class: 'btn ghost sm', text: T('인원 조정'), 'aria-label': T('{date} 인원 조정', { date: labelD(d) }), fk: 'need:' + d, onclick: () => { needNote = ''; openNeed(d); } }),
       h('button', { class: 'icon-btn', 'aria-label': T('{date} 날짜 빼기', { date: labelD(d) }), fk: 'rm:' + d, onclick: () => askDrop(d, () => removeDate(d)) }, icon('x')))));
+  if (gatherMeta(st)) card.append(h('p', { class: 'hint gmeta', text: gatherMeta(st) }));
   if (!shown.length) card.append(h('p', { class: 'hint', style: 'padding:6px 0', text: T('이날은 필요한 인원이 없어요.') }));
   const swaps = activeSwaps(st, st.month).filter(s => s.date === d && slotKept(st, s));
   shown.forEach(r => {
@@ -1519,6 +1525,7 @@ function monthTable(st, month) {
   return {
     title: T('{team} · {month} 배정표', { team: teamName(st), month: labelM(month) }),
     name: monthImageName(teamName(st), month),
+    meta: gatherMeta(st),
     roles: st.roles.map(r => r.name),
     // open: 그날 필요한 인원(getSlots) 중 비어 있는 자리 수
     rows: monthDates(st, month).map(d => ({ d, cells: st.roles.map(r => {
@@ -1538,13 +1545,13 @@ function openMonthView() {
     h('tbody', {}, t.rows.map(row => h('tr', {}, h('th', { scope: 'row' }, dateEl(row.d)),
       row.cells.map(c => h('td', {}, c.names.map(x => h('span', { class: 'mvc' }, x.name, x.tmp ? h('span', { class: 'tag', text: T('임시') }) : null)),
         c.open ? h('span', { class: 'mvc none', text: T('빈자리 {n}', { n: c.open }) }) : c.names.length ? null : h('span', { class: 'none', text: '–' })))))));
-  openDlg(T('한눈에 보기'), h('div', { class: 'mvwrap' }, table), [
+  openDlg(T('한눈에 보기'), h('div', { class: 'mvbox' }, t.meta ? h('p', { class: 'hint mvmeta', text: t.meta }) : null, h('div', { class: 'mvwrap' }, table)), [
     h('button', { class: 'btn ghost', text: T('닫기'), onclick: closeDlg }),
     h('button', { class: 'btn fill', fk: 'mvsave', text: T('이미지로 저장'), onclick: e => saveMonthImage(t, e.currentTarget) })]);
   dlg.querySelector('.dlg-scroll').classList.add('mv');   // 표 칸 하나가 위아래·옆을 모두 넘겨요
   // 이미지를 그리기 전에 글꼴을 미리 받아 둬요
   if (document.fonts && document.fonts.load) {
-    const words = t.title + T('날짜') + T('임시') + t.roles.join('') + t.rows.map(r => labelD(r.d) + DOW[dowOf(r.d)] + r.cells.map(c => c.names.map(x => x.name).join('') + (c.open ? T('빈자리 {n}', { n: c.open }) : '')).join('')).join('');
+    const words = t.title + t.meta + T('날짜') + T('임시') + t.roles.join('') + t.rows.map(r => labelD(r.d) + DOW[dowOf(r.d)] + r.cells.map(c => c.names.map(x => x.name).join('') + (c.open ? T('빈자리 {n}', { n: c.open }) : '')).join('')).join('');
     [400, 500, 600].forEach(w => document.fonts.load(w + ' 14px "IBM Plex Sans KR"', words).catch(() => { /* 기기 글꼴로 그려요 */ }));
   }
 }
@@ -1579,7 +1586,7 @@ function drawMonthImage(t) {
   const cols = [Math.ceil(Math.max(width(T('날짜'), HF), ...t.rows.map(dateW))) + CX * 2];
   t.roles.forEach((r, i) => cols.push(Math.ceil(Math.max(56, ...head[i + 1].map(s => width(s, HF)), ...body.flatMap(cells => cells[i].map(l => width(l.s, BF))))) + CX * 2));
   let tw = cols.reduce((a, b) => a + b, 0);
-  const extra = Math.max(MINW - PAD * 2, Math.min(width(t.title, TF), 900)) - tw;
+  const extra = Math.max(MINW - PAD * 2, Math.min(Math.max(width(t.title, TF), t.meta ? width(t.meta, BF) : 0), 900)) - tw;
   if (extra > 0) {   // 좁으면 역할 칸을 고르게 넓혀요
     const n = cols.length - 1;
     for (let i = 1; i <= n; i++) cols[i] += Math.floor(extra / n) + (i <= Math.floor(extra) % n ? 1 : 0);
@@ -1588,7 +1595,8 @@ function drawMonthImage(t) {
   const title = wrap(t.title, TF, tw);
   const hh = Math.max(...head.map(l => l.length)) * LH + CY * 2;
   const rh = body.map(cells => Math.max(1, ...cells.map(l => l.length)) * LH + CY * 2);
-  const W = tw + PAD * 2, top = PAD + title.length * 26 + 12, th = hh + rh.reduce((a, b) => a + b, 0), H = top + th + PAD;
+  const meta = t.meta ? wrap(t.meta, BF, tw) : [];
+  const W = tw + PAD * 2, top = PAD + title.length * 26 + meta.length * LH + 12, th = hh + rh.reduce((a, b) => a + b, 0), H = top + th + PAD;
   // 선명하게 2배 이상으로 그려요. 아주 큰 표는 캔버스 한도를 넘지 않게 줄여요
   const scale = Math.min(Math.max(2, window.devicePixelRatio || 1), Math.sqrt(16e6 / (W * H)));
   cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
@@ -1597,6 +1605,7 @@ function drawMonthImage(t) {
   c.textBaseline = 'middle'; c.textAlign = 'left';
   const text = (s, x, y, f, color) => { c.font = f; c.fillStyle = color; c.fillText(s, x, y); };
   title.forEach((s, i) => text(s, PAD, PAD + 13 + i * 26, TF, '#5b2a4e'));
+  meta.forEach((s, i) => text(s, PAD, PAD + title.length * 26 + LH / 2 + i * LH, BF, '#6a5864'));
   c.fillStyle = '#ffffff'; c.fillRect(PAD, top, tw, th);
   c.fillStyle = '#f2e6ee'; c.fillRect(PAD, top, tw, hh);
   let x = PAD;
@@ -2828,7 +2837,7 @@ function pollShareText(month) {
 function askDeletePoll() {
   const st = state;
   const month = st.month, p = st.polls[month];
-  confirmDlg(T('링크 삭제'), T('이 링크와 팀원이 보낸 답이 모두 지워져요. 이미 받아서 반영한 내용은 그대로예요. 되돌릴 수 없어요.') + ' ' + T('링크를 삭제할까요?'), T('링크 삭제'), async () => {
+  confirmDlg(T('링크 삭제'), T('이 링크와 팀원이 보낸 답이 모두 지워져요. 이미 받아서 반영한 내용은 그대로예요. 되돌릴 수 없어요.') + ' ' + T('링크를 삭제할까요?'), T('삭제'), async () => {
     live.busy = true; render();
     try {
       stopWatch(p.id);
@@ -3007,7 +3016,7 @@ async function approveSwap(month, s) {
   const at = list.findIndex(a => a.role === s.role && a.memberId === s.from);
   const idx = role ? getSlots(st, s.date, role).findIndex(x => x.m === s.from) : -1;
   if (at < 0 || idx < 0 || !monthDates(st, month).includes(s.date)) {
-    confirmDlg(T('승인'), T('배정이 이미 바뀌었어요. 이 요청을 닫을까요?'), T('요청 닫기'), () => decideSwap(month, s, 'cancelled'));
+    confirmDlg(T('승인'), T('배정이 이미 바뀌었어요. 이 요청을 닫을까요?'), T('삭제'), () => decideSwap(month, s, 'cancelled'));
     return;
   }
   const name = (nameOfId(st, s.to) || '').trim().slice(0, 20);
@@ -3063,7 +3072,7 @@ function swapCard(st) {
         ? [h('button', { class: 'btn fill sm', fk: 'swok:' + s.sid, disabled: off, text: T('승인'), onclick: () => approveSwap(month, s) }),
           h('button', { class: 'btn ghost sm', fk: 'swno:' + s.sid, disabled: off, text: T('거절'), onclick: () => decideSwap(month, s, 'open') })]
         : [h('button', { class: 'btn ghost sm', fk: 'swcopy:' + s.sid, text: T('링크 복사'), onclick: () => copyOut(swapCopyText(pid, s), T('링크를 복사했어요. 단톡방에 붙여 넣어 주세요.'), 'plan') }),
-          h('button', { class: 'btn ghost danger sm', fk: 'swclose:' + s.sid, disabled: off, 'aria-label': T('요청 닫기'), text: T('닫기'), onclick: () => confirmDlg(T('요청 닫기'), T('닫으면 이 요청은 더 수락할 수 없어요. 요청을 닫을까요?'), T('요청 닫기'), () => decideSwap(month, s, 'cancelled')) })];
+          h('button', { class: 'btn ghost danger sm', fk: 'swclose:' + s.sid, disabled: off, 'aria-label': T('요청 닫기'), text: T('닫기'), onclick: () => confirmDlg(T('요청 닫기'), T('닫으면 이 요청은 더 수락할 수 없어요. 요청을 닫을까요?'), T('삭제'), () => decideSwap(month, s, 'cancelled')) })];
     return h('div', { class: 'swrow' + (stale ? ' stale' : ''), 'data-sid': s.sid }, head,
       v.open ? h('div', { class: 'swbody', id: bodyId }, why ? h('p', { class: 'swwhy', text: why }) : null, h('div', { class: 'swbtns' }, btns())) : null);
   }));
@@ -3108,7 +3117,7 @@ const delWord = () => isEn() ? 'DELETE' : '삭제';
 function openDeleteAccount() {
   if (!sync.user) return;
   const inp = h('input', { type: 'text', id: 'delConfirm', autocomplete: 'off', 'aria-label': T('확인 글자'), fk: 'delword' });
-  const go2 = h('button', { class: 'btn fill red', fk: 'delgo', disabled: true, text: T('계정 삭제'), onclick: runDeleteAccount });
+  const go2 = h('button', { class: 'btn fill red', fk: 'delgo', disabled: true, text: T('삭제'), onclick: runDeleteAccount });
   inp.addEventListener('input', () => { const v = inp.value.trim(); go2.disabled = !(v === '삭제' || (isEn() && v.toUpperCase() === 'DELETE')); });
   Object.assign(del, { busy: false, paused: false, finished: false, step: '', polls: 0, pollsTotal: null, leader: false, auth: false, err: '' });
   openDlg(T('계정 삭제'), h('div', { style: 'display:grid;gap:10px' },
@@ -3702,7 +3711,7 @@ function leaveNew(then) {
   if (!ntDirty()) { done(); return; }
   openDlg(T('만들던 팀 버리기'), h('p', { text: T('적어 둔 이름, 역할, 팀원이 사라져요.') + ' ' + T('만들던 팀을 버릴까요?') }), [
     h('button', { class: 'btn ghost', fk: 'nt-keep', text: T('계속 쓰기'), onclick: closeDlg }),
-    h('button', { class: 'btn fill', fk: 'nt-drop', text: T('버리기'), onclick: () => { closeDlg(); done(); } })]);
+    h('button', { class: 'btn fill red', fk: 'nt-drop', text: T('삭제'), onclick: () => { closeDlg(); done(); } })]);
 }
 function ntAddMembers(names) {
   const d = ui.nt; let dup = 0, n = 0;
@@ -3779,7 +3788,7 @@ function createNewTeam() {
 }
 function askDeleteTeam(st) {
   const polls = Object.keys(st.polls).length;
-  confirmDlg(T('팀 삭제'), T('팀원 {n}명, 배정표, 못 하는 날 기록이 모두 사라져요.', { n: st.members.length }) + (polls ? ' ' + T('링크 {n}개와 팀원이 보낸 답도 지워요.', { n: polls }) : '') + ' ' + T('{obj} 삭제할까요?', { obj: isEn() ? teamName(st) : withEulReul(teamName(st)) }), T('팀 삭제'), async () => {
+  confirmDlg(T('팀 삭제'), T('팀원 {n}명, 배정표, 못 하는 날 기록이 모두 사라져요.', { n: st.members.length }) + (polls ? ' ' + T('링크 {n}개와 팀원이 보낸 답도 지워요.', { n: polls }) : '') + ' ' + T('{obj} 삭제할까요?', { obj: isEn() ? teamName(st) : withEulReul(teamName(st)) }), T('삭제'), async () => {
     if (polls) {
       live.busy = true; render();
       try { for (const month of Object.keys(st.polls)) { const p = st.polls[month]; stopWatch(p.id); await backend.pollDelete(p.id); delete st.polls[month]; delete st.published[month]; delete st.seen[p.id]; delete st.pending[p.id]; delete st.answerInfo[month]; delete live.hash[p.id]; } save(); }
@@ -4010,14 +4019,15 @@ function viewTeamMembers(st) {
   const many = st.members.length > 15;
   if (many) { const si = h('input', { type: 'text', id: 'msearch', value: ui.search || '', placeholder: T('이름으로 찾기'), 'aria-label': T('팀원 찾기'), fk: 'msearch' }); si.addEventListener('input', () => { ui.search = si.value; paintList(); }); sec.append(si); }
   if (st.roles.length >= 2) {
-    const cnt = r => st.members.filter(m => m.roleIds.includes(r.id)).length, none = st.members.filter(m => !m.roleIds.length).length;
+    const none = st.members.some(m => !m.roleIds.length);
     const f = h('div', { class: 'rfilter', role: 'group', 'aria-label': T('역할로 거르기') });
     const chip = (key, label) => f.append(h('button', { class: 'chip sm', 'aria-pressed': (ui.rfilter || '') === key ? 'true' : 'false', fk: 'rf:' + (key || 'all'), text: label, onclick: () => { ui.rfilter = key; render(); } }));
-    chip('', T('전체')); st.roles.forEach(r => chip(r.id, r.name + ' ' + cnt(r))); if (none) chip('__none', T('역할 없음 {n}', { n: none }));
+    chip('', T('전체')); st.roles.forEach(r => chip(r.id, r.name)); if (none) chip('__none', T('역할 없음'));
     sec.append(f);
   }
-  // 팀 인원 수는 역할 필터 아래에 보여 줘요
-  if (st.members.length) sec.append(h('p', { class: 'hint mcount', style: 'margin:8px 0 0', text: ppl(st.members.length) }));
+  // 인원 수는 역할 필터 아래에, 지금 고른 필터(와 찾는 이름)에 맞춰 보여 줘요
+  const mcount = st.members.length ? h('p', { class: 'hint mcount', style: 'margin:8px 0 0', 'aria-live': 'polite' }) : null;
+  if (mcount) sec.append(mcount);
   if (!st.members.length) sec.append(h('p', { class: 'hint', text: T('아직 팀원이 없어요. 위에 이름을 적고 추가를 눌러 주세요.') }));
   const list = h('div', { class: 'mlist' });
   const paintList = () => {
@@ -4027,6 +4037,10 @@ function viewTeamMembers(st) {
     const plain = x => x.replace(/\s+/g, '').toLowerCase(), q = plain(ui.search || '');
     if (q && many) shown = shown.filter(m => plain(m.name).includes(q));
     if (ui.rfilter === '__none') shown = shown.filter(m => !m.roleIds.length); else if (ui.rfilter) shown = shown.filter(m => m.roleIds.includes(ui.rfilter));
+    if (mcount) {
+      const fr = ui.rfilter === '__none' ? T('역할 없음') : (st.roles.find(r => r.id === ui.rfilter) || {}).name;
+      mcount.textContent = fr ? T('{role} {n}명', { role: fr, n: shown.length }) : ppl(shown.length);
+    }
     shown.forEach(m => {
       const rt = roleText(st, m), pt = [...new Set(peerSlots(st, m).map(x => x.t.team.trim()))];
       const nm = isNewMember(m) ? T('새 팀원') : null;

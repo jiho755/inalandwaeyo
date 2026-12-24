@@ -159,14 +159,18 @@ const someDuty = Object.entries(confirmed.assignments)[0]; const dutyMember = so
 const MV = await device(browser, store); const mv = MV.page;
 await mv.goto(link); await mv.waitForSelector('.nm');
 await mv.locator('.nm', { hasText: dutyMember.name }).click(); await mv.waitForSelector('.day.mine');
+await mv.click('#myonly');
 ok((await mv.locator('.duty').first().innerText()).includes(dutyMember.role), 'member sees own duty with role');
 ok((await mv.locator('.duty a').count()) === 0 && (await mv.locator('.duty .m').first().innerText()) === '09:00–12:00 · 2층 회의실', 'duty shows time and place, no google link');
+await mv.click('#mdclose');
 const MVs = await device(browser, store, {}); 
 // 확정 뒤 응답은 규칙이 막는다
 // 같은 날 두 역할: 직접 만든 문서로 확인
 store.docs.set('polls/PAIRPAIRPAIRPAIRPAIRPAIR', { data: { owner: 'u1', team: '운영팀', month: '2027-01', dates: ['2027-01-03'], deadline: null, closesAt: null, members: { a: '가나' }, status: 'confirmed', assignments: { '2027-01-03': [{ role: '접수', memberId: 'a', name: '가나' }, { role: '촬영', memberId: 'a', name: '가나' }] }, time: null, place: '', updatedAt: { $ts: 1 } }, version: 1 });
 await mv.goto(base + 'r/#PAIRPAIRPAIRPAIRPAIRPAIR'); await mv.waitForSelector('.nm'); await mv.locator('.nm', { hasText: '가나' }).click(); await mv.waitForSelector('.day.mine');
+await mv.click('#myonly');
 ok((await mv.locator('.duty').count()) === 1 && (await mv.locator('.duty').innerText()).includes('접수, 촬영'), 'two roles on one day merge into one entry');
+await mv.click('#mdclose');
 const dlp = mv.waitForEvent('download'); await mv.click('#icsbtn'); const dl = await dlp; const body = (await import('node:fs')).readFileSync(await dl.path(), 'utf8');
 ok((body.match(/BEGIN:VEVENT/g) || []).length === 1 && body.includes('SUMMARY:운영팀 · 접수\\, 촬영') && body.includes('DTSTART;VALUE=DATE:20270103'), 'ics: one event, roles escaped, all-day when no time');
 
@@ -246,7 +250,7 @@ await M5.page.evaluate(() => { window.__fbOffline = false; }); await M5.page.get
 ok(await until(async () => (await M5.page.locator('.nm').count()) > 5), 'member retry loads');
 
 /* ===== 14. 링크 지우기 ===== */
-await tab(lp, '일정 조율'); await click(lp, '링크 삭제'); await lp.waitForSelector('dialog[open]'); await click(lp, '링크 삭제', 'dialog[open]');
+await tab(lp, '일정 조율'); await click(lp, '링크 삭제'); await lp.waitForSelector('dialog[open]'); await click(lp, '삭제', 'dialog[open]');
 ok(await until(() => store.get('polls/' + pid) === undefined), 'poll deleted');
 ok([...store.docs.keys()].filter(k => k.startsWith('polls/' + pid)).length === 0, 'responses deleted first');
 ok(!(await gs(lp)).polls['2027-01'], 'state cleaned');

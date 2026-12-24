@@ -161,7 +161,7 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   await typeName(B, '지');
   ok((await B.locator('.swcant').count()) === 0, 'typing clears the message');
   await typeName(B, ' 지 영 '); await B.locator('#myname').press('Enter');
-  ok((await B.locator('#takenote').innerText()).includes('지영님이 맞나요?') && t.swap(s1).status === 'open', 'asks before accepting (spaces ignored, Enter)');
+  ok((await B.locator('dialog[open] .dlg-body').innerText()) === '민수님 대신 지영님이 맡는 게 맞을까요?' && t.swap(s1).status === 'open', 'asks before accepting (spaces ignored, Enter)');
   await B.screenshot({ path: SHOT2 + 'confirm.png', fullPage: true });
   await B.locator('#askno').click();
   ok((await B.locator('#askyes').count()) === 0 && t.swap(s1).status === 'open' && !(await stored(B)).polls[t.pid], '아니요: nothing accepted or remembered');
@@ -235,7 +235,7 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   await L.locator(`button[data-fk="swno:${s}"]`).click();
   ok(await until(() => t.swap(s).status === 'open') && !('to' in t.swap(s)) && !('toName' in t.swap(s)), 'reject → open again, substitute cleared', t.swap(s));
   await B.reload(); await B.waitForSelector('#takebtn');
-  ok((await B.locator('#takebtn').innerText()) === '민수님으로 맡을게요' && (await B.locator('#myname').count()) === 0, 'remembered phone: one button with my name');
+  ok((await B.locator('#takebtn').innerText()) === '제가 맡을게요' && (await B.locator('#myname').count()) === 0, 'remembered phone: one button with my name');
   await take(B, '지영'); await B.waitForSelector('.swmsg');
   ok((await stored(B)).polls[t.pid].last === ids['지영'], 'new identity overwrites last');
   ok(t.swap(s).status === 'pending' && t.swap(s).to === ids['지영'], 're-recruit and accept again');
@@ -394,15 +394,15 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   await remember(B, { ['p'.repeat(24)]: { last: ids['현우'], answers: { [ids['현우']]: { name: '현우', off: [], at: 1000 } } },
     ['q'.repeat(24)]: { last: ids['지영'], answers: { [ids['지영']]: { name: '지영', off: [], at: 2000 } } },
     ['z'.repeat(24)]: { last: 'otherteam', answers: { otherteam: { name: '남', off: [], at: 3000 } } } });
-  ok((await B.locator('#takebtn').innerText()) === '지영님으로 맡을게요' && (await B.locator('#myname').count()) === 0, 'identity from the previous month', await B.locator('main').innerText());
+  ok((await B.locator('#takebtn').innerText()) === '제가 맡을게요' && (await B.locator('#myname').count()) === 0, 'identity from the previous month', await B.locator('main').innerText());
   ok(JSON.stringify(await seen(B)) === JSON.stringify(['민수', '지영']), 'known phone sees only its own name (and the requester)', await seen(B));
   await B.screenshot({ path: SHOT2 + 'known.png', fullPage: true });
   await B.locator('#notme').click();
   ok((await B.locator('#myname').count()) === 1 && (await B.evaluate(() => document.activeElement.id)) === 'myname' && JSON.stringify(await seen(B)) === '["민수"]', '아니에요 → input');
   ok(Object.keys((await stored(B)).polls).length === 3, 'answer records are kept');
   await B.reload(); await B.waitForSelector('#takebtn');
-  await B.locator('#takebtn').click(); await B.waitForSelector('.swmsg');
-  ok(t.swap(s).status === 'pending' && t.swap(s).to === ids['지영'], 'known phone accepts with one tap', t.swap(s));
+  await B.locator('#takebtn').click(); await B.locator('#askyes').click(); await B.waitForSelector('.swmsg');
+  ok(t.swap(s).status === 'pending' && t.swap(s).to === ids['지영'], 'known phone accepts after one confirm', t.swap(s));
   ok((await stored(B)).polls[t.pid].last === ids['지영'], 'remembered for this link after accepting');
 
   // 맡을 수 없는 사람의 폰
@@ -437,6 +437,7 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   await typeName(B, '태호'); await B.locator('#takebtn').click(); await noKo(B, 'cannot take');
   await typeName(B, '지영'); await B.locator('#takebtn').click(); await noKo(B, 'confirm');
   await B.screenshot({ path: SHOT2 + 'en-dark-confirm.png', fullPage: true });
+  await B.locator('#askno').click();
   const K = await member(t, subHash(t, s), o); await remember(K, { [t.pid]: { last: t.ids['지영'], answers: {} } });
   await noKo(K, 'known identity');
   await K.screenshot({ path: SHOT2 + 'en-dark.png', fullPage: true });
