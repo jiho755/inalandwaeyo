@@ -42,7 +42,7 @@ html[lang=en] hr.sep{ display:none; }
 <ul>
 <li>팀장(로그인한 이용자): 구글 계정의 이메일 주소와 Firebase 사용자 식별번호(UID)</li>
 <li>팀장이 입력한 자료: 팀 이름, 팀원 이름, 역할, 배정 날짜와 배정표, 못 하는 날, 모이는 장소와 시간</li>
-<li>팀원이 링크로 보낸 답: 팀원이 고른 이름, 안 되는 날짜, 답한 시각</li>
+<li>팀원이 링크로 보낸 답: 팀원이 고르거나 직접 적은 이름, 직접 고른 할 수 있는 역할(명단에 없어 새로 들어온 경우), 안 되는 날짜, 답한 시각. 새로 들어온 팀원은 팀장의 팀 명단에 자동으로 추가돼요.</li>
 <li>대타 요청: 요청한 팀원과 맡겠다는 팀원의 이름, 날짜와 역할, 요청 사유(선택), 진행 상태와 시각. 요청 사유와 상태는 그 링크를 가진 사람이 볼 수 있어요. 배정을 확정하면 날짜·역할별로 대타를 맡을 수 있는 팀원과 아직 답하지 않은 팀원의 이름도 링크에 함께 보여요(안 되는 날 자체는 보여 주지 않아요).</li>
 <li>안드로이드 앱에서 로그인한 팀장: 답 알림을 보내기 위한 기기 푸시 토큰</li>
 <li>이 기기에만 저장되는 설정: 화면 모드, 글자 크기, 시작 화면, 언어, 앱 잠금 비밀번호 확인값(비밀번호 자체는 저장하지 않아요). 이 설정은 서버로 보내지 않아요.</li>
@@ -87,7 +87,7 @@ html[lang=en] hr.sep{ display:none; }
 <ul>
 <li>Leaders (signed-in users): the email address of the Google account and the Firebase user ID (UID)</li>
 <li>Data a leader enters: team names, member names, roles, assignment dates and schedules, off days, meeting places and times</li>
-<li>Answers members send through a link: the name they chose, the dates they can't make it, and the time they answered</li>
+<li>Answers members send through a link: the name they chose or typed, the roles they can do (when they joined through the link because they weren't on the list), the dates they can't make it, and the time they answered. People who join this way are added to the leader's team list automatically.</li>
 <li>Substitute requests: the names of the member asking and the member taking over, the date and role, an optional reason, and the status and times. Anyone with that link can see the reason and status. Once a schedule is confirmed, the link also shows, per date and role, which members can take over and who hasn't answered yet (off days themselves are not shown).</li>
 <li>Leaders signed in on the Android app: a device push token, used to send answer notifications</li>
 <li>Settings kept only on your device: theme, text size, start screen, language, and a verification value for the app lock PIN (the PIN itself is never stored). These are not sent to our servers.</li>

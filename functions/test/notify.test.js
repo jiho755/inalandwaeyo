@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { handleResponseWrite, handleSwapWrite, dropTokens, buildSwapMessage, swapEvent } = require('../notify');
+const { handleResponseWrite, handleNewMember, handleSwapWrite, dropTokens, buildSwapMessage, swapEvent } = require('../notify');
 
 // 메모리에서 도는 가짜 admin. 트랜잭션은 한 번에 하나씩 처리해요.
 function fake({ fail = {}, throwSend = false } = {}) {
@@ -194,4 +194,25 @@ test('대타 알림은 팀장 토큰으로 가요', async () => {
   assert.equal(await handleSwapWrite(f, 'p1', 's1', sw({ status: 'pending' }), sw()), false);
   assert.equal(await handleSwapWrite(f, 'nope', 's1', null, sw()), false);
   assert.equal(f.sent.length, 1);
+});
+
+test('링크로 새로 들어온 사람은 처음 만들어질 때 한 번 알려요', async () => {
+  const f = setup(), rid = 'new_' + 'a'.repeat(20), answer = { name: '새내기', off: [], roles: ['접수'] };
+  assert.equal(await handleNewMember(f, 'p1', rid, null, answer), true);
+  assert.equal(f.sent[0].notification.body, '[미디어팀] 새내기 님이 링크로 들어와 답했어요.');
+  assert.equal(f.sent[0].android.notification.channelId, 'answers');
+  assert.equal(f.sent[0].android.notification.tag, 'p1_' + rid);
+  assert.deepEqual(f.sent[0].data, { tab: 'off', pollId: 'p1', month: '2027-01' });
+});
+
+test('고친 답, 지운 답, 명단에 있는 사람, new_ 가 아닌 답, 지워진 링크는 새 팀원 알림이 없어요', async () => {
+  const rid = 'new_' + 'a'.repeat(20), answer = { name: '새내기', off: [] };
+  const f = setup();
+  assert.equal(await handleNewMember(f, 'p1', rid, answer, answer), false);
+  assert.equal(await handleNewMember(f, 'p1', rid, answer, null), false);
+  assert.equal(await handleNewMember(f, 'p1', 'a', null, answer), false);
+  assert.equal(await handleNewMember(f, 'nope', rid, null, answer), false);
+  const g = setup(undefined, { members: { [rid]: '새내기' } });
+  assert.equal(await handleNewMember(g, 'p1', rid, null, answer), false);
+  assert.equal(f.sent.length + g.sent.length, 0);
 });

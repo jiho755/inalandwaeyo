@@ -98,10 +98,26 @@ async function handleSwapWrite(deps, pollId, sid, before, after) {
   return true;
 }
 
+/* ---------- 링크로 새로 들어온 사람 ---------- */
+// 명단에 없는 new_ 답이 처음 생길 때만 알려요 (고친 답, 지운 답, 이미 명단에 있는 사람은 아니에요)
+async function handleNewMember(deps, pollId, rid, before, after) {
+  if (before || !after || !/^new_[A-Za-z0-9]{20}$/.test(rid)) return false;
+  const snap = await deps.db.doc(`polls/${pollId}`).get();
+  if (!snap.exists) return false;
+  const poll = snap.data();
+  if (rid in (poll.members || {})) return false;
+  await send(deps, poll.owner, {
+    notification: { title: TITLE, body: `[${poll.team || ''}] ${after.name || ''} 님이 링크로 들어와 답했어요.` },
+    android: { priority: 'high', notification: { channelId: 'answers', tag: `${pollId}_${rid}` } },
+    data: { tab: 'off', pollId, month: String(poll.month || '') }
+  });
+  return true;
+}
+
 // 계정을 지우면 그 계정의 모든 기기 토큰을 지워요
 async function dropTokens({ db }, uid) {
   const snap = await db.collection(`pushTokens/${uid}/tokens`).get();
   await Promise.all(snap.docs.map(d => d.ref.delete()));
 }
 
-module.exports = { handleResponseWrite, handleSwapWrite, dropTokens, buildMessage, buildSwapMessage, swapEvent };
+module.exports = { handleResponseWrite, handleNewMember, handleSwapWrite, dropTokens, buildMessage, buildSwapMessage, swapEvent };
