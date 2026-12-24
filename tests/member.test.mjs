@@ -153,13 +153,17 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   // KakaoTalk in-app browser
   const kp = await mpage(id, { ua: 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36 KAKAOTALK 10.0.0' });
   await kp.locator('.nm', { hasText: '김서연' }).click(); await kp.waitForSelector('.day.mine');
-  ok((await kp.locator('#icsbtn').count()) === 0 && (await kp.locator('#openext').getAttribute('href')) === 'kakaotalk://web/openExternal?url=' + encodeURIComponent(kp.url() + '.m0') && (await kp.locator('#copylink, #linkbox').count()) === 0 && (await kp.locator('#kakaonote p').innerText()) === '배정결과를 캘린더 앱에 저장할 수 있어요.' && (await kp.locator('.duty a').count()) === 0, 'KakaoTalk: note + add-to-calendar only, ics hidden');
+  ok((await kp.locator('#icsbtn').count()) === 0 && (await kp.locator('#openext').getAttribute('href')) === 'kakaotalk://web/openExternal?url=' + encodeURIComponent(kp.url() + '.m0.cal') && (await kp.locator('#copylink, #linkbox').count()) === 0 && (await kp.locator('#kakaonote p').innerText()) === '배정결과를 캘린더 앱에 저장할 수 있어요.' && (await kp.locator('.duty a').count()) === 0, 'KakaoTalk: note + add-to-calendar only, ics hidden');
   await kp.screenshot({ path: SHOT + 'm-5-kakao.png', fullPage: true }); await kp.screenshot({ path: '/home/claude/rota/shots13/member-kakao.png', fullPage: true });
   {
     const ext = decodeURIComponent((await kp.locator('#openext').getAttribute('href')).split('url=')[1]);
-    const q = await mpage(id); await q.goto('about:blank'); await q.goto(ext); await q.waitForSelector('.day.mine');
-    ok((await q.locator('header, main').first().innerText()).includes('김서연') || (await q.locator('body').innerText()).includes('김서연님'), 'external link opens my schedule without picking a name');
+    const q = await mpage(id); await q.goto('about:blank'); await q.goto(ext); await q.waitForSelector('#savelist');
+    ok((await q.locator('body').innerText()).includes('김서연님'), 'external link opens my schedule without picking a name');
     ok((await q.locator('#icsbtn').count()) === 1 && q.url().endsWith('#' + id), 'calendar button there, name removed from the address', q.url());
+    // 캘린더 저장 화면에는 내 일정 목록과 파일 받기만 있어요
+    const parts = await q.evaluate(() => ({ cal: document.querySelectorAll('table.cal').length, who: [...document.querySelectorAll('button')].some(b => /이름 다시 고르기|내 일정만 보기|이날 못 하게 됐어요/.test(b.textContent)), info: !!document.querySelector('#dayinfo'), duties: document.querySelectorAll('#savelist .duty').length, hint: !!document.querySelector('#icsbtn + .hint') }));
+    ok(!parts.cal && !parts.who && !parts.info && parts.duties > 0 && parts.hint, 'save screen shows only my schedule, the file button and its hint', parts);
+    await q.screenshot({ path: SHOT + 'm-5b-save.png', fullPage: true });
     await q.goto('about:blank'); await q.goto(ext.replace('.m0', '.zzz')); await q.waitForSelector('button');
     ok((await q.locator('.day.mine').count()) === 0 && !(await q.locator('body').innerText()).includes('undefined'), 'unknown member id falls back to picking a name');
     ok(q.errs.length === 0, 'no errors with external link', q.errs);

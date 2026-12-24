@@ -633,12 +633,13 @@ function register() {
 function fromHash() {
   const s = /^#([A-Za-z0-9]{20,40})\/s\/([^/]{1,300})$/.exec(location.hash || '');
   if (s) { let sid = ''; try { sid = decodeURIComponent(s[2]); } catch (e) { /* 잘린 주소 */ } return /^\d{8}_[^/]{1,70}$/.test(sid) ? { pid: s[1], mid: null, sid } : { pid: null, mid: null }; }
-  const m = /^#([A-Za-z0-9]{20,40})(?:\.([A-Za-z0-9_-]{1,40}))?$/.exec(location.hash || ''); return m ? { pid: m[1], mid: m[2] || null } : { pid: null, mid: null }; }
-const externalUrl = () => 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href.split('#')[0] + '#' + app.pollId + '.' + app.meId);
+  // 끝에 .cal 이 붙으면 '캘린더에 저장'으로 넘어온 것: 저장 화면만 보여 줘요
+  const m = /^#([A-Za-z0-9]{20,40})(?:\.([A-Za-z0-9_-]{1,40}))?(\.cal)?$/.exec(location.hash || ''); return m ? { pid: m[1], mid: m[2] || null, cal: !!(m[2] && m[3]) } : { pid: null, mid: null }; }
+const externalUrl = () => 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href.split('#')[0] + '#' + app.pollId + '.' + app.meId + '.cal');
 async function boot() {
   const hs = fromHash();
   app.pollId = hs.pid; app.data = null; app.meId = null; app.day = '';
-  app.self = null; app.reg = { name: '', roles: [], err: '' }; app.mark = '';
+  app.self = null; app.reg = { name: '', roles: [], err: '' }; app.mark = ''; app.saveOnly = !!hs.cal;
   app.swaps = {}; app.swapForm = null; app.swapBusy = false; app.swapErr = ''; app.swapOff = false; app.manual = ''; app.subId = hs.sid || null; app.pick = ''; app.subMe = ''; app.notMe = false; app.typed = ''; app.cant = '';
   closeModal();
   if (!app.pollId) { app.screen = 'invalid'; render(); return; }
@@ -1214,19 +1215,35 @@ function openModal(title, body, acts) {
   document.body.append(d); modal = d; d.showModal();
 }
 /* ---- 내 일정만 보기 ---- */
-function openMine() {
+// 내 일정 목록 (팝업과 캘린더 저장 화면이 같이 써요)
+function dutyList() {
   const d = app.data, duties = myDuties(), meta = [d.time ? d.time.start + '–' + d.time.end : '', d.place].filter(Boolean).join(' · ');
   const reqs = activeRequests().filter(s => s.from === app.meId);
-  const list = duties.length ? duties.map(du => h('div', { class: 'duty' },
+  return duties.length ? duties.map(du => h('div', { class: 'duty' },
     h('div', { class: 'd' }, dateEl(du.date), ' · ' + du.role),
     meta ? h('div', { class: 'm', text: meta }) : null,
-    reqs.filter(s => s.date === du.date).map(s => h('div', {}, s.role === du.role ? null : s.role + ' ', stateTag(s))))) : h('p', { text: t('이번 달은 맡은 자리가 없어요.') });
+    reqs.filter(s => s.date === du.date).map(s => h('div', {}, s.role === du.role ? null : s.role + ' ', stateTag(s))))) : [h('p', { text: t('이번 달은 맡은 자리가 없어요.') })];
+}
+// 카카오톡에서 '캘린더에 저장'을 눌러 바깥 브라우저로 넘어온 화면: 내 일정과 파일 받기만 보여 줘요
+function viewSave() {
+  const root = h('div'), duties = myDuties();
+  root.append(head(t('{name}님', { name: meName() })));
+  root.append(h('section', { class: 'card', id: 'savelist' }, h('h3', { text: t('내 일정') }), ...dutyList()));
+  if (duties.length) {
+    root.append(h('button', { class: 'btn fill big', id: 'icsbtn', style: 'margin-top:16px', text: calLabel(), onclick: saveIcs }), h('p', { class: 'hint', style: 'margin-top:8px', text: calHint() }));
+    if (app.saveErr) root.append(h('p', { class: 'err', role: 'alert', text: app.saveErr }));
+  }
+  return root;
+}
+function openMine() {
+  const duties = myDuties(), list = dutyList();
   // 저장 버튼은 화면 아래 버튼과 같은 일을 해요 (카카오톡 안에서는 바깥 브라우저로 열어요)
   const save = !duties.length ? null : IN_KAKAO ? h('a', { class: 'btn fill', id: 'mdics', href: externalUrl(), text: t('캘린더에 저장') })
     : h('button', { type: 'button', class: 'btn fill', id: 'mdics', text: calLabel(), onclick: () => { closeModal(); saveIcs(); } });
   openModal(t('내 일정'), list, [h('button', { type: 'button', class: 'btn', id: 'mdclose', text: t('닫기'), onclick: closeModal }), save]);
 }
 function viewMine() {
+  if (app.saveOnly) return viewSave();
   const d = app.data, root = h('div'), duties = myDuties();
   root.append(h('button', { class: 'btn link', style: 'margin:-8px 0 4px -8px', text: t('이름 다시 고르기'), onclick: toWho }), head(t('{name}님', { name: meName() })));
   const mine = new Map(duties.map(x => [x.date, x.role]));
