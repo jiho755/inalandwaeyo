@@ -31,6 +31,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#5b2a4e">
+<script src="font.js" async></script>
 <link rel="preload" href="vendor/firebase-leader.js" as="script">
 <style>
 :root{
@@ -64,7 +65,7 @@
 html{ -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent; }
 body{
   margin:0; background:var(--bg); color:var(--text);
-  font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+  font-family:"Phone Font",system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
   font-size:1rem; line-height:1.5; overflow-wrap:anywhere;
 }
 button,input,textarea,select{ font:inherit; color:inherit; }
@@ -4655,8 +4656,8 @@ function render() {
   if (renderAgain) { renderAgain = false; render(); }
 }
 
-/* 로딩 화면은 늘 2.5초 보여요 (그동안 계정 자료를 준비해요) */
-const SPLASH_MS = 2500;
+/* 로딩 화면은 늘 1.5초 보여요 (그동안 계정 자료를 준비해요) */
+const SPLASH_MS = 1500;
 function hideSplash() {
   const el = $('splash'); if (!el) return;
   if (document.documentElement.classList.contains('nosplash')) { el.remove(); return; }

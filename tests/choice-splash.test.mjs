@@ -47,7 +47,7 @@ for (const [w, font] of [[390, 'm'], [320, 'x']]) {
 for (const [name, o] of [['new', {}], ['signed in', { user: U }], ['english', { locale: 'en-US' }]]) {
   const { page: p } = await device(browser, makeStore(), { w: 390, h: 844, date: D, splash: true, motion: true, ...o }); const t0 = Date.now(); await p.goto(base, { waitUntil: 'commit' }); await p.waitForSelector('#splash b');
   ok(await p.evaluate(() => { const r = document.getElementById('splash').getBoundingClientRect(), b = document.querySelector('#splash b').getBoundingClientRect(); return r.width === innerWidth && r.height === innerHeight && Math.abs(b.left + b.width / 2 - innerWidth / 2) < 1 && document.elementFromPoint(200, 780).closest('#splash') !== null; }) && (await p.locator('#splash b').innerText()) === (name === 'english' ? "Can't Make It" : '이날안돼요'), 'splash ' + name + ': covers the screen with the name');
-  await p.waitForSelector('#splash', { state: 'detached' }); const ms = Date.now() - t0; ok(ms > 2400 && ms < 4200 && (await p.locator('.tsw').count()) === 1, 'splash ' + name + ': shows for 2.5 seconds', ms);
+  await p.waitForSelector('#splash', { state: 'detached' }); const ms = Date.now() - t0; ok(ms > 1400 && ms < 3200 && (await p.locator('.tsw').count()) === 1, 'splash ' + name + ': shows for 1.5 seconds', ms);
   await p.reload(); ok(await p.evaluate(() => { const s = document.getElementById('splash'); return !s || getComputedStyle(s).display === 'none'; }), 'splash ' + name + ': not again on reload'); ok(p.errs.length === 0, 'splash ' + name + ': no errors', p.errs);
 }
 

@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<script src="font.js" async></script>
 <script>
 (function(){try{var p=JSON.parse(localStorage.getItem('rota.prefs.v1')||'{}');var d=document.documentElement;if(p.theme==='light'||p.theme==='dark')d.setAttribute('data-theme',p.theme);if(/(^|[?&])lang=en/.test(location.search))d.lang='en';}catch(e){if(/(^|[?&])lang=en/.test(location.search))document.documentElement.lang='en';}})();
 </script>
@@ -14,7 +15,7 @@
 :root[data-theme=light]{ color-scheme: light; }
 :root[data-theme=dark]{ color-scheme: dark; }
 *{ box-sizing:border-box; }
-body{ margin:0; background:var(--bg); color:var(--text); font:16px/1.7 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif; -webkit-text-size-adjust:100%; }
+body{ margin:0; background:var(--bg); color:var(--text); font:16px/1.7 "Phone Font",system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif; -webkit-text-size-adjust:100%; }
 main{ max-width:42rem; margin:0 auto; padding:16px 20px 56px; overflow-wrap:anywhere; }
 a{ color:var(--plum); }
 .back{ display:inline-flex; align-items:center; min-height:44px; font-weight:600; text-decoration:none; }

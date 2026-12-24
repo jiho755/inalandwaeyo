@@ -232,4 +232,16 @@ for (const [ua, web] of [['Mozilla/5.0 MateunjariApp/1.3.4', true], ['Mozilla/5.
   // 오래된 웹뷰는 바탕색을 투명으로 읽어요. 검정으로 알리면 앱 화면이 까맣게 돼요
   await p.addStyleTag({ content: 'body{background:transparent!important}' }); await p.evaluate(() => { window.__rota.setPref('color', 'plum'); }); ok((await last()).bg === '', 'unknown page colour is not sent as black', await last());
 }
+/* ===== 폰 설정에서 고른 글씨체: 앱 1.3.6부터 앱이 /__phone-font/ 로 내줘요. 고른 게 없으면 404 ===== */
+for (const [ua, have, n] of [['Mozilla/5.0 MateunjariApp/1.3.6', ['regular', 'bold'], 2], ['Mozilla/5.0 MateunjariApp/1.4.0', ['regular'], 1], ['Mozilla/5.0 MateunjariApp/1.3.6', [], 0], ['Mozilla/5.0 MateunjariApp/1.3.5', ['regular'], 0], ['Mozilla/5.0', ['regular'], 0]]) {
+  const d = await device(browser, makeStore(), { ua }), p = d.page, asked = [], tag = 'phone font ' + ua.slice(12) + ' [' + have + ']: ';
+  await d.ctx.route(/__phone-font/, r => { const k = r.request().url().split('/').pop(); asked.push(k); return have.includes(k) ? r.fulfill({ status: 200, contentType: 'font/ttf', path: '/usr/share/fonts/truetype/dejavu/DejaVuSerif' + (k === 'bold' ? '-Bold' : '') + '.ttf' }) : r.fulfill({ status: 404, body: '' }); });
+  for (const page of ['', 'privacy.html']) {
+    asked.length = 0; await p.goto(base + page); await p.waitForLoadState('networkidle');
+    const w = () => p.evaluate(() => { const c = document.createElement('canvas').getContext('2d'), f = getComputedStyle(document.body).fontFamily; const m = x => { c.font = '40px ' + x; return c.measureText('Wing 1234').width; }; return { n: [...document.fonts].filter(x => x.family.includes('Phone Font')).length, first: f.startsWith('"Phone Font"'), same: Math.abs(m(f) - m(f.replace('"Phone Font", ', ''))) < .01 }; });
+    ok(await until(async () => (await w()).n === n) && (await w()).first && (await w()).same === (n === 0), tag + (page || 'app') + (n ? ' uses it' : ' keeps the default font'), await w());
+    ok((asked.length > 0) === /1\.3\.6|1\.4/.test(ua), tag + (page || 'app') + ' asks only the new app', asked);
+  }
+  ok(p.errs.filter(e => !/404/.test(e)).length === 0, tag + 'no errors', p.errs);
+}
 await browser.close(); srv.close(); process.exit(summary() ? 1 : 0);
