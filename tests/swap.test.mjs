@@ -6,6 +6,7 @@ const { srv, base } = await startServer();
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const U = { uid: 'u1', email: 'leader@example.com' };
 const SHOT = '/tmp/swap-';
+const SHOT2 = '/tmp/swap2-';
 const V = { w: 390, h: 844 };
 const KST = (y, m, d, H = 0, M = 0) => Date.UTC(y, m - 1, d, H, M) - 9 * 3600e3;
 const SDK_SRC = 'https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js';
@@ -72,8 +73,18 @@ async function request(t, p, i, reason) {
   await p.waitForSelector('#dayinfo [data-act=kakao]');
 }
 const subHash = (t, sid) => t.pid + '/s/' + encodeURIComponent(sid);
-const names = p => p.locator('.names .nm > span').allInnerTexts();
-const take = async (p, name) => { await p.locator('.names .nm', { hasText: name }).click(); await p.locator('#takebtn').click(); };
+const NAMES = ['민수', '지영', '현우', '수진', '태호', '동훈'];
+// 대타 링크 화면에 보이는 글(입력 칸 값은 빼고)에 있는 팀원 이름
+const seen = async p => { const x = await p.locator('body').innerText(); return NAMES.filter(n => x.includes(n)); };
+const typeName = async (p, name) => { await p.locator('#myname').fill(name); };
+// 이 폰이 기억하는 이름이 있으면 '…님이 아니에요'를 누르고 이름을 입력해서 맡아요
+const take = async (p, name) => {
+  if (await p.locator('#notme').count()) await p.locator('#notme').click();
+  await typeName(p, name); await p.locator('#takebtn').click(); await p.locator('#askyes').click();
+};
+const stored = p => p.evaluate(() => JSON.parse(localStorage.getItem('rotaMember.v1') || '{"polls":{}}'));
+// 이 폰에 남아 있는 기억을 넣고 다시 열어요
+const remember = async (p, polls) => { await p.evaluate(x => localStorage.setItem('rotaMember.v1', JSON.stringify({ polls: x })), polls); await p.reload(); await p.waitForSelector('h1'); };
 const msg = p => p.locator('.swmsg').innerText();
 const card = t => t.L.locator('#swapcard');
 const clip = p => p.evaluate(() => navigator.clipboard.readText());
@@ -116,7 +127,7 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   const k = await A.evaluate(() => window.__kakao);
   const url = base + 'r/#' + subHash(t, s1), md = '1월 ' + +d1.slice(8) + '일 [일]';
   ok(k.inits.join() === 'a5878fcc3306b315611d834ea74c7cb6', 'Kakao.init with the key', k.inits);
-  ok(JSON.stringify(k.sent[0]) === JSON.stringify({ objectType: 'feed', content: { title: md + ' 음향 대타를 구해요', description: '민수 님 대신 맡아 줄 분을 찾아요. 팀장이 승인하면 확정돼요.', imageUrl: 'https://inalandwaeyo.zihozium.com/icon-512.png', link: { mobileWebUrl: url, webUrl: url } }, buttons: [{ title: '확인하기', link: { mobileWebUrl: url, webUrl: url } }] }), 'Kakao feed payload', k.sent[0]);
+  ok(JSON.stringify(k.sent[0]) === JSON.stringify({ objectType: 'feed', content: { title: md + ' 음향 대타를 구해요', description: '민수 님 대신 맡아 줄 분을 찾아요. 팀장이 승인하면 확정돼요.', imageUrl: 'https://inalandwaeyo.zihozium.com/icon-512.png', link: { mobileWebUrl: url, webUrl: url } }, buttons: [{ title: '대타 요청 보기', link: { mobileWebUrl: url, webUrl: url } }] }), 'Kakao feed payload', k.sent[0]);
   await A.locator('[data-act=kakao]').click(); await sleep(200);
   ok((await A.evaluate(() => window.__kakao.inits.length)) === 1, 'init only once');
   await A.locator('[data-act=copy]').click();
@@ -132,8 +143,24 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
 
   // 다른 팀원: 두 사람이 동시에 수락
   const B = await member(t, subHash(t, s1)), C = await member(t, subHash(t, s1));
-  ok(JSON.stringify(await names(B)) === JSON.stringify(['지영', '현우']), 'only eligible members listed (no off / no role / already assigned / requester)', await names(B));
-  ok((await B.locator('.names .nm', { hasText: '현우' }).innerText()).includes('미응답') && !(await B.locator('.names .nm', { hasText: '지영' }).innerText()).includes('미응답'), '미응답 tag');
+  ok((await B.locator('.nm').count()) === 0 && JSON.stringify(await seen(B)) === '["민수"]', 'unknown phone: no name list, only the requester name', await seen(B));
+  ok((await B.locator('label[for=myname]').innerText()) === '내 이름' && (await B.locator('#myname').getAttribute('placeholder')) === '이름을 입력해 주세요' && (await B.locator('#takebtn').innerText()) === '맡을게요' && await B.locator('#takebtn').isDisabled(), 'name field, button disabled');
+  await B.screenshot({ path: SHOT2 + 'input.png', fullPage: true });
+  for (const x of ['지', '지영영', '홍길동']) { await typeName(B, x); ok(await B.locator('#takebtn').isDisabled(), 'non-member name keeps the button disabled: ' + x); }
+  ok(JSON.stringify(await seen(B)) === '["민수"]', 'no suggestions while typing', await seen(B));
+  for (const n of ['수진', '태호', '동훈', '민수']) {
+    await typeName(B, n); await B.locator('#takebtn').click();
+    ok((await B.locator('.swcant').innerText()) === n + ' 님은 이날 이 역할을 맡을 수 없어요.' && (await B.locator('#askyes').count()) === 0, 'ineligible name: can\'t message ' + n);
+    ok((await seen(B)).every(x => x === n || x === '민수'), 'ineligible: no other names ' + n, await seen(B));
+    if (n === '수진') await B.screenshot({ path: SHOT2 + 'not-eligible.png', fullPage: true });
+  }
+  await typeName(B, '지');
+  ok((await B.locator('.swcant').count()) === 0, 'typing clears the message');
+  await typeName(B, ' 지 영 '); await B.locator('#myname').press('Enter');
+  ok((await B.locator('#takenote').innerText()).includes('지영 님이 맞나요?') && t.swap(s1).status === 'open', 'asks before accepting (spaces ignored, Enter)');
+  await B.screenshot({ path: SHOT2 + 'confirm.png', fullPage: true });
+  await B.locator('#askno').click();
+  ok((await B.locator('#askyes').count()) === 0 && t.swap(s1).status === 'open' && !(await stored(B)).polls[t.pid], '아니요: nothing accepted or remembered');
   const info = await B.locator('main').innerText();
   ok(['미디어팀', '음향', '민수', '가족 행사가 있어요', '10:00–12:00 · 본당', '모집 중'].every(x => info.includes(x)) && (await B.locator('main .dow').count()) === 1, 'substitute page content', info);
   await B.screenshot({ path: SHOT + '3-sub-open.png', fullPage: true });
@@ -142,9 +169,10 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
     const r = await raw(B, async (F, db, a) => F.updateDoc(F.doc(db, 'polls', a.pid, 'swaps', a.sid), { status: 'pending', to: a.id, toName: a.n, acceptedAt: F.serverTimestamp() }), { pid: t.pid, sid: s1, id: ids[n], n });
     ok(r === 'permission-denied', 'rules refuse ineligible accept: ' + n, r);
   }
-  await B.locator('.names .nm', { hasText: '지영' }).click(); await C.locator('.names .nm', { hasText: '현우' }).click();
-  await B.locator('#takebtn').click(); await B.waitForSelector('.swmsg');
-  await C.locator('#takebtn').click(); await C.waitForSelector('.swmsg');
+  await typeName(B, '지영'); await B.locator('#takebtn').click(); await typeName(C, '현우'); await C.locator('#takebtn').click();
+  await B.locator('#askyes').click(); await B.waitForSelector('.swmsg');
+  await C.locator('#askyes').click(); await C.waitForSelector('.swmsg');
+  ok((await stored(B)).polls[t.pid].last === ids['지영'], 'confirmed name is remembered for this link');
   ok(t.swap(s1).status === 'pending' && t.swap(s1).to === ids['지영'], 'only the first accept wins', t.swap(s1));
   ok((await msg(B)) === '팀장 승인을 기다리고 있어요.', 'accepter sees waiting', await msg(B));
   ok((await msg(C)) === '지영 님이 수락해서 팀장 승인을 기다리고 있어요.' && (await C.locator('#takebtn').count()) === 0, 'loser sees who accepted', await msg(C));
@@ -203,7 +231,9 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   await L.locator(`button[data-fk="swno:${s}"]`).click();
   ok(await until(() => t.swap(s).status === 'open') && !('to' in t.swap(s)) && !('toName' in t.swap(s)), 'reject → open again, substitute cleared', t.swap(s));
   await B.reload(); await B.waitForSelector('#takebtn');
+  ok((await B.locator('#takebtn').innerText()) === '민수 님으로 맡을게요' && (await B.locator('#myname').count()) === 0, 'remembered phone: one button with my name');
   await take(B, '지영'); await B.waitForSelector('.swmsg');
+  ok((await stored(B)).polls[t.pid].last === ids['지영'], 'new identity overwrites last');
   ok(t.swap(s).status === 'pending' && t.swap(s).to === ids['지영'], 're-recruit and accept again');
 
   // 다른 폰에서는 취소할 수 없어요
@@ -302,9 +332,9 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   const { dates, ids, store } = t;
   const d1 = dates[1], s = t.sid(1, '민수');
   const A = await member(t, t.pid); await pickMe(A, '민수'); await request(t, A, 1);
-  const B = await member(t, subHash(t, s)); await B.locator('.names .nm', { hasText: '지영' }).click();
+  const B = await member(t, subHash(t, s)); await typeName(B, '지영'); await B.locator('#takebtn').click();
   store.nowMs = t.swap(s).expiresAt.$ts + 1000;   // 서버 시계만 지난 뒤 (폰 시계는 아직 예전)
-  await B.locator('#takebtn').click(); await B.waitForSelector('.err');
+  await B.locator('#askyes').click(); await B.waitForSelector('.err');
   ok(t.swap(s).status === 'open', 'rules block accept after expiry');
   const late = await member(t, subHash(t, s), { date: new Date(t.swap(s).expiresAt.$ts + 1000) });
   ok((await msg(late)) === '날짜가 지나서 끝난 요청이에요.' && (await late.locator('#takebtn').count()) === 0 && (await late.locator('.swlabel').innerText()) === '만료', 'expired on screen');
@@ -345,6 +375,44 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   ok(sc.length === 1 && sc[0][0] === SDK_SRC && sc[0][1] === 'sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj' && sc[0][2] === 'anonymous', 'script: src, integrity, crossorigin', sc);
 }
 
+/* ===== 4-2. 이 폰이 기억하는 이름 ===== */
+{
+  const t = await setup();
+  const { ids, dates } = t, s = t.sid(1, '민수');
+  const A = await member(t, t.pid); await pickMe(A, '민수'); await request(t, A, 1);
+  await A.goto(base + 'r/#' + subHash(t, s)); await A.waitForSelector('.swown');
+  ok((await A.locator('.swown').innerText()) === '내가 요청한 대타예요.' && (await A.locator('#takebtn, #myname').count()) === 0 && (await A.locator('[data-act=kakao]').count()) === 1 && (await A.locator('[data-act=copy]').count()) === 1, 'requester phone: own request, share buttons, no accept');
+  await A.locator('[data-act=copy]').click();
+  ok(await until(async () => (await clip(A)) === base + 'r/#' + subHash(t, s)), 'requester copies the link here');
+
+  // 지난달 링크에서 답했던 폰 (같은 팀이라 팀원 id가 같아요). 더 최근에 쓴 이름이 이겨요
+  const B = await member(t, subHash(t, s));
+  await remember(B, { ['p'.repeat(24)]: { last: ids['현우'], answers: { [ids['현우']]: { name: '현우', off: [], at: 1000 } } },
+    ['q'.repeat(24)]: { last: ids['지영'], answers: { [ids['지영']]: { name: '지영', off: [], at: 2000 } } },
+    ['z'.repeat(24)]: { last: 'otherteam', answers: { otherteam: { name: '남', off: [], at: 3000 } } } });
+  ok((await B.locator('#takebtn').innerText()) === '지영 님으로 맡을게요' && (await B.locator('#myname').count()) === 0, 'identity from the previous month', await B.locator('main').innerText());
+  ok(JSON.stringify(await seen(B)) === JSON.stringify(['민수', '지영']), 'known phone sees only its own name (and the requester)', await seen(B));
+  await B.screenshot({ path: SHOT2 + 'known.png', fullPage: true });
+  await B.locator('#notme').click();
+  ok((await B.locator('#myname').count()) === 1 && (await B.evaluate(() => document.activeElement.id)) === 'myname' && JSON.stringify(await seen(B)) === '["민수"]', '아니에요 → input');
+  ok(Object.keys((await stored(B)).polls).length === 3, 'answer records are kept');
+  await B.reload(); await B.waitForSelector('#takebtn');
+  await B.locator('#takebtn').click(); await B.waitForSelector('.swmsg');
+  ok(t.swap(s).status === 'pending' && t.swap(s).to === ids['지영'], 'known phone accepts with one tap', t.swap(s));
+  ok((await stored(B)).polls[t.pid].last === ids['지영'], 'remembered for this link after accepting');
+
+  // 맡을 수 없는 사람의 폰
+  const s2 = t.sid(2, '지영'), C = await member(t, t.pid); await pickMe(C, '지영'); await request(t, C, 2);
+  const D = await member(t, subHash(t, s2));
+  await remember(D, { [t.pid]: { last: ids['태호'], answers: {} } });
+  ok((await D.locator('.swcant').innerText()) === '태호 님은 이날 이 역할을 맡을 수 없어요.' && (await D.locator('#takebtn').count()) === 0 && (await D.locator('#notme').innerText()) === '태호 님이 아니에요', 'known but not eligible');
+  ok(JSON.stringify(await seen(D)) === JSON.stringify(['지영', '태호']), 'not eligible: no other names', await seen(D));
+  // 다른 사람 이름을 정확히 입력하고 확인하면 그 이름으로 맡아요
+  await take(D, '현우'); await D.waitForSelector('.swmsg');
+  ok(t.swap(s2).status === 'pending' && t.swap(s2).to === ids['현우'] && t.swap(s2).toName === '현우', 'typed eligible name + confirm accepts as that name', t.swap(s2));
+  ok([A, B, C, D].every(p => p.errs.length === 0), 'no errors (identity)', [A.errs, B.errs, C.errs, D.errs]);
+}
+
 /* ===== 5. 영어 + 다크 ===== */
 {
   const t = await setup({ locale: 'en-US', colorScheme: 'dark' });
@@ -362,6 +430,13 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   ok(!/[가-힣]/.test(strip(JSON.stringify(x))), 'en: Kakao payload', x);
   const B = await member(t, subHash(t, s), o);
   await noKo(B, 'substitute page');
+  await typeName(B, '태호'); await B.locator('#takebtn').click(); await noKo(B, 'cannot take');
+  await typeName(B, '지영'); await B.locator('#takebtn').click(); await noKo(B, 'confirm');
+  await B.screenshot({ path: SHOT2 + 'en-dark-confirm.png', fullPage: true });
+  const K = await member(t, subHash(t, s), o); await remember(K, { [t.pid]: { last: t.ids['지영'], answers: {} } });
+  await noKo(K, 'known identity');
+  await K.screenshot({ path: SHOT2 + 'en-dark.png', fullPage: true });
+  await A.goto(base + 'r/#' + subHash(t, s)); await A.waitForSelector('.swown'); await noKo(A, 'own request');
   await take(B, '지영'); await B.waitForSelector('.swmsg'); await noKo(B, 'pending');
   await B.screenshot({ path: SHOT + '10-sub-en-dark.png', fullPage: true });
   await L.locator('nav button', { hasText: 'Schedule' }).click();
