@@ -3969,7 +3969,7 @@ function viewTeamMembers(st) {
   const root = h('div');
   const leave = () => { ui.peopleTeam = null; ui.tnote = ''; ui.search = ''; ui.rfilter = ''; render(); };
   root.append(h('button', { class: 'btn link back', fk: 'pback', text: T('← 팀 목록'), onclick: leave }));
-  root.append(header(teamName(st), ppl(st.members.length)));
+  root.append(header(teamName(st)));
   const head = [...root.childNodes], mid = h('div');
   const tn = markField(h('input', { type: 'text', id: 'teamName', value: st.team, maxlength: '20', placeholder: T('예: 운영팀'), 'aria-label': T('팀 이름'), fk: 'teamName' }), 'teamName');
   tn.addEventListener('change', () => { const v = tn.value.trim(); if (R.teams.some(t => t.id !== st.id && t.team.trim() === v && v)) { tn.value = st.team; setFieldErr('teamName', T('같은 이름의 팀이 있어요.')); return; } clearFieldErr('teamName'); if (v !== state.team) { commit(s => { s.team = v; }, { quiet: true }); render(); } });
@@ -3993,6 +3993,8 @@ function viewTeamMembers(st) {
     chip('', T('전체')); st.roles.forEach(r => chip(r.id, r.name + ' ' + cnt(r))); if (none) chip('__none', T('역할 없음 {n}', { n: none }));
     sec.append(f);
   }
+  // 팀 인원 수는 역할 필터 아래에 보여 줘요
+  if (st.members.length) sec.append(h('p', { class: 'hint mcount', style: 'margin:8px 0 0', text: ppl(st.members.length) }));
   if (!st.members.length) sec.append(h('p', { class: 'hint', text: T('아직 팀원이 없어요. 위에 이름을 적고 추가를 눌러 주세요.') }));
   const list = h('div', { class: 'mlist' });
   const paintList = () => {
