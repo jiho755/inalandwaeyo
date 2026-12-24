@@ -156,6 +156,8 @@ textarea.manual{ width:100%; margin-top:6px; padding:8px 12px; background:var(--
 .toast{ position:fixed; left:50%; bottom:calc(88px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:max-content; max-width:calc(100% - 32px); background:var(--text); color:var(--bg); padding:10px 16px; border-radius:12px; font-size:14px; z-index:10; }
 .toast:empty{ display:none; }
 body{ word-break:keep-all; overflow-wrap:anywhere; }
+.cntwrap{ position:relative; }
+.cntwrap .cnt{ position:absolute; right:0.875rem; top:50%; transform:translateY(-50%); font-size:0.8125rem; color:var(--muted); pointer-events:none; font-variant-numeric:tabular-nums; }
 </style>
 </head>
 <body>
@@ -262,6 +264,7 @@ Object.assign(EN_DICT, {
   "이유 (안 적어도 돼요. 작성시 팀장에게만 보여집니다.)": "Reason (Optional. Only the leader will see it.)",
   "대타 요청 만들기": "Create request",
   "그만두기": "Never mind",
+  "예: 출장이 잡혔어요": "e.g. Business trip came up",
   "요청을 만드는 중이에요": "Creating the request",
   "요청을 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.": "Couldn't create the request. Check your connection and tap again.",
   "요청을 만들지 못했어요. 배정이 바뀌었을 수 있어요. 화면을 다시 확인해 주세요.": "Couldn't create the request. The schedule may have changed. Please check again.",
@@ -911,7 +914,7 @@ async function createSwap() {
   app.swapBusy = true; app.swapErr = ''; render();
   rememberSwap(pid, sid, key);   // 연결이 끊겨 결과를 못 받아도 취소할 수 있게 먼저 적어 둬요
   try {
-    await backend.swapCreate(pid, sid, { date: f.date, role: f.role, from: app.meId, fromName: meName(), reason: f.reason.trim().slice(0, 60), expiresAt: expiryMs(f.date) }, key);
+    await backend.swapCreate(pid, sid, { date: f.date, role: f.role, from: app.meId, fromName: meName(), reason: f.reason.trim().slice(0, 20), expiresAt: expiryMs(f.date) }, key);
     await reloadSwap(sid);
     app.swapForm = null;
   } catch (e) {
@@ -1037,12 +1040,15 @@ function swapArea(box, date) {
   open.forEach(s => box.append(swapBlock(s)));
   const f = app.swapForm && app.swapForm.date === date ? app.swapForm : null;
   if (f && can.includes(f.role)) {
-    const inp = h('input', { type: 'text', id: 'reason', maxlength: 60, autocomplete: 'off', value: f.reason });
-    inp.addEventListener('input', () => { f.reason = inp.value; });
+    const inp = h('input', { type: 'text', id: 'reason', maxlength: 20, autocomplete: 'off', value: f.reason, placeholder: t('예: 출장이 잡혔어요'), 'aria-describedby': 'reasoncnt', style: 'padding-right:3.75rem' });
+    // 글자 수는 입력 칸 오른쪽 끝에 보여 줘요 (최대 20자)
+    const cnt = h('span', { id: 'reasoncnt', class: 'cnt', 'aria-live': 'polite', text: [...(f.reason || '')].length + '/20' });
+    inp.addEventListener('input', () => { f.reason = inp.value; cnt.textContent = [...inp.value].length + '/20'; });
+    const field = h('div', { class: 'cntwrap' }, inp, cnt);
     box.append(h('div', { class: 'swap' }, h('h3', { text: t('대타 요청') }),
       can.length > 1 ? [h('p', { class: 'hint', text: t('어느 역할인가요?') }), h('div', { class: 'names' }, can.map(r => h('button', { type: 'button', class: 'nm', 'data-role': r, 'aria-pressed': r === f.role ? 'true' : 'false', text: r, onclick: () => { f.role = r; render(); } })))]
         : h('p', { text: t('역할: {role}', { role: f.role }) }),
-      h('label', { for: 'reason', text: t('이유 (안 적어도 돼요. 작성시 팀장에게만 보여집니다.)') }), inp,
+      h('label', { for: 'reason', text: t('이유 (안 적어도 돼요. 작성시 팀장에게만 보여집니다.)') }), field,
       h('div', { class: 'row' }, h('button', { class: 'btn fill', id: 'mkswap', disabled: app.swapBusy, text: app.swapBusy ? t('요청을 만드는 중이에요') : t('대타 요청 만들기'), onclick: createSwap }),
         h('button', { class: 'btn', disabled: app.swapBusy, text: t('그만두기'), onclick: () => { app.swapForm = null; app.swapErr = ''; render(); } }))));
   } else if (can.length) box.append(h('button', { class: 'btn wide', id: 'cantbtn', style: 'margin-top:12px', text: t('이날 못 하게 됐어요'), onclick: () => { app.swapForm = { date, role: can[0], reason: '' }; app.swapErr = ''; render(); } }));

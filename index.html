@@ -123,10 +123,25 @@ svg.ic.sm{ width:1rem; height:1rem; }
 /* 대타 요청 카드 */
 .swapcard{ margin:0 0 1rem; }
 .swapcard h3{ font-size:max(13px,0.9375rem); font-weight:600; color:var(--muted); }
-.swrow{ padding:0.625rem 0; border-top:1px solid var(--line); margin-top:0.625rem; }
-.swrow:last-child{ padding-bottom:0; }
-.swrow .swh{ font-size:1.125rem; font-weight:700; display:flex; flex-wrap:wrap; align-items:center; gap:0.25rem 0.375rem; }
-.swrow .row{ margin-top:0.5rem; flex-wrap:wrap; justify-content:flex-end; }
+/* 대타 요청은 한 줄씩 접어 두고, 줄을 누르면 사유와 버튼이 펼쳐져요 */
+.swrow{ border-top:1px solid var(--line); }
+.swrow:first-of-type{ margin-top:0.5rem; }
+.swrow:last-child{ margin-bottom:-0.5rem; }
+.swhead{ display:flex; align-items:center; gap:0.375rem; width:100%; min-height:max(44px,2.75rem); padding:0.25rem 0; border:0; background:none; text-align:left; cursor:pointer; border-radius:0.5rem; }
+.swt{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:0.9375rem; font-weight:500; }
+.swt b{ font-weight:700; margin-right:0.375rem; }
+.swhead[aria-expanded=true] .swt{ white-space:normal; word-break:keep-all; overflow-wrap:anywhere; }   /* 펼치면 긴 이름도 다 보여요 */
+.swhead .tag{ flex:none; white-space:nowrap; }
+.tag.st-open{ background:var(--acc-bg); color:var(--acc-ink); }
+.tag.st-pending{ background:var(--plum-soft); color:var(--plum); }
+.tag.st-stale{ background:var(--soft); color:var(--muted); }
+.swhead svg{ flex:none; color:var(--muted); }
+.swhead[aria-expanded=true] svg{ transform:rotate(180deg); }
+/* 사유 옆에 버튼. 자리가 모자라면 버튼만 다음 줄 오른쪽으로 내려가요 */
+.swbody{ display:flex; flex-wrap:wrap; align-items:center; gap:0.375rem 0.5rem; padding:0 0 0.5rem; }
+.swwhy{ flex:1 1 8em; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:max(13px,0.875rem); color:var(--muted); }
+.swbtns{ display:flex; gap:0.375rem; margin-left:auto; }
+.swbtns .btn{ white-space:nowrap; min-width:max(44px,2.75rem); }
 .warn.bad{ color:light-dark(#c62828,#ff8a80); }
 .warn{ display:flex; align-items:flex-start; gap:0.25rem; font-size:max(13px,0.8125rem); color:var(--acc-ink); line-height:1.35; margin-top:2px; }
 .warn svg{ margin-top:1px; flex:none; }
@@ -827,7 +842,7 @@ const BACK_TAB_KEY = 'rota.backtab';
 const backToSettings = (() => { try { const t = +sessionStorage.getItem(BACK_TAB_KEY) || 0; sessionStorage.removeItem(BACK_TAB_KEY); return t && Date.now() - t < 30 * 60 * 1000; } catch (e) { return false; } })();
 const NOTICE_RE = /^#tab=(off|plan)(?:&poll=([A-Za-z0-9]{20,40}))?$/;
 const fromNotice = NOTICE_RE.exec(location.hash);   // 알림을 눌러 앱이 열렸어요
-const ui = { tab: fromNotice ? fromNotice[1] : backToSettings ? 'settings' : prefs.start === 'off' ? 'off' : 'plan', oplan: '', lnote: '', sel: null, note: '', attn: false, tnote: '', onote: '', oattn: false, handOpen: false, nt: null, gatherOpen: null, peopleTeam: null, reorder: false, search: '', rfilter: '', tmpMonth: null, pday: null, gnote: null };
+const ui = { tab: fromNotice ? fromNotice[1] : backToSettings ? 'settings' : prefs.start === 'off' ? 'off' : 'plan', oplan: '', lnote: '', sel: null, note: '', attn: false, tnote: '', onote: '', oattn: false, handOpen: false, nt: null, gatherOpen: null, peopleTeam: null, reorder: false, search: '', rfilter: '', tmpMonth: null, pday: null, gnote: null, swopen: {} };
 let drag = null;   // 팀 순서 바꾸기에서 끄는 중인 카드
 
 /* ---------- plan helpers ---------- */
@@ -3029,20 +3044,28 @@ function swapCard(st) {
   if (!list.length) return null;
   const pid = st.polls[month].id, off = live.swapBusy ? true : null;
   return h('section', { class: 'card swapcard', id: 'swapcard' }, h('h3', { text: T('대타 요청') }), list.map(s => {
-    const pending = s.status === 'pending';
-    if (!slotKept(st, s)) return h('div', { class: 'swrow stale', 'data-sid': s.sid },
-      h('div', { class: 'swh' }, dateEl(s.date), h('span', { text: s.role + ' · ' + s.fromName })),
-      h('p', { class: 'hint', text: T('배정이 바뀌어 끝난 요청') }),
-      h('div', { class: 'row' }, h('button', { class: 'btn ghost danger sm', fk: 'swdel:' + s.sid, text: T('삭제'), onclick: () => confirmDlg(T('삭제'), T('대타 요청건을 삭제할까요?'), T('삭제'), () => dropSwaps([{ pid, s }])) })));
-    return h('div', { class: 'swrow', 'data-sid': s.sid },
-      h('div', { class: 'swh' }, dateEl(s.date), h('span', { text: s.role + ' · ' + s.fromName }), h('span', { class: 'tag' + (pending ? ' sw' : ''), text: pending ? T('승인 대기') : T('모집 중') })),
-      pending ? h('p', { text: s.fromName + ' → ' + s.toName }) : null,
-      s.reason ? h('p', { class: 'hint', text: s.reason }) : null,
-      h('div', { class: 'row' }, pending
+    const stale = !slotKept(st, s), pending = !stale && s.status === 'pending', kind = stale ? 'stale' : pending ? 'pending' : 'open';
+    // 처음 볼 때 정한 펼침은 그대로 둬요(다시 그려도 안 접혀요). 승인 대기로 바뀌면 할 일이 생겨서 펼쳐요
+    const key = pid + '/' + s.sid;
+    let v = ui.swopen[key];
+    if (!v) v = ui.swopen[key] = { kind, open: pending || list.length === 1 };
+    else if (v.kind !== kind) { v.kind = kind; if (pending) v.open = true; }
+    const bodyId = 'swbody-' + s.sid;
+    const who = s.role + ' · ' + T('{name}님', { name: s.fromName }) + (pending ? ' → ' + T('{name}님', { name: s.toName }) : '');
+    const head = h('button', { class: 'swhead', fk: 'swrow:' + s.sid, 'aria-expanded': v.open ? 'true' : 'false', 'aria-controls': v.open ? bodyId : null, onclick: () => { v.open = !v.open; render(); } },
+      h('span', { class: 'swt' }, h('b', { class: sunCls(s.date).trim() || null, text: labelD(s.date) }), ' ', who),
+      h('span', { class: 'tag st-' + kind, text: stale ? T('끝난 요청') : pending ? T('승인 대기') : T('모집 중') }),
+      icon('chev', 'sm'));
+    const why = stale ? T('배정이 바뀌어 끝난 요청') : s.reason;
+    const btns = () => stale
+      ? [h('button', { class: 'btn ghost danger sm', fk: 'swdel:' + s.sid, text: T('삭제'), onclick: () => confirmDlg(T('삭제'), T('대타 요청건을 삭제할까요?'), T('삭제'), () => dropSwaps([{ pid, s }])) })]
+      : pending
         ? [h('button', { class: 'btn fill sm', fk: 'swok:' + s.sid, disabled: off, text: T('승인'), onclick: () => approveSwap(month, s) }),
           h('button', { class: 'btn ghost sm', fk: 'swno:' + s.sid, disabled: off, text: T('거절'), onclick: () => decideSwap(month, s, 'open') })]
         : [h('button', { class: 'btn ghost sm', fk: 'swcopy:' + s.sid, text: T('링크 복사'), onclick: () => copyOut(swapCopyText(pid, s), T('링크를 복사했어요. 단톡방에 붙여 넣어 주세요.'), 'plan') }),
-          h('button', { class: 'btn ghost sm', fk: 'swclose:' + s.sid, disabled: off, text: T('요청 닫기'), onclick: () => confirmDlg(T('요청 닫기'), T('닫으면 이 요청은 더 수락할 수 없어요. 요청을 닫을까요?'), T('요청 닫기'), () => decideSwap(month, s, 'cancelled')) })]));
+          h('button', { class: 'btn ghost danger sm', fk: 'swclose:' + s.sid, disabled: off, 'aria-label': T('요청 닫기'), text: T('닫기'), onclick: () => confirmDlg(T('요청 닫기'), T('닫으면 이 요청은 더 수락할 수 없어요. 요청을 닫을까요?'), T('요청 닫기'), () => decideSwap(month, s, 'cancelled')) })];
+    return h('div', { class: 'swrow' + (stale ? ' stale' : ''), 'data-sid': s.sid }, head,
+      v.open ? h('div', { class: 'swbody', id: bodyId }, why ? h('p', { class: 'swwhy', text: why }) : null, h('div', { class: 'swbtns' }, btns())) : null);
   }));
 }
 
@@ -3551,7 +3574,7 @@ function planPollBar() {
     // 바뀐 사람 문구는 예전처럼 제목 바로 아래, 버튼은 그 첫 줄과 가운데를 맞춰요
     ch ? h('div', { class: 'row', style: 'align-items:flex-start;flex-wrap:nowrap;gap:12px' },
         h('p', { class: 'hint attn', style: 'flex:1;min-width:0;margin:0', text: T('바뀐 사람: {names}', { names: changedPeople(month).join(', ') }) }),
-        h('button', { class: 'btn fill', style: 'flex:none;margin-top:calc((1.5 * max(13px,0.875rem) - max(44px,2.75rem)) / 2)', fk: 'republish', disabled: live.busy ? true : null, text: T('바뀐 배정 다시 공유'), onclick: () => askPublish(null, T('바뀐 배정 다시 공유')) }))
+        h('button', { class: 'btn fill', style: 'flex:0 1 auto;max-width:55%;white-space:normal;margin-top:calc((1.5 * max(13px,0.875rem) - max(44px,2.75rem)) / 2)', fk: 'republish', disabled: live.busy ? true : null, text: T('바뀐 배정 다시 공유'), onclick: () => askPublish(null, T('바뀐 배정 다시 공유')) }))
       : h('p', { class: 'hint', text: T('공유한 배정과 같아요.') })));
   return wrap;
 }

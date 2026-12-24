@@ -120,10 +120,11 @@ async function run(w, scheme, font) {
     const top = Math.max(40, max * rem) + 1;
     ok(hs.length && hs.every(h => h >= 39.9 && h <= top), `${tag}: ${label} height 40..${Math.round(top)}`, hs);
   };
-  await small('#swapcard .swrow .btn', 'swap card buttons');
+  for (const x of await L.locator('#swapcard .swhead[aria-expanded=false]').all()) await x.click();
+  await small('#swapcard .swbody .btn', 'swap card buttons');
   await small('[data-fk=monthview], [data-fk^="need:"]', '한눈에 보기 / 인원 조정');
   await small('#daycard .slot:not(.bad)', 'name chips');
-  const sr = await rect(L.locator('#swapcard .swrow').first()), last = await rect(L.locator('#swapcard .swrow').first().locator('.row .btn').last());
+  const sr = await rect(L.locator('#swapcard .swrow').first()), last = await rect(L.locator('#swapcard .swrow').first().locator('.swbtns .btn').last());
   ok(sr.right - last.right <= 1, `${tag}: swap buttons aligned right`);
   if (await fk(L, 'republish').count()) { const h3 = await rect(L.locator('section.card h3', { hasText: '공유한 배정과 달라요' })), rb = await rect(fk(L, 'republish')); ok(rb.y >= h3.bottom - (font === 'm' ? 12 : 0), `${tag}: republish button clear of the title`, { h3, rb }); }
   await fits(L, 'plan'); await shot(L, 'plan');

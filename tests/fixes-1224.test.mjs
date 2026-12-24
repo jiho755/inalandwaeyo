@@ -168,7 +168,8 @@ async function request(t, p, i, reason, shot) {
   await L.evaluate(([d, r, m]) => { window.__rota.getState().plan[d][r] = [{ m, lock: true }]; }, [dates[0], t.sound, t.ids['현우']]);
   await nav(L, '배정표');
   const row = L.locator('#swapcard .swrow');
-  ok((await row.innerText()).includes('배정이 바뀌어 끝난 요청') && (await row.locator('button').allInnerTexts()).join() === '삭제', 'stale request: only 삭제', await row.innerText());
+  if ((await row.locator('.swhead').getAttribute('aria-expanded')) === 'false') await row.locator('.swhead').click();
+  ok((await row.innerText()).includes('배정이 바뀌어 끝난 요청') && (await row.locator('.swbody button').allInnerTexts()).join() === '삭제', 'stale request: only 삭제', await row.innerText());
   ok((await L.locator('.cal-d.swap').count()) === 0, 'stale request has no calendar mark');
   await fk(L, 'swdel:' + s0).click();
   ok((await dlgText(L)).includes('대타 요청건을 삭제할까요?'), 'stale delete confirms'); await L.locator('dialog[open] .btn.fill').click();

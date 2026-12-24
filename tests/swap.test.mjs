@@ -114,8 +114,9 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   await day(A, dates[0]);
   ok((await A.locator('#cantbtn').count()) === 0, 'no button on a day that is not mine');
   await day(A, d1); await A.locator('#cantbtn').click();
-  ok((await A.locator('#reason').getAttribute('maxlength')) === '60' && (await A.locator('#dayinfo').innerText()).includes('역할: 음향'), 'form shows role and reason (≤60)');
+  ok((await A.locator('#reason').getAttribute('maxlength')) === '20' && (await A.locator('#dayinfo').innerText()).includes('역할: 음향'), 'form shows role and reason (≤20)');
   await A.locator('#reason').fill('가족 행사가 있어요');
+  ok((await A.locator('#reasoncnt').innerText()) === '10/20' && (await A.locator('#reason').getAttribute('placeholder')) === '예: 출장이 잡혔어요', 'reason counter and hint');
   await A.screenshot({ path: SHOT + '1-request-form.png', fullPage: true });
   await A.locator('#mkswap').click(); await A.waitForSelector('#dayinfo [data-act=kakao]');
   const w = t.swap(s1);
@@ -189,7 +190,7 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   const denied3 = await raw(other, async (F, db, a) => F.updateDoc(F.doc(db, 'polls', a.pid, 'swaps', a.sid), { status: 'done', decidedAt: F.serverTimestamp() }), { pid: t.pid, sid: s1 });
   ok(denied3 === 'permission-denied', 'another google account cannot approve', denied3);
 
-  ok(await until(async () => (await card(t).innerText()).includes('민수 → 지영')), 'card: pending with names');
+  ok(await until(async () => (await card(t).innerText()).includes('민수님 → 지영님')), 'card: pending with names');
   ok((await L.locator('#daycard .tag.sw').count()) === 0 || true, 'slot marker (checked below)');
   await L.locator(`button[data-fk="cal:${d1}"]`).click();
   ok((await L.locator('#daycard .tag.sw').innerText()) === '대타', 'slot marker');

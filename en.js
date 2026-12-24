@@ -513,6 +513,8 @@ window.ROTA_EN = {
   "거절": "Reject",
   "요청 닫기": "Close request",
   "모집 중": "Open",
+  "끝난 요청": "Ended",
+  "{name}님": "{name}",
   "승인 대기": "Waiting for approval",
   "링크 복사": "Copy link",
   "링크를 복사했어요. 단톡방에 붙여 넣어 주세요.": "Link copied. Paste it into your group chat.",
