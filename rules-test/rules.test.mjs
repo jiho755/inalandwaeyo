@@ -453,13 +453,17 @@ describe('swapNotes: 대타 요청 사유', () => {
 });
 
 describe('swaps: 읽기, 지우기', () => {
-  test('한 건은 누구나 읽고, 목록은 팀장 본인만', async () => {
+  test('요청은 누구나 읽고 목록도 볼 수 있다. 사유와 열쇠는 아니다', async () => {
     await seedSwap();
     await assertSucceeds(getDoc(swapRef(anon)));
     await assertSucceeds(getDoc(swapRef(anon, swapId(D2, 'm1', CAM))));   // 없는 요청도 읽기는 돼요
     await assertSucceeds(getDocs(collection(owner, 'polls', PID, 'swaps')));
-    await assertFails(getDocs(collection(anon, 'polls', PID, 'swaps')));
-    await assertFails(getDocs(collection(other, 'polls', PID, 'swaps')));
+    // 링크를 가진 사람은 목록도 읽어요 (결과 화면의 '대타 구해요'). 사유와 열쇠는 여전히 막혀요
+    await assertSucceeds(getDocs(collection(anon, 'polls', PID, 'swaps')));
+    await assertSucceeds(getDocs(collection(other, 'polls', PID, 'swaps')));
+    await assertFails(getDocs(collection(anon, 'polls', PID, 'swapNotes')));
+    await assertFails(getDocs(collection(other, 'polls', PID, 'swapNotes')));
+    await assertFails(getDocs(collection(anon, 'polls', PID, 'swapKeys')));
   });
   test('팀장 본인만 지울 수 있다', async () => {
     await seedSwap();

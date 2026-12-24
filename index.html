@@ -103,13 +103,13 @@ svg.ic.sm{ width:1rem; height:1rem; }
 .sun{ color:light-dark(#b3261e,#ff9d94); }
 [aria-pressed=true] .sun{ color:inherit; }
 [aria-pressed=true] .dow{ background:rgba(255,255,255,.22); color:inherit; }
-.role{ display:grid; grid-template-columns:3.6rem minmax(0,1fr); gap:0.5rem; align-items:start; padding:0.375rem 0; border-top:1px solid var(--line); }
+.role{ display:grid; grid-template-columns:3.6rem minmax(0,1fr); gap:0.5rem; align-items:start; padding:0.25rem 0; border-top:1px solid var(--line); }
 .role:first-of-type{ border-top:0; }
-.role > .rn{ font-size:max(13px,0.875rem); color:var(--muted); padding-top:0.6875rem; }
+.role > .rn{ font-size:max(13px,0.875rem); font-weight:600; color:var(--muted); padding-top:max(0.59375rem, calc((40px - 1.3125rem) / 2)); }
 .slots{ display:flex; flex-wrap:wrap; gap:0.375rem; min-width:0; }
 .slot{
-  min-height:max(44px,2.75rem); min-width:5.25rem; max-width:100%; padding:0.375rem 0.75rem; text-align:left; cursor:pointer;
-  background:var(--soft); border:1px solid transparent; border-radius:0.75rem; display:flex; flex-direction:column; justify-content:center;
+  min-height:max(40px,2.5rem); min-width:4.75rem; max-width:100%; padding:0.125rem 0.625rem; text-align:left; cursor:pointer; line-height:1.35;
+  background:var(--soft); border:1px solid transparent; border-radius:0.625rem; display:flex; flex-direction:column; justify-content:center;
 }
 .slot .nm{ display:flex; align-items:center; gap:0.375rem; font-weight:500; }
 .slot.empty{ background:var(--acc-bg); border:1px dashed var(--acc-line); color:var(--acc-ink); font-weight:600; }
@@ -117,17 +117,16 @@ svg.ic.sm{ width:1rem; height:1rem; }
 .slot .x{ color:light-dark(#d32f2f,#ff8a80); font-weight:800; }
 .tag.sw{ background:var(--acc-bg); color:var(--acc-ink); }
 /* 공유 창의 '다음에도 이 문장 사용하기' */
-.chk{ display:flex; align-items:center; gap:0.5rem; min-height:max(44px,2.75rem); cursor:pointer; }
-.chk input{ width:1.25rem; height:1.25rem; flex:none; margin:0; accent-color:var(--plum-fill); }
+.chk{ display:flex; align-items:flex-start; gap:0.5rem; min-height:max(44px,2.75rem); cursor:pointer; line-height:1.5rem; }   /* 입력 칸 바로 아래에 붙여요. 누르는 곳은 아래로 넓어요 */
+.chk input{ width:1.25rem; height:1.25rem; flex:none; margin:0.125rem 0 0; accent-color:var(--plum-fill); }
 #shareNote{ min-height:4.5rem; }
 /* 대타 요청 카드 */
 .swapcard{ margin:0 0 1rem; }
-.swapcard h3{ font-size:1.0625rem; font-weight:600; }
+.swapcard h3{ font-size:max(13px,0.9375rem); font-weight:600; color:var(--muted); }
 .swrow{ padding:0.625rem 0; border-top:1px solid var(--line); margin-top:0.625rem; }
 .swrow:last-child{ padding-bottom:0; }
-.swrow .swh{ font-weight:600; display:flex; flex-wrap:wrap; align-items:center; gap:0.25rem 0.375rem; }
-.swrow .row{ margin-top:0.5rem; flex-wrap:wrap; }
-.swrow .row .btn{ flex:1; }
+.swrow .swh{ font-size:1.125rem; font-weight:700; display:flex; flex-wrap:wrap; align-items:center; gap:0.25rem 0.375rem; }
+.swrow .row{ margin-top:0.5rem; flex-wrap:wrap; justify-content:flex-end; }
 .warn.bad{ color:light-dark(#c62828,#ff8a80); }
 .warn{ display:flex; align-items:flex-start; gap:0.25rem; font-size:max(13px,0.8125rem); color:var(--acc-ink); line-height:1.35; margin-top:2px; }
 .warn svg{ margin-top:1px; flex:none; }
@@ -147,18 +146,20 @@ textarea{ min-height:6rem; resize:vertical; }
 .linkrow svg{ flex:none; color:var(--muted); }
 .dtp{ display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:0.5rem; }
 .dtp input{ min-width:0; }
+.dtp input,#tStart,#tEnd{ height:max(44px,2.75rem); padding-top:0; padding-bottom:0; }
 .chip{
   flex:none; min-height:max(44px,2.75rem); padding:0 1rem; border-radius:1.375rem; border:1px solid var(--line); background:var(--surface); cursor:pointer; font-weight:500; scroll-snap-align:start;
 }
 .chip[aria-pressed=true]{ background:var(--plum-fill); color:var(--on-plum); border-color:transparent; }
-.mgrid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(6.5rem,1fr)); gap:0.375rem; margin-top:0.5rem; }
-.mgrid .chip.mc{ padding:0.25rem 0.5rem; min-width:0; }
+.mgrid,.dgrid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0.375rem; margin-top:0.5rem; }
+@media (min-width:520px){ .mgrid,.dgrid{ grid-template-columns:repeat(4,minmax(0,1fr)); } }
 .mgrid .chip.mc span{ max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .chead h3 .tot{ font-size:max(13px,0.875rem); font-weight:400; color:var(--muted); margin-left:0.5rem; }
 #daycard{ padding:0.75rem; }   /* 네 방향 안쪽 여백을 같게 */
 #daycard .chead{ margin:0 0 0.75rem; }   /* 인원 조정 버튼의 위·아래 간격을 같게 */
 #daycard .role:last-child{ padding-bottom:0; }
-.btn.sm{ padding:0 0.75rem; font-size:0.9375rem; }
+/* 작은 버튼: 내용 옆에서 거드는 버튼. 누르는 높이는 40px 아래로 내려가지 않아요 */
+.btn.sm{ min-height:max(40px,2.5rem); padding:0 0.75rem; font-size:0.9375rem; border-radius:0.625rem; gap:0.375rem; }
 .need-row{ display:flex; align-items:center; justify-content:space-between; gap:0.5rem; padding:0.25rem 0; border-top:1px solid var(--line); }
 /* 배정 상세처럼: 첫 줄 위에도 구분선, 구분선은 위아래 내용 사이 가운데 */
 .dlg-list.need-list{ gap:0; overflow:visible; }
@@ -173,17 +174,24 @@ textarea{ min-height:6rem; resize:vertical; }
   .need-row .step output{ min-width:2rem; font-size:0.875rem; }
 }
 .chip.sm{ border-radius:0.75rem; padding:0 0.875rem; }
-.chip.mc{ border-radius:0.875rem; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0.25rem 0.875rem; line-height:1.3; min-height:max(44px,3.25rem); }
+.chip.mc{ display:flex; flex-direction:column; align-items:center; justify-content:center; }
 .chip.mc .st{ font-size:max(13px,0.8125rem); font-weight:400; color:var(--muted); }
 .chip.mc .st.no{ color:var(--acc-ink); }
 .chip.mc[aria-pressed=true] .st{ color:var(--on-plum); }
 .chip.mc[aria-pressed=true] .st.no{ color:var(--on-plum); }
-.dgrid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(6.5rem,1fr)); gap:0.5rem; margin-top:0.5rem; }
-.dbtn{ min-height:max(44px,3.75rem); border-radius:0.75rem; border:1px solid var(--line); background:var(--surface); cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0.25rem; line-height:1.3; }
+.dbtn{ border:1px solid var(--line); background:var(--surface); cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; }
 .dbtn .a{ font-weight:600; }
 .dbtn .b{ font-size:max(13px,0.8125rem); color:var(--muted); }
 .dbtn[aria-pressed=true]{ background:var(--plum-fill); color:var(--on-plum); border-color:transparent; }
 .dbtn[aria-pressed=true] .b{ color:var(--on-plum); }
+/* 작은 타일(compact): 팀원 고르기와 날짜 고치기 */
+.chip.compact,.dbtn.compact{ min-height:max(44px,3.25rem); min-width:0; padding:0.25rem; border-radius:0.625rem; line-height:1.25; text-align:center; }
+.chip.compact > span:first-child{ font-size:1rem; font-weight:600; }
+.mgrid .chip.mc.compact .st{ white-space:normal; }
+.dbtn.compact .dlab{ display:flex; flex-wrap:wrap; justify-content:center; align-items:center; }   /* 큰 글자에서는 요일이 아랫줄로 */
+/* 큰 글자: '바뀐 배정 다시 공유'가 제목을 덮지 않게 */
+:root[data-font=l] [data-fk=republish], :root[data-font=x] [data-fk=republish]{ margin-top:0.25rem !important; }
+.dbtn.compact .dow{ margin-left:0.125rem; padding:0 0.3125rem; line-height:1.25rem; }
 .sumrow{ padding:0.625rem 0; border-top:1px solid var(--line); }
 .sumrow:first-child{ border-top:0; }
 .sumrow .d{ font-weight:600; font-size:0.9375rem; }
@@ -277,7 +285,6 @@ button.cal-d[aria-pressed=true] .n,button.cal-d[aria-pressed=true] .s{ color:var
 .dtl{ margin-top:0.75rem; }
 .slot.empty .nm{ gap:0.25rem; }
 .tabrow{ display:flex; gap:0.5rem; margin-top:0.75rem; justify-content:flex-end; }
-.tabrow .btn{ min-height:max(44px,2.75rem); }
 @media (prefers-reduced-motion: no-preference){ #toast{ transition:opacity .12s; } }
 dialog{
   border:1px solid var(--line); border-radius:1.25rem; padding:0; width:min(92vw,27.5rem); max-height:86vh; max-height:86dvh;
@@ -325,6 +332,11 @@ html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
 .cand .why{ grid-column:1/-1; font-size:max(13px,0.8125rem); color:var(--acc-ink); }
 .cand[aria-pressed=true]{ background:var(--plum-soft); border-color:var(--plum-fill); }
 .cand .nm{ font-weight:500; }
+.offhead{ font-size:max(13px,0.875rem); font-weight:600; color:var(--muted); margin-top:0.5rem; padding-top:0.625rem; border-top:1px solid var(--line); }
+.cand.off{ background:var(--soft); border-style:dashed; }
+.cand.off .nm, .cand.off .why{ color:var(--muted); }
+.cand.off[aria-pressed=true]{ background:var(--plum-soft); }
+.cand .offline{ grid-column:1/-1; font-size:max(13px,0.8125rem); font-weight:600; color:light-dark(#b3261e,#ffb4ab); }
 .dlg-acts{ display:flex; flex-wrap:wrap; gap:0.5rem; justify-content:flex-end; }
 .dlg-acts .btn.primary{ width:auto; min-height:max(44px,2.75rem); font-size:1rem; }
 @media (prefers-reduced-motion: no-preference){
@@ -1344,17 +1356,23 @@ function openSlot(date, role, idx) {
   const pick = id => { closeDlg(); commitSlots(s => { const a = ensureSlots(s, date, role); a[idx] = { m: id, lock: true }; }); };
   const body = h('div', { class: 'dlg-list' });
   if (!list.length) body.append(h('p', { class: 'hint', text: T('이 역할을 할 수 있는 사람이 없어요. 팀 관리 탭에서 팀원의 역할을 켜 주세요.') }));
-  list.forEach(({ m, why, n, tmp }) => {
-    body.append(h('button', { class: 'cand', fk: 'cand:' + m.id, 'aria-pressed': m.id === slot.m ? 'true' : 'false', onclick: () => pick(m.id) },
+  // 그날 못 한다고 한 사람은 맨 아래에 따로 모아요. 팀장이 그래도 넣을 수는 있어요 (자리에는 ! 표시)
+  const cand = ({ m, why, n, tmp }, off) => {
+    const rest = off ? why.filter(w => w !== T('못 하는 날')) : why;
+    return h('button', { class: 'cand' + (off ? ' off' : ''), fk: 'cand:' + m.id, 'aria-pressed': m.id === slot.m ? 'true' : 'false', onclick: () => pick(m.id) },
       h('span', { class: 'nm' }, m.name, tmp ? h('span', { class: 'tag', style: 'margin-left:6px', text: T('임시') }) : null), h('span', { class: 'c', text: T('이번 달 {n}번', { n }) }),
-      why.length ? h('span', { class: 'why', text: why.join(' · ') }) : null));
-  });
+      off ? h('span', { class: 'offline', text: T('못 하는 날이에요') }) : null,
+      rest.length ? h('span', { class: 'why', text: rest.join(' · ') }) : null);
+  };
+  const offDay = list.filter(x => !x.tmp && isOff(st, x.m.id, date));
+  list.filter(x => !offDay.includes(x)).forEach(x => body.append(cand(x, false)));
+  if (offDay.length) body.append(h('h3', { class: 'offhead', text: T('못 하는 날인 팀원') }), ...offDay.map(x => cand(x, true)));
   const acts = [];
   if (slot.lock) acts.push(h('button', { class: 'btn ghost', text: T('잠금 풀기'), onclick: () => { closeDlg(); commit(s => { ensureSlots(s, date, role)[idx].lock = false; }); } }));
   if (slot.m != null) acts.push(h('button', { class: 'btn ghost', text: T('비우기'), onclick: () => { closeDlg(); commitSlots(s => { ensureSlots(s, date, role)[idx] = { m: null, lock: false }; }); } }));
   acts.push(h('button', { class: 'btn ghost', fk: 'tmpslot', text: T('임시 멤버 넣기'), onclick: () => { closeDlg(); askTempForSlot(date, role, idx); } }));
   acts.push(h('button', { class: 'btn ghost', text: T('닫기'), onclick: closeDlg }));
-  openDlg(labelD(date) + ' ' + role.name + (needFor(st, date, role) > 1 ? ' ' + T('{n}번째', { n: idx + 1 }) : ''), body, acts);
+  openDlg(labelD(date) + ' ' + role.name, body, acts);
 }
 let needNote = '';
 function setNeed(date, role, n, fk) {
@@ -1744,20 +1762,20 @@ function viewOff() {
   // 0. link
   root.append(linkSection());
   root.append(h('p', { class: 'note' + (ui.oattn && ui.onote ? ' attn' : ''), style: 'margin:8px 0 0', role: 'status', 'aria-live': 'polite', text: ui.onote }));
-  if (ui.oattn && ui.onote && ui.onote === ui.oplan) root.append(h('button', { class: 'btn ghost', style: 'margin-top:8px', text: T('배정표로 가기'), fk: 'goplan', onclick: () => { go('plan'); if (ui.oday && monthOf(ui.oday) === state.month) { ui.pday = ui.oday; render(); } } }));
+  if (ui.oattn && ui.onote && ui.onote === ui.oplan) root.append(h('button', { class: 'btn ghost sm', style: 'margin-top:8px', text: T('배정표로 가기'), fk: 'goplan', onclick: () => { go('plan'); if (ui.oday && monthOf(ui.oday) === state.month) { ui.pday = ui.oday; render(); } } }));
 
   // 3. by hand
   const chips = h('div', { class: 'mgrid', role: 'group', 'aria-label': T('팀원 고르기') });
   const ordered = st.members.filter(m => !isAnswered(st, m.id, st.month)).concat(st.members.filter(m => isAnswered(st, m.id, st.month)));
   ordered.forEach(m => {
     const ans = isAnswered(st, m.id, st.month), n = offCount(st, m.id, st.month);
-    chips.append(h('button', { class: 'chip mc', 'aria-pressed': m.id === ui.sel ? 'true' : 'false', fk: 'sel:' + m.id, onclick: () => { ui.sel = m.id; ui.onote = ''; render(); } },
+    chips.append(h('button', { class: 'chip mc compact', 'aria-pressed': m.id === ui.sel ? 'true' : 'false', fk: 'sel:' + m.id, onclick: () => { ui.sel = m.id; ui.onote = ''; render(); } },
       h('span', { text: m.name }), h('span', { class: 'st' + (ans ? '' : ' no'), text: ans ? (n ? T('못 하는 날 {n}개', { n }) : T('다 돼요')) : T('답 안 함') })));
   });
   const grid = h('div', { class: 'dgrid' });
   dates.forEach(d => {
     const on = isOff(st, sel.id, d);
-    grid.append(h('button', { class: 'dbtn', 'aria-pressed': on ? 'true' : 'false', fk: 'off:' + d, 'aria-label': labelD(d) + ' ' + dowLong(dowOf(d)), onclick: () => toggleOff(sel, d) },
+    grid.append(h('button', { class: 'dbtn compact', 'aria-pressed': on ? 'true' : 'false', fk: 'off:' + d, 'aria-label': labelD(d) + ' ' + dowLong(dowOf(d)), onclick: () => toggleOff(sel, d) },
       h('span', { class: 'a' }, dateEl(d)), h('span', { class: 'b', text: on ? T('못 해요') : T('가능') })));
   });
   const inner = h('div', {}, chips,
@@ -1765,7 +1783,7 @@ function viewOff() {
     dates.length ? grid : null,
     h('button', { class: 'btn ghost wide', style: 'margin-top:8px', text: T('{name}님은 다 돼요', { name: sel.name }), fk: 'allok', onclick: () => allOk(sel) }));
   root.append(h('section', { class: 'sec' }, h('div', { class: 'row' }, h('h2', { class: 'grow', text: T('팀장이 직접 고치기') }),
-      h('button', { class: 'btn ghost', fk: 'hand', 'aria-expanded': ui.handOpen ? 'true' : 'false', 'aria-label': T('{name} 설정', { name: T('팀장이 직접 고치기') }), onclick: () => { ui.handOpen = !ui.handOpen; render(); } }, h('span', { text: T('설정') }), icon('chev', 'sm'))),
+      h('button', { class: 'btn ghost sm', fk: 'hand', 'aria-expanded': ui.handOpen ? 'true' : 'false', 'aria-label': T('{name} 설정', { name: T('팀장이 직접 고치기') }), onclick: () => { ui.handOpen = !ui.handOpen; render(); } }, h('span', { text: T('설정') }), icon('chev', 'sm'))),
     h('p', { class: 'hint', text: T('링크를 못 여는 분이 있거나 답을 고쳐야 할 때 써요.') }), ui.handOpen ? inner : null));
 
   // 4. per date
@@ -2750,8 +2768,8 @@ function shareDialog(title, intro, base, scope, kind) {
   const acts = [h('button', { class: 'btn ghost', text: T('닫기'), onclick: closeDlg })];
   if (native) acts.push(h('button', { class: 'btn ghost', fk: 'shareapp', text: T('공유하기'), onclick: () => { const text = take(); closeDlg(); native.call('share', { text }).catch(() => again(text)); } }));
   openDlg(title, h('div', { style: 'display:grid;gap:8px' }, h('p', { text: intro }), h('pre', { class: 'pre', text: base }),
-    h('div', { class: 'fgrp' }, h('label', { class: 'fld', for: 'shareNote', text: T('추가로 적을 말 (선택)') }), extra),
-    h('label', { class: 'chk', for: 'shareKeep' }, keep, h('span', { text: T('다음에도 이 문장 사용하기') }))), acts.concat([
+    h('div', { class: 'fgrp' }, h('label', { class: 'fld', for: 'shareNote', text: T('추가로 적을 말 (선택)') }), extra,
+      h('label', { class: 'chk', for: 'shareKeep' }, keep, h('span', { text: T('다음에도 이 문장 사용하기') })))), acts.concat([
     h('button', { class: 'btn fill', fk: 'sharecopy', text: T('문구 복사'), onclick: () => { const text = take(); closeDlg(); again(text); } })]));
 }
 /* 링크를 만들거나 복사한 뒤 날짜·팀원이 바뀌었는지 알기 위한 기준값 (p.base). 이름만 바꾼 건 변경으로 치지 않아요 */
@@ -3015,16 +3033,16 @@ function swapCard(st) {
     if (!slotKept(st, s)) return h('div', { class: 'swrow stale', 'data-sid': s.sid },
       h('div', { class: 'swh' }, dateEl(s.date), h('span', { text: s.role + ' · ' + s.fromName })),
       h('p', { class: 'hint', text: T('배정이 바뀌어 끝난 요청') }),
-      h('div', { class: 'row' }, h('button', { class: 'btn ghost danger', fk: 'swdel:' + s.sid, text: T('삭제'), onclick: () => confirmDlg(T('삭제'), T('대타 요청건을 삭제할까요?'), T('삭제'), () => dropSwaps([{ pid, s }])) })));
+      h('div', { class: 'row' }, h('button', { class: 'btn ghost danger sm', fk: 'swdel:' + s.sid, text: T('삭제'), onclick: () => confirmDlg(T('삭제'), T('대타 요청건을 삭제할까요?'), T('삭제'), () => dropSwaps([{ pid, s }])) })));
     return h('div', { class: 'swrow', 'data-sid': s.sid },
       h('div', { class: 'swh' }, dateEl(s.date), h('span', { text: s.role + ' · ' + s.fromName }), h('span', { class: 'tag' + (pending ? ' sw' : ''), text: pending ? T('승인 대기') : T('모집 중') })),
       pending ? h('p', { text: s.fromName + ' → ' + s.toName }) : null,
       s.reason ? h('p', { class: 'hint', text: s.reason }) : null,
       h('div', { class: 'row' }, pending
-        ? [h('button', { class: 'btn fill', fk: 'swok:' + s.sid, disabled: off, text: T('승인'), onclick: () => approveSwap(month, s) }),
-          h('button', { class: 'btn ghost', fk: 'swno:' + s.sid, disabled: off, text: T('거절'), onclick: () => decideSwap(month, s, 'open') })]
-        : [h('button', { class: 'btn ghost', fk: 'swcopy:' + s.sid, text: T('링크 복사'), onclick: () => copyOut(swapCopyText(pid, s), T('링크를 복사했어요. 단톡방에 붙여 넣어 주세요.'), 'plan') }),
-          h('button', { class: 'btn ghost', fk: 'swclose:' + s.sid, disabled: off, text: T('요청 닫기'), onclick: () => confirmDlg(T('요청 닫기'), T('닫으면 이 요청은 더 수락할 수 없어요. 요청을 닫을까요?'), T('요청 닫기'), () => decideSwap(month, s, 'cancelled')) })]));
+        ? [h('button', { class: 'btn fill sm', fk: 'swok:' + s.sid, disabled: off, text: T('승인'), onclick: () => approveSwap(month, s) }),
+          h('button', { class: 'btn ghost sm', fk: 'swno:' + s.sid, disabled: off, text: T('거절'), onclick: () => decideSwap(month, s, 'open') })]
+        : [h('button', { class: 'btn ghost sm', fk: 'swcopy:' + s.sid, text: T('링크 복사'), onclick: () => copyOut(swapCopyText(pid, s), T('링크를 복사했어요. 단톡방에 붙여 넣어 주세요.'), 'plan') }),
+          h('button', { class: 'btn ghost sm', fk: 'swclose:' + s.sid, disabled: off, text: T('요청 닫기'), onclick: () => confirmDlg(T('요청 닫기'), T('닫으면 이 요청은 더 수락할 수 없어요. 요청을 닫을까요?'), T('요청 닫기'), () => decideSwap(month, s, 'cancelled')) })]));
   }));
 }
 
@@ -3415,11 +3433,11 @@ function gatherSection() {
   DOW.forEach((n, i) => wk.append(h('button', { class: 'chip', 'aria-pressed': weekdaysFor(st, st.month).includes(i) ? 'true' : 'false', fk: 'wd:' + i, text: n, 'aria-label': dowLong(i), onclick: () => commitSlots(s => { const w = weekdaysFor(s, s.month); setWeekdays(s, s.month, w.includes(i) ? w.filter(x => x !== i) : w.concat(i)); s.gatherSet = true; }) })));
   const sec = h('section', { class: 'sec first' }, h('h2', { text: T('모이는 날') }),
     h('div', { class: 'row', style: 'margin-top:6px' }, h('p', { class: 'grow', id: 'gsum', style: 'margin:0', text: gatherSummary(st) }),
-      h('button', { class: 'btn ghost', fk: 'gather', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': 'gbody', 'aria-label': T('{name} 설정', { name: T('모이는 날') }), onclick: () => { ui.gatherOpen = !open; render(); } }, h('span', { text: T('설정') }), icon('chev', 'sm'))));
+      h('button', { class: 'btn ghost sm', fk: 'gather', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': 'gbody', 'aria-label': T('{name} 설정', { name: T('모이는 날') }), onclick: () => { ui.gatherOpen = !open; render(); } }, h('span', { text: T('설정') }), icon('chev', 'sm'))));
   if (open) sec.append(h('div', { id: 'gbody', style: 'margin-top:10px' }, h('p', { class: 'fld', style: 'font-weight:700', text: T('정해진 요일') }), h('p', { class: 'hint', text: T('고른 요일이 매주 모이는 날이 돼요.') }), wk, datePicker(st),
     h('p', { class: 'fld', style: 'margin-top:24px;font-weight:700', text: T('모이는 시간과 장소 (선택)') }),
     h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tStart', text: T('시작') }), a), h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tEnd', text: T('끝') }), b)),
-    st.time ? h('button', { class: 'btn ghost', style: 'margin-top:8px;display:block;margin-left:auto', text: T('시간 초기화'), fk: 'tclear', onclick: () => commit(s => { s.time = null; s.gatherSet = true; }) }) : null,
+    st.time ? h('button', { class: 'btn ghost sm', style: 'margin-top:8px;display:block;margin-left:auto', text: T('시간 초기화'), fk: 'tclear', onclick: () => commit(s => { s.time = null; s.gatherSet = true; }) }) : null,
     msg, h('div', { style: 'margin-top:8px' }, h('label', { class: 'fld', for: 'place', text: T('장소') }), pl)));
   return sec;
 }
@@ -3431,15 +3449,15 @@ function pendingSection(pid) {
     const dates = monthDates(state, state.month), off = r.off.filter(d => dates.includes(d));
     sec.append(h('div', { class: 'prow' }, h('div', { class: 'int', text: r.name }), h('div', { class: 'src' }, off.length ? withDates('안 되는 날: {days}', off) : T('다 돼요')),
       h('div', { class: 'opts' },
-        h('button', { class: 'btn ghost', fk: 'padd:' + rid, text: T('팀원으로 추가'), onclick: () => commit(s => {
+        h('button', { class: 'btn ghost sm', fk: 'padd:' + rid, text: T('팀원으로 추가'), onclick: () => commit(s => {
           const id = uid('m'); s.members.push({ id, name: r.name.trim().slice(0, 20), roleIds: [], joinedAt: Date.now() });
           const ds = monthDates(s, s.month), o = r.off.filter(d => ds.includes(d)); if (o.length) s.off[id] = o;
           s.answered[s.month] = (s.answered[s.month] || []).concat(id);
           s.answerInfo[s.month] = s.answerInfo[s.month] || {}; s.answerInfo[s.month][id] = { at: r.at, edited: false };
           delete s.pending[pid][rid];
         }) }),
-        h('button', { class: 'btn ghost', fk: 'puse:' + rid, text: T('기존 팀원 답으로 쓰기'), onclick: () => pickMemberFor(pid, rid, r) }),
-        h('button', { class: 'btn ghost', fk: 'pign:' + rid, text: T('무시'), onclick: () => commit(s => { delete s.pending[pid][rid]; }) }))));
+        h('button', { class: 'btn ghost sm', fk: 'puse:' + rid, text: T('기존 팀원 답으로 쓰기'), onclick: () => pickMemberFor(pid, rid, r) }),
+        h('button', { class: 'btn ghost sm', fk: 'pign:' + rid, text: T('무시'), onclick: () => commit(s => { delete s.pending[pid][rid]; }) }))));
   });
   return sec;
 }

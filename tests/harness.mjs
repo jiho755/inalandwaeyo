@@ -80,8 +80,8 @@ export function makeStore() {
       const held = !!(pd && pd.assignments && (pd.assignments[sw && sw.data.date] || []).some(e => e.role === sw.data.role && e.memberId === sw.data.from && e.name === sw.data.fromName));
       return ok0 && !!sw && (['cancelled', 'done'].includes(sw.data.status) || now() >= tsMs(sw.data.expiresAt) || !held) && !!sa && sa.data.status === 'open';
     }
-    if (kind === 'get') return true;
-    if (kind === 'list' || kind === 'delete') return owner;
+    if (kind === 'get' || kind === 'list') return true;
+    if (kind === 'delete') return owner;
     if (!pd) return false;
     const d = data, old = kind === 'update' ? docs.get(p).data : null;
     const proved = () => !!after.get(keyPath) && at(after.get(keyPath).data.at);

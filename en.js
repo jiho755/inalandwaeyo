@@ -55,7 +55,7 @@ window.ROTA_EN = {
   "잠금 풀기": "Unlock",
   "비우기": "Clear",
   "임시 멤버 넣기": "Add a guest",
-  "{n}번째": "#{n}",
+  "못 하는 날인 팀원": "Members who can't make this day",
   "평소 {n}명": "Usually {n}",
   "{role} 줄이기": "Fewer {role}",
   "{role} 늘리기": "More {role}",

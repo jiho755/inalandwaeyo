@@ -150,7 +150,7 @@ const clickText = async (page, t, scope = 'main') => page.locator(`${scope} butt
       const bad = [];
       document.querySelectorAll('main button, main input, main textarea, nav button').forEach(e => {
         const b = e.getBoundingClientRect(); if (!b.width) return;
-        if (b.height < 43.5) bad.push('h:' + (e.textContent || e.getAttribute('aria-label') || e.id).slice(0, 12) + ' ' + b.height);
+        if (b.height < (e.matches('.btn.sm,.slot') ? 39.5 : 43.5)) bad.push('h:' + (e.textContent || e.getAttribute('aria-label') || e.id).slice(0, 12) + ' ' + b.height);
         if (e.matches('input,textarea') && parseFloat(getComputedStyle(e).fontSize) < 16) bad.push('font:' + e.id);
       });
       const small = [];

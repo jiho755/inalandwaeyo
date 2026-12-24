@@ -136,8 +136,8 @@ service cloud.firestore {
               || (old.status in ['open', 'pending'] && d.status == 'cancelled' && changed().hasOnly(['status', 'decidedAt'])));
         }
 
-        allow get: if true;
-        allow list: if owner();
+        // 링크를 가진 사람은 진행 중인 요청을 모두 볼 수 있어요 (이름·날짜·역할·상태). 사유는 swapNotes 에 있고 팀장만 읽어요
+        allow get, list: if true;
         allow create: if validRequest() && proved();
         allow update: if validAccept() || validCancel() || (owner() && validDecision())
           // 끝난 요청(취소, 완료, 만료, 배정이 바뀜)은 다시 열 수 있어요. 새로 만드는 것과 같은 조건이에요
