@@ -38,7 +38,7 @@ await a.locator(`[data-date="${dates[0]}"]`).click(); await a.click('#sendbtn');
 const ridA = [...store.docs.keys()].find(k => k.includes('/responses/new_')).split('/').pop();
 const resA = store.get(`polls/${pid}/responses/${ridA}`);
 ok(/^new_[A-Za-z0-9]{20}$/.test(ridA) && resA.name === '김하늘' && JSON.stringify(resA.roles) === '["카메라"]' && resA.off[0] === dates[0], 'response has name, roles, off', resA);
-ok(await until(async () => (await L.locator('#toast').innerText()).includes('김하늘 님이 링크로 들어와 답했어요.')), 'leader toast for the new member');
+ok(await until(async () => (await L.locator('#toast').innerText()).includes('김하늘님이 링크로 들어와 답했어요.')), 'leader toast for the new member');
 ok(await until(() => pdoc().members[ridA] === '김하늘'), 'poll members updated with the same id', pdoc().members);
 
 const B = await phone(); const b = B.page;
@@ -76,7 +76,7 @@ await tab('일정 조율'); await L.getByRole('button', { name: '다음 달' }).
 await L.locator('button[data-fk=mklink]').click(); await L.waitForSelector('dialog[open]'); await L.keyboard.press('Escape');
 const pid2 = [...store.docs.keys()].find(k => /^polls\/[^/]+$/.test(k) && k !== 'polls/' + pid).slice(6);
 await a.goto(base + 'r/#' + pid2); await a.waitForSelector('text=맞으신가요');
-ok((await a.locator('main').innerText()).includes('김하늘 님이 맞으신가요?'), 'next month link recognises the phone');
+ok((await a.locator('main').innerText()).includes('김하늘님이 맞으신가요?'), 'next month link recognises the phone');
 await a.getByRole('button', { name: '네' }).click(); await a.waitForSelector('table.cal');
 await a.click('#sendbtn'); await a.waitForSelector('h1:has-text("답을 보냈어요")');
 ok(!('roles' in store.get(`polls/${pid2}/responses/${ridA}`)), 'next month answer is a normal member answer');
@@ -93,7 +93,7 @@ await tab('팀 관리'); if (!(await L.locator('.mrow').count())) await L.locato
 await L.locator(`button[data-fk="medit:${ridB}"]`).click(); await L.locator('button[data-fk=mmerge]').click();
 await L.screenshot({ path: '/tmp/selfjoin-merge-pick.png' });
 await L.locator(`button[data-fk="merge:${ridA}"]`).click();
-ok((await L.locator('dialog[open]').innerText()).includes('박바다 님을 김하늘 님으로 합칠까요? 박바다 님의 답과 배정이 김하늘 님에게 옮겨지고 박바다 님은 명단에서 빠져요.'), 'merge confirm text');
+ok((await L.locator('dialog[open]').innerText()).includes('박바다님을 김하늘님으로 합칠까요? 박바다님의 답과 배정이 김하늘님에게 옮겨지고 박바다님은 명단에서 빠져요.'), 'merge confirm text');
 ok((await L.locator('dialog[open] .btn.red').innerText()) === '합치기', 'merge button is red');
 await L.screenshot({ path: '/tmp/selfjoin-merge.png' });
 await L.locator('dialog[open] .btn.red').click();
@@ -105,7 +105,7 @@ ok(!s.answered[s.month].includes(ridB) && !s.answerInfo[s.month][ridB] && s.alia
 ok(await until(() => !(ridB in pdoc().members)), 'poll members lose the source');
 // 옛 폰이 또 보내면 남은 사람의 답이 돼요 (되살아나지 않아요)
 await b.reload(); await b.waitForSelector('h1');
-ok((await b.locator('main').innerText()).includes('박바다 님이 맞으신가요?'), 'same link still knows the merged phone');
+ok((await b.locator('main').innerText()).includes('박바다님이 맞으신가요?'), 'same link still knows the merged phone');
 await b.getByRole('button', { name: '네' }).click(); await b.getByRole('button', { name: '고치기' }).click();
 await b.locator(`[data-date="${dates[5] || dates[3]}"]`).click(); await b.click('#sendbtn'); await b.waitForSelector('h1:has-text("답을 보냈어요")');
 ok(await until(async () => (await gs()).off[ridA].includes(dates[5] || dates[3])), 'old phone answer goes to the merged member');

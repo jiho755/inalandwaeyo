@@ -123,7 +123,7 @@ await p.keyboard.press('Escape');
   const add = async n => { await q.locator('#newMember').fill(n); await q.locator('button[data-fk=addmember]').click(); };
   const body = () => q.locator('main').innerText();
   for (const [n, how] of [['다온', 'back'], ['라온', 'hw']]) {
-    await add(n); ok((await body()).includes(n + ' 님을 추가했어요'), 'added note on the team screen');
+    await add(n); ok((await body()).includes(n + '님을 추가했어요'), 'added note on the team screen');
     if (how === 'back') await q.locator('button[data-fk=pback]').click(); else await q.evaluate(() => window.__appBack());
     ok(!(await body()).includes('추가했어요') && await q.locator('.tcard').count() > 0, 'note not carried to the team list (' + how + ')');
     await q.locator('.tcard', { hasText: '안내팀' }).click();
@@ -194,7 +194,7 @@ await p.keyboard.press('Escape');
   await nav(q, '팀 관리'); if (!(await q.locator('button[data-fk=teamdel]').count())) await q.locator('.tcard', { hasText: '안내팀' }).click();
   await q.locator('button[data-fk=teamdel]').click();
   const dt = await q.locator('dialog[open]').innerText();
-  ok(!dt.includes('되돌리기') && dt.includes('지울까요?'), 'team delete text without undo sentence', dt);
+  ok(!dt.includes('되돌리기') && dt.includes('삭제할까요?'), 'team delete text without undo sentence', dt);
   ok(q.errs.length === 0, 'no errors', q.errs);
   await x.ctx.close();
 }

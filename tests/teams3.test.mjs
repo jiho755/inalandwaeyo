@@ -96,7 +96,7 @@ r = await root(p); ok(!r.teams[0].temps.some(x => x.id === tid) && r.teams[0].pl
 await tab(p, '배정표');
 await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), rootBeforeDel);
 await p.locator('button[data-fk="cal:2027-01-10"]').click(); await p.locator('button[data-fk="rm:2027-01-10"]').click(); if (await p.locator('dialog[open]').count()) await p.locator('dialog[open] .btn.fill').click();
-ok((await txt(p)).includes('번개 님은 오는 날이 없어졌어요'), 'removing a date tells which temp has no dates left');
+ok((await txt(p)).includes('번개님은 오는 날이 없어졌어요'), 'removing a date tells which temp has no dates left');
 ok(store.violations.length === 0, 'writes match rules', store.violations);
 ok(p.errs.length === 0 && mp.errs.length === 0, 'no errors (temps)', [p.errs, mp.errs]);
 

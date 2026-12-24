@@ -89,7 +89,7 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   ok(store.get('polls/' + PID + '/responses/m0').off.join() === '2027-01-17', 'stored');
   // device memory
   await page.reload(); await page.waitForSelector('h1');
-  ok((await page.locator('main').innerText()).includes('김서연 님이 맞으신가요?'), 'device remembers the name after reload'); await page.getByRole('button', { name: '네' }).click();
+  ok((await page.locator('main').innerText()).includes('김서연님이 맞으신가요?'), 'device remembers the name after reload'); await page.getByRole('button', { name: '네' }).click();
   ok((await page.locator('main').innerText()).includes('1월 17일'), 'and shows own answer', (await page.locator('main').innerText()).slice(0, 200));
   await page.getByRole('button', { name: '고치기' }).click();
   ok((await page.locator('[data-date="2027-01-17"]').getAttribute('aria-pressed')) === 'true', 'edit prefilled');
@@ -155,7 +155,7 @@ async function mpage(hash = PID, o = {}) { const d = await device(browser, store
   {
     const ext = decodeURIComponent((await kp.locator('#openext').getAttribute('href')).split('url=')[1]);
     const q = await mpage(id); await q.goto('about:blank'); await q.goto(ext); await q.waitForSelector('.day.mine');
-    ok((await q.locator('header, main').first().innerText()).includes('김서연') || (await q.locator('body').innerText()).includes('김서연 님'), 'external link opens my schedule without picking a name');
+    ok((await q.locator('header, main').first().innerText()).includes('김서연') || (await q.locator('body').innerText()).includes('김서연님'), 'external link opens my schedule without picking a name');
     ok((await q.locator('#icsbtn').count()) === 1 && q.url().endsWith('#' + id), 'calendar button there, name removed from the address', q.url());
     await q.goto('about:blank'); await q.goto(ext.replace('.m0', '.zzz')); await q.waitForSelector('button');
     ok((await q.locator('.day.mine').count()) === 0 && !(await q.locator('body').innerText()).includes('undefined'), 'unknown member id falls back to picking a name');

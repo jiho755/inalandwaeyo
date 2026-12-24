@@ -180,10 +180,10 @@ test('대타 알림은 새 요청과 수락에만 보내요', () => {
 test('대타 알림 문구와 데이터', () => {
   const p = poll({ status: 'confirmed' });
   const m = buildSwapMessage('p1', 's1', p, sw(), 'request');
-  assert.equal(m.notification.body, '[미디어팀] 민수 님이 1월 10일 음향 대타를 요청했어요.');
+  assert.equal(m.notification.body, '[미디어팀] 민수님이 1월 10일 음향 대타를 요청했어요.');
   assert.deepEqual(m.data, { tab: 'plan', pollId: 'p1', month: '2027-01' });
   assert.deepEqual(m.android.notification, { channelId: 'answers', tag: 'p1_s1' });
-  assert.equal(buildSwapMessage('p1', 's1', p, sw({ toName: '지영' }), 'accept').notification.body, '[미디어팀] 지영 님이 1월 10일 음향을 대신하겠다고 했어요. 승인해 주세요.');
+  assert.equal(buildSwapMessage('p1', 's1', p, sw({ toName: '지영' }), 'accept').notification.body, '[미디어팀] 지영님이 1월 10일 음향을 대신하겠다고 했어요. 승인해 주세요.');
   assert.ok(buildSwapMessage('p1', 's1', p, sw({ role: '안내', toName: '지영' }), 'accept').notification.body.includes('안내를 대신'));
 });
 
@@ -199,7 +199,7 @@ test('대타 알림은 팀장 토큰으로 가요', async () => {
 test('링크로 새로 들어온 사람은 처음 만들어질 때 한 번 알려요', async () => {
   const f = setup(), rid = 'new_' + 'a'.repeat(20), answer = { name: '새내기', off: [], roles: ['접수'] };
   assert.equal(await handleNewMember(f, 'p1', rid, null, answer), true);
-  assert.equal(f.sent[0].notification.body, '[미디어팀] 새내기 님이 링크로 들어와 답했어요.');
+  assert.equal(f.sent[0].notification.body, '[미디어팀] 새내기님이 링크로 들어와 답했어요.');
   assert.equal(f.sent[0].android.notification.channelId, 'answers');
   assert.equal(f.sent[0].android.notification.tag, 'p1_' + rid);
   assert.deepEqual(f.sent[0].data, { tab: 'off', pollId: 'p1', month: '2027-01' });
@@ -215,4 +215,26 @@ test('고친 답, 지운 답, 명단에 있는 사람, new_ 가 아닌 답, 지�
   const g = setup(undefined, { members: { [rid]: '새내기' } });
   assert.equal(await handleNewMember(g, 'p1', rid, null, answer), false);
   assert.equal(f.sent.length + g.sent.length, 0);
+});
+
+test('요청한 폰이 취소하면 팀장에게 알려요 (열쇠 문서를 같은 시각에 다시 써요)', async () => {
+  for (const status of ['open', 'pending']) {
+    const f = setup({}, { status: 'confirmed' });
+    f.docs.set('polls/p1/swapKeys/s1', { key: 'k', at: at(500) });
+    assert.equal(await handleSwapWrite(f, 'p1', 's1', sw({ status }), sw({ status: 'cancelled', decidedAt: at(500) })), true);
+    assert.equal(f.sent[0].notification.body, '[미디어팀] 민수님이 1월 10일 음향 대타 요청을 취소했어요.');
+    assert.deepEqual(f.sent[0].data, { tab: 'plan', pollId: 'p1', month: '2027-01' });
+    assert.deepEqual(f.sent[0].android.notification, { channelId: 'answers', tag: 'p1_s1' });
+  }
+});
+
+test('팀장이 닫은 요청, 열쇠가 없는 요청, 이미 끝난 요청은 취소 알림이 없어요', async () => {
+  const f = setup({}, { status: 'confirmed' });
+  const closed = sw({ status: 'cancelled', decidedAt: at(900) });
+  assert.equal(await handleSwapWrite(f, 'p1', 's1', sw(), closed), false, '열쇠 문서 없음');
+  f.docs.set('polls/p1/swapKeys/s1', { key: 'k', at: at(500) });
+  assert.equal(await handleSwapWrite(f, 'p1', 's1', sw(), closed), false, '팀장이 닫음');
+  assert.equal(await handleSwapWrite(f, 'p1', 's1', sw({ status: 'pending' }), closed), false);
+  assert.equal(await handleSwapWrite(f, 'p1', 's1', sw({ status: 'done' }), sw({ status: 'cancelled', decidedAt: at(500) })), false);
+  assert.equal(f.sent.length, 0);
 });

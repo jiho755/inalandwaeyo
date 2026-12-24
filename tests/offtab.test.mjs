@@ -63,7 +63,7 @@ ok((await lp.locator('button[data-fk=nudge]').count()) === 1, 'nudge button show
 await lp.locator('button[data-fk=nudge]').click();
 ok(await until(async () => !!(await lp.evaluate(() => window.__copied))), 'nudge copied');
 let nz = await lp.evaluate(() => window.__copied);
-ok(nz === `[운영팀] 1월 답을 아직 못 받았어요.\n12/20(일) 오후 9시까지예요\n윤서아, 조은우 님은 링크에서 안 되는 날을 골라 주세요.\n${link}`, 'nudge text with link', nz);
+ok(nz === `[운영팀] 1월 답을 아직 못 받았어요.\n12/20(일) 오후 9시까지예요\n윤서아, 조은우님은 링크에서 안 되는 날을 골라 주세요.\n${link}`, 'nudge text with link', nz);
 ok(!/[가-힣]+: \d/.test(nz) && !/\d+일/.test(nz.split('\n')[2]), 'no name: date wording');
 const nt = async (date) => lp.evaluate(d => { const s = window.__rota.getState(); return d; }, date);
 // deadline variants via nudgeText

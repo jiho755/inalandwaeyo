@@ -61,7 +61,7 @@ const pollDoc = (over = {}) => ({
 });
 // r/index.html 의 swapCreate()
 const request = (over = {}) => ({
-  date: D1, role: CAM, from: 'm1', fromName: '민수', reason: '가족 행사', status: 'open',
+  date: D1, role: CAM, from: 'm1', fromName: '민수', status: 'open',
   createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(expiryMs(D1)), ...over,
 });
 const acceptance = (over = {}) => ({ status: 'pending', to: 'm3', toName: '현우', acceptedAt: serverTimestamp(), ...over });
@@ -70,11 +70,15 @@ const pollRef = (db, pid = PID) => doc(db, 'polls', pid);
 const swapRef = (db, sid = SID) => doc(db, 'polls', PID, 'swaps', sid);
 const keyRef = (db, sid = SID) => doc(db, 'polls', PID, 'swapKeys', sid);
 const respRef = (db, rid) => doc(db, 'polls', PID, 'responses', rid);
+const noteRef = (db, sid = SID) => doc(db, 'polls', PID, 'swapNotes', sid);
+const note = (over = {}) => ({ reason: '가족 행사', at: serverTimestamp(), ...over });
 
-function create(db, { sid = SID, req = {}, key = KEY1 } = {}) {
+// reason 을 주면 r/index.html 처럼 사유 문서도 같은 묶음에 써요
+function create(db, { sid = SID, req = {}, key = KEY1, reason } = {}) {
   const b = writeBatch(db);
   b.set(swapRef(db, sid), request(req));
   b.set(keyRef(db, sid), { key, at: serverTimestamp() });
+  if (reason !== undefined) b.set(noteRef(db, sid), note({ reason }));
   return b.commit();
 }
 const accept = (db, over, sid = SID) => updateDoc(swapRef(db, sid), acceptance(over));
@@ -228,9 +232,8 @@ describe('swaps: 만들기', () => {
     await assertFails(create(anon, { req: { expiresAt: Timestamp.fromMillis(max + 1000) } }));
     await assertSucceeds(create(anon, { req: { expiresAt: Timestamp.fromMillis(max) } }));
   });
-  test('이유는 60자까지', async () => {
-    await assertFails(create(anon, { req: { reason: '가'.repeat(61) } }));
-    await assertSucceeds(create(anon, { req: { reason: '가'.repeat(60) } }));
+  test('요청 문서에는 사유를 넣을 수 없다', async () => {
+    await assertFails(create(anon, { req: { reason: '가족 행사' } }));
   });
   test('모르는 필드나 open 이 아닌 상태는 거절', async () => {
     await assertFails(create(anon, { req: { extra: 1 } }));
@@ -399,6 +402,56 @@ describe('swaps: 팀장 결정', () => {
 });
 
 /* ---------- 읽기와 지우기 ---------- */
+describe('swapNotes: 대타 요청 사유', () => {
+  test('요청을 만들 때 함께 쓸 수 있고, 60자까지', async () => {
+    await assertFails(create(anon, { reason: '가'.repeat(61) }));
+    await assertFails(create(anon, { reason: '' }));
+    await assertSucceeds(create(anon, { reason: '가'.repeat(60) }));
+  });
+  test('팀장만 읽고 목록을 볼 수 있다', async () => {
+    await assertSucceeds(create(anon, { reason: '가족 행사' }));
+    await assertSucceeds(getDoc(noteRef(owner)));
+    await assertSucceeds(getDocs(collection(owner, 'polls', PID, 'swapNotes')));
+    for (const db of [anon, other]) {
+      await assertFails(getDoc(noteRef(db)));
+      await assertFails(getDocs(collection(db, 'polls', PID, 'swapNotes')));
+    }
+  });
+  test('요청을 만들거나 다시 여는 묶음이 아니면 쓸 수 없다', async () => {
+    await assertFails(setDoc(noteRef(anon), note()));
+    await seedSwap();
+    await assertFails(setDoc(noteRef(anon), note()));
+    await assertFails(setDoc(noteRef(owner), note()));
+    const b = writeBatch(anon);
+    b.update(swapRef(anon), acceptance());
+    b.set(noteRef(anon), note());
+    await assertFails(b.commit());
+  });
+  test('취소한 요청을 다시 열 때 사유를 바꿀 수 있다', async () => {
+    await seedSwap({ status: 'cancelled' });
+    await seed(db => setDoc(noteRef(db), { reason: '예전 사유', at: Timestamp.fromMillis(Date.now() - 3600e3) }));
+    await assertSucceeds(create(anon, { key: KEY2, reason: '새 사유' }));
+    assert.equal((await stored(`polls/${PID}/swapNotes/${SID}`)).reason, '새 사유');
+  });
+  test('팀장 본인만 지울 수 있고, 요청·열쇠와 함께 지울 수 있다', async () => {
+    await assertSucceeds(create(anon, { reason: '가족 행사' }));
+    await assertFails(deleteDoc(noteRef(anon)));
+    await assertFails(deleteDoc(noteRef(other)));
+    const b = writeBatch(owner);
+    b.delete(swapRef(owner)); b.delete(keyRef(owner)); b.delete(noteRef(owner));
+    await assertSucceeds(b.commit());
+  });
+  test('사유가 남아 있는 예전 요청도 수락·승인·닫기가 된다', async () => {
+    await seedSwap({ reason: '예전 사유' });
+    await assertSucceeds(accept(anon));
+    await assertSucceeds(decide(owner, 'open'));
+    await assertSucceeds(accept(anon));
+    await assertSucceeds(approve(owner));
+    await seedSwap({ reason: '예전 사유' });
+    await assertSucceeds(cancel(anon));
+  });
+});
+
 describe('swaps: 읽기, 지우기', () => {
   test('한 건은 누구나 읽고, 목록은 팀장 본인만', async () => {
     await seedSwap();

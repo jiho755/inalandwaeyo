@@ -63,7 +63,7 @@ ok(pen === 'a2', 'off in another team is only a soft penalty (the other person i
 /* ===== 같은 사람 / 다른 사람 ===== */
 await open(p, 't_choir');
 await p.locator('#newMember').fill('박지우'); await p.locator('#newMember').press('Enter');
-ok((await p.locator('dialog[open]').innerText()).includes('운영팀 박지우 님과 같은 사람인가요?'), 'single name that exists elsewhere asks same person?');
+ok((await p.locator('dialog[open]').innerText()).includes('운영팀 박지우님과 같은 사람인가요?'), 'single name that exists elsewhere asks same person?');
 await dlgBtn(p, '같은 사람이에요');
 r = await root(p); const pj = r.teams[1].members.find(m => m.name === '박지우'), pj0 = r.teams[0].members.find(m => m.name === '박지우');
 ok(pj && pj.personId === pj0.personId, 'same person shares the personId');

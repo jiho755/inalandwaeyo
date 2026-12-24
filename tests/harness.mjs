@@ -57,12 +57,17 @@ export function makeStore() {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const affected = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => !same(a[k], b[k]));
   const within = (list, keys) => list.every(k => keys.includes(k));
-  // swaps / swapKeys 규칙. after 는 이번 쓰기가 끝난 뒤의 모습 (getAfter)
+  // swaps / swapKeys / swapNotes 규칙. after 는 이번 쓰기가 끝난 뒤의 모습 (getAfter)
   function checkSwap(kind, p, auth, data, after) {
     const seg = p.split('/'), leader = !!auth && auth.provider === 'google.com';
     const pd = pollOf(seg[1]), sid = seg[3], owner = !!(leader && pd && pd.owner === auth.uid);
     const swapPath = 'polls/' + seg[1] + '/swaps/' + sid, keyPath = 'polls/' + seg[1] + '/swapKeys/' + sid;
     const at = t => isTs(t) && t.$ts === now();
+    if (seg[2] === 'swapNotes') {
+      if (kind === 'get' || kind === 'list' || kind === 'delete') return owner;
+      return same(Object.keys(data).sort(), ['at', 'reason']) && typeof data.reason === 'string' && data.reason.length >= 1 && data.reason.length <= 60 && at(data.at)
+        && !!after.get(swapPath) && at(after.get(swapPath).data.createdAt);
+    }
     if (seg[2] === 'swapKeys') {
       if (kind === 'get' || kind === 'list') return false;
       if (kind === 'delete') return owner;
@@ -81,13 +86,13 @@ export function makeStore() {
     const d = data, old = kind === 'update' ? docs.get(p).data : null;
     const proved = () => !!after.get(keyPath) && at(after.get(keyPath).data.at);
     const slotHeld = s => (pd.assignments?.[s.date] || []).some(a => Object.keys(a).length === 3 && a.role === s.role && a.memberId === s.from && a.name === s.fromName);
-    const KEYS = ['date', 'role', 'from', 'fromName', 'reason', 'status', 'createdAt', 'expiresAt'];
+    const KEYS = ['date', 'role', 'from', 'fromName', 'status', 'createdAt', 'expiresAt'];
     const validRequest = () => pd.status === 'confirmed' && same(Object.keys(d).sort(), [...KEYS].sort()) && d.status === 'open'
       && /^\d{4}-\d{2}-\d{2}$/.test(d.date) && pd.dates.includes(d.date)
       && typeof d.role === 'string' && d.role.length >= 1 && d.role.length <= 20
       && /^[A-Za-z0-9_-]{1,40}$/.test(d.from) && typeof d.fromName === 'string' && d.fromName.length >= 1 && d.fromName.length <= 20
       && sid === d.date.split('-').join('') + '_' + d.from + '_' + d.role.split('/').join('-')
-      && typeof d.reason === 'string' && d.reason.length <= 60 && at(d.createdAt)
+      && at(d.createdAt)
       && isTs(d.expiresAt) && d.expiresAt.$ts > now() && d.expiresAt.$ts <= Date.UTC(+d.date.slice(0, 4), +d.date.slice(5, 7) - 1, +d.date.slice(8)) + 39 * 3600e3
       && slotHeld(d);
     if (kind === 'create') return validRequest() && proved();
@@ -104,7 +109,7 @@ export function makeStore() {
   }
   function check(kind, p, auth, data, after = docs) {
     const seg = p.split('/'), leader = !!auth && auth.provider === 'google.com';
-    if (seg[0] === 'polls' && (seg[2] === 'swaps' || seg[2] === 'swapKeys') && seg.length === 4) return checkSwap(kind, p, auth, data, after);
+    if (seg[0] === 'polls' && ['swaps', 'swapKeys', 'swapNotes'].includes(seg[2]) && seg.length === 4) return checkSwap(kind, p, auth, data, after);
     if (seg[0] === 'leaders' && seg.length === 2) {
       const own = leader && auth.uid === seg[1];
       if (kind === 'get' || kind === 'delete') return own;

@@ -33,6 +33,7 @@
   --acc-line: light-dark(#e0b43a, #b08b2c);
   --acc-ink: light-dark(#6b4700, #ffd966);
   --focus: light-dark(#a56a00, #ffd966);
+  --accent: light-dark(#a56a00, #ffd966);
   --sun: light-dark(#b3261e, #ff9d96);
   --sat: light-dark(#1d5fae, #8fc2ff);
 }
@@ -113,7 +114,9 @@ button.day.svc[aria-pressed=true] .n, button.day.svc[aria-pressed=true] .l{ colo
 .duty .m{ font-size:14px; color:var(--muted); }
 button.day.mine, button.day.other{ cursor:pointer; }
 button.day.other{ border-color:var(--line); }
-button.day.mine[aria-pressed=true], button.day.other[aria-pressed=true]{ border:3px solid var(--text); }
+/* 고른 날: 칸과 띄운 강조색 고리 (배정 날짜의 채운 색과 구분돼요). 그림자라서 칸 크기는 그대로예요 */
+button.day.mine[aria-pressed=true], button.day.other[aria-pressed=true]{ position:relative; z-index:1; box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+button.day.mine[aria-pressed=true] .n, button.day.other[aria-pressed=true] .n{ font-weight:800; font-size:17px; }
 #dayinfo p{ font-size:15px; margin-top:6px; }
 #dayinfo .me{ font-weight:700; color:var(--plum); }
 .sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
@@ -127,6 +130,7 @@ button.day.mine[aria-pressed=true], button.day.other[aria-pressed=true]{ border:
 .swap h3{ font-size:16px; font-weight:600; }
 .swap label{ display:block; font-size:14px; color:var(--muted); margin-top:10px; }
 .swap input[type=text]{ margin-top:4px; }
+textarea.manual{ width:100%; margin-top:6px; padding:8px 12px; background:var(--surface); border:1px solid var(--line); border-radius:12px; }
 .swap .row .btn[data-act=kakao], .take .row .btn[data-act=kakao]{ flex-basis:100%; }
 .nm[aria-pressed=true]{ background:var(--plum-fill); color:var(--on-plum); border-color:transparent; }
 .reg label, .reg .fld{ display:block; font-weight:500; margin-top:16px; }
@@ -197,7 +201,7 @@ Object.assign(EN_DICT, {
   "안 돼요": "Can't",
   "가능": "Can",
   "배정이 나왔어요. 이름을 골라 내가 맡은 자리를 확인해 보세요.": "The schedule is out. Pick your name to see your duties.",
-  "{name} 님이 맞으신가요?": "Are you {name}?",
+  "{name}님이 맞으신가요?": "Are you {name}?",
   "네": "Yes",
   "다른 사람이에요": "No, someone else",
   "이름 찾기": "Find name",
@@ -208,7 +212,7 @@ Object.assign(EN_DICT, {
   "안 되는 날: {days}": "Can't make: {days}",
   "아직 고른 날이 없어요": "No days chosen yet",
   "이름 다시 고르기": "Pick your name again",
-  "{name} 님": "{name}",
+  "{name}님": "{name}",
   "안 되는 날을 눌러 주세요.": "Tap the days you can't make it.",
   "이 달에는 정해진 날짜가 없어요.": "No dates are set for this month.",
   "답을 보냈어요": "Answer sent",
@@ -243,7 +247,7 @@ Object.assign(EN_DICT, {
   "{role} 대타 요청": "Substitute request: {role}",
   "어느 역할인가요?": "Which role?",
   "역할: {role}": "Role: {role}",
-  "이유 (안 적어도 돼요)": "Reason (optional)",
+  "이유 (안 적어도 돼요. 작성시 팀장에게만 보여집니다.)": "Reason (Optional. Only the leader will see it.)",
   "대타 요청 만들기": "Create request",
   "그만두기": "Never mind",
   "요청을 만드는 중이에요": "Creating the request",
@@ -251,7 +255,7 @@ Object.assign(EN_DICT, {
   "요청을 만들지 못했어요. 배정이 바뀌었을 수 있어요. 화면을 다시 확인해 주세요.": "Couldn't create the request. The schedule may have changed. Please check again.",
   "모집 중이에요": "Looking for a substitute",
   "승인 대기": "Waiting for approval",
-  "{name} 님이 수락했어요.": "{name} accepted.",
+  "{name}님이 수락했어요.": "{name} accepted.",
   "카카오톡으로 보내기": "Send with KakaoTalk",
   "링크 복사": "Copy link",
   "공유하기": "Share",
@@ -264,16 +268,16 @@ Object.assign(EN_DICT, {
   "카카오톡을 열지 못해서 링크를 복사했어요. 단톡방에 붙여 넣어 주세요.": "Couldn't open KakaoTalk, so the link was copied. Paste it into your group chat.",
   "카카오톡을 열지 못했어요. 다른 방법으로 보내 주세요.": "Couldn't open KakaoTalk. Send it another way.",
   "링크를 길게 눌러 복사해 주세요.": "Long-press the link to copy it.",
-  "{md} {role} 대타를 구해요": p => p.md + ': looking for a ' + p.role + ' substitute',
-  "{name} 님 대신 맡아 줄 분을 찾아요. 팀장이 승인하면 확정돼요.": "Looking for someone to fill in for {name}. It's final once the leader approves.",
+  "{md} {role} 대타 구해요": p => p.md + ': looking for a ' + p.role + ' substitute',
+  "{name}님 대신 맡아줄 분 찾아요.": "Looking for someone to fill in for {name}.",
   "대타 요청 보기": "View request",
   "캘린더에 저장했다면 일정을 직접 바꿔 주세요.": "If you saved it to your calendar, please update the event yourself.",
-  "{name} 님이 맡게 됐어요.": "{name} is taking it.",
+  "{name}님이 맡게 됐어요.": "{name} is taking it.",
   "요청이 취소됐어요.": "The request was cancelled.",
   "날짜가 지나서 끝난 요청이에요.": "This request ended because the date passed.",
   "배정이 바뀌어서 끝난 요청이에요.": "This request ended because the schedule changed.",
   "팀장 승인을 기다리고 있어요.": "Waiting for the leader's approval.",
-  "{name} 님이 수락해서 팀장 승인을 기다리고 있어요.": "{name} accepted. Waiting for the leader's approval.",
+  "{name}님이 수락해서 팀장 승인을 기다리고 있어요.": "{name} accepted. Waiting for the leader's approval.",
   "지금 맡을 수 있는 팀원이 없어요. 팀장에게 알려 주세요.": "No member can take this right now. Please tell your leader.",
   "내 이름": "Your name",
   "명단에 없어요": "I'm not on the list",
@@ -287,10 +291,10 @@ Object.assign(EN_DICT, {
   "역할이 바뀌었어요. 다시 골라 주세요. 고른 날은 그대로 있어요.": "The roles changed. Pick again. The days you chose are kept.",
   "이름을 입력해 주세요": "Enter your name",
   "맡을게요": "I'll take it",
-  "{name} 님으로 맡을게요": "Take it as {name}",
-  "{name} 님이 아니에요": "I'm not {name}",
-  "{name} 님은 이날 이 역할을 맡을 수 없어요.": "{name} can't take this role on this day.",
-  "{name} 님이 맞나요?": "Are you {name}?",
+  "{name}님으로 맡을게요": "Take it as {name}",
+  "{name}님이 아니에요": "I'm not {name}",
+  "{name}님은 이날 이 역할을 맡을 수 없어요.": "{name} can't take this role on this day.",
+  "{name}님이 맞나요?": "Are you {name}?",
   "아니요": "No",
   "내가 요청한 대타예요.": "This is your own substitute request.",
   "보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.": "Couldn't send. Try again in a moment.",
@@ -298,7 +302,6 @@ Object.assign(EN_DICT, {
   "지워졌거나 주소가 다를 수 있어요. 링크를 다시 받아 주세요.": "It may have been deleted, or the address is wrong. Ask for the link again.",
   "역할": "Role",
   "요청한 사람": "Requested by",
-  "이유": "Reason",
   "시간·장소": "Time · place",
   "상태": "Status",
   "모집 중": "Open",
@@ -362,15 +365,17 @@ const backend = (() => {
         const s = await F.getDoc(swapRef(pid, sid));
         if (!s.exists()) return null;
         const d = s.data();
-        return { id: sid, date: d.date, role: d.role, from: d.from, fromName: d.fromName, reason: d.reason || '', status: d.status, to: d.to || null, toName: d.toName || '', expiresAt: ms(d.expiresAt) };
+        return { id: sid, date: d.date, role: d.role, from: d.from, fromName: d.fromName, status: d.status, to: d.to || null, toName: d.toName || '', expiresAt: ms(d.expiresAt) };
       });
     },
     // 새 요청(또는 다시 열기): 요청 문서와 비밀 열쇠를 한 번에 써요
     swapCreate(pid, sid, req, key) {
       return call(() => {
         const b = F.writeBatch(db);
-        b.set(swapRef(pid, sid), { date: req.date, role: req.role, from: req.from, fromName: req.fromName, reason: req.reason, status: 'open', createdAt: F.serverTimestamp(), expiresAt: F.Timestamp.fromMillis(req.expiresAt) });
+        b.set(swapRef(pid, sid), { date: req.date, role: req.role, from: req.from, fromName: req.fromName, status: 'open', createdAt: F.serverTimestamp(), expiresAt: F.Timestamp.fromMillis(req.expiresAt) });
         b.set(keyRef(pid, sid), { key, at: F.serverTimestamp() });
+        // 사유는 팀장만 읽는 문서에 따로 적어요
+        if (req.reason) b.set(F.doc(db, 'polls', pid, 'swapNotes', sid), { reason: req.reason, at: F.serverTimestamp() });
         return b.commit();
       });
     },
@@ -738,7 +743,7 @@ function viewWho() {
     const last = mineFor(app.pollId).last, m = member(last) || member(knownMe());
     rem = app.self && (!member(last) && (app.self.id === last || !m)) ? { id: app.self.id, name: app.self.name } : m ? { id: m.id, name: m.name } : null;
   }
-  if (rem) root.append(h('section', { class: 'card' }, h('h2', { text: t('{name} 님이 맞으신가요?', { name: rem.name }) }),
+  if (rem) root.append(h('section', { class: 'card' }, h('h2', { text: t('{name}님이 맞으신가요?', { name: rem.name }) }),
     h('div', { class: 'row' }, h('button', { class: 'btn fill', text: t('네'), onclick: () => choose(rem.id) }), h('button', { class: 'btn', text: t('다른 사람이에요'), onclick: () => { app.askRemember = false; app.screen = entryScreen(); render(); } }))));
   if (!rem) {
     if (app.mark) root.append(h('p', { class: 'err', id: 'dupname', role: 'alert', text: t('이미 명단에 있는 이름이에요. 목록에서 골라 주세요.') }));
@@ -792,7 +797,7 @@ function viewPick() {
   const d = app.data, root = h('div');
   const dl = deadlineText();
   root.append(h('button', { class: 'btn link', style: 'margin:-8px 0 4px -8px', text: t('이름 다시 고르기'), onclick: toWho }), head(null));
-  root.append(h('p', { class: 'sub', style: 'margin-top:2px' }, t('{name} 님', { name: meName() }), ...(dl.t.length ? [' · ', ...dl.t] : [])));
+  root.append(h('p', { class: 'sub', style: 'margin-top:2px' }, t('{name}님', { name: meName() }), ...(dl.t.length ? [' · ', ...dl.t] : [])));
   root.append(h('p', { class: 'lead', text: t('안 되는 날을 눌러 주세요.') }));
   if (!d.dates.length) { root.append(h('p', { class: 'hint', style: 'margin-top:12px', text: t('이 달에는 정해진 날짜가 없어요.') })); return root; }
   const sum = h('p', { class: 'sumline', id: 'sumline', 'aria-live': 'polite' }, ...sumText());
@@ -816,7 +821,7 @@ function viewPick() {
 function viewDone() {
   const r = myAnswer(), root = h('div');
   const closed = isClosed();
-  root.append(h('header', {}, h('h1', { text: t('답을 보냈어요') }), h('p', { class: 'sub', text: titleText() + ' · ' + t('{name} 님', { name: meName() }) })));
+  root.append(h('header', {}, h('h1', { text: t('답을 보냈어요') }), h('p', { class: 'sub', text: titleText() + ' · ' + t('{name}님', { name: meName() }) })));
   const off = r ? r.off.filter(x => app.data.dates.includes(x)) : [];
   root.append(h('section', { class: 'card' }, h('h2', { text: t('보낸 내용') }),
     h('p', { style: 'margin-top:6px' }, ...(off.length ? withEls(t('안 되는 날: {days}', { days: '\u0000' }), [dateList(off)]) : [t('다 돼요')]))));
@@ -829,11 +834,11 @@ function viewDone() {
 }
 
 function viewClosed() {
-  return h('div', {}, head(meName() ? t('{name} 님', { name: meName() }) : ''), h('p', { class: 'err', style: 'margin-top:16px', text: t('마감이 지났어요. 바꿀 일이 있으면 팀장님께 말씀해 주세요.') }),
+  return h('div', {}, head(meName() ? t('{name}님', { name: meName() }) : ''), h('p', { class: 'err', style: 'margin-top:16px', text: t('마감이 지났어요. 바꿀 일이 있으면 팀장님께 말씀해 주세요.') }),
     h('button', { class: 'btn link', style: 'margin-top:12px', text: t('다른 사람 이름으로 보기'), onclick: toWho }));
 }
 
-/* ---------- 대타(교체) 요청 ---------- */
+/* ---------- 대타 요청 ---------- */
 // 만료: 시작 시간이 있으면 그날 그 시각, 없으면 그날이 끝날 때 (한국 시간)
 function expiryMs(date) {
   const p = parseD(date), tm = app.data.time && app.data.time.start;
@@ -907,6 +912,8 @@ async function cancelSwap(sid) {
 /* ---- 보내기 ---- */
 let toastTimer = 0;
 function toast(msg) { const el = $('toast'); clearTimeout(toastTimer); el.textContent = msg; toastTimer = setTimeout(() => { el.textContent = ''; }, 3500); }
+// 카카오톡 없이 보낼 때 복사하는 글
+const copyText = s => { const x = shareText(s); return x.title + '\n' + x.text + '\n' + swapUrl(s.id); };
 async function copyLink(url, okMsg) {
   try { await navigator.clipboard.writeText(url); app.manual = ''; toast(okMsg || t('링크를 복사했어요. 단톡방에 붙여 넣어 주세요.')); }
   catch (e) { app.manual = url; render(); }
@@ -929,7 +936,7 @@ function loadKakao() {
 function shareText(s) {
   const p = parseD(s.date);
   const md = EN ? MON_EN[p.m - 1] + ' ' + p.d + ' (' + DOWS[dowOf(s.date)] + ')' : mdText(p.m, p.d) + ' [' + DOWS[dowOf(s.date)] + ']';
-  return { title: t('{md} {role} 대타를 구해요', { md, role: s.role }), text: t('{name} 님 대신 맡아 줄 분을 찾아요. 팀장이 승인하면 확정돼요.', { name: s.fromName }) };
+  return { title: t('{md} {role} 대타 구해요', { md, role: s.role }), text: t('{name}님 대신 맡아줄 분 찾아요.', { name: s.fromName }) };
 }
 async function kakaoShare(s) {
   const url = swapUrl(s.id), x = shareText(s), link = { mobileWebUrl: url, webUrl: url };
@@ -941,19 +948,19 @@ async function kakaoShare(s) {
     app.kakaoFail = true; render();
     if (navigator.share) {
       toast(t('카카오톡을 열지 못했어요. 다른 방법으로 보내 주세요.'));
-      try { await navigator.share({ title: x.title, text: x.text, url }); return; }
+      try { await navigator.share({ title: x.title, text: x.title + '\n' + x.text, url }); return; }
       catch (err) { if (err && err.name === 'AbortError') return; }
     }
-    await copyLink(url, t('카카오톡을 열지 못해서 링크를 복사했어요. 단톡방에 붙여 넣어 주세요.'));
+    await copyLink(copyText(s), t('카카오톡을 열지 못해서 링크를 복사했어요. 단톡방에 붙여 넣어 주세요.'));
   }
 }
-function webShare(s) { const x = shareText(s); navigator.share({ title: x.title, text: x.text, url: swapUrl(s.id) }).catch(() => {}); }
+function webShare(s) { const x = shareText(s); navigator.share({ title: x.title, text: x.title + '\n' + x.text, url: swapUrl(s.id) }).catch(() => {}); }
 
 function shareEls(s) {
   const els = [h('div', { class: 'row' }, h('button', { class: 'btn fill', 'data-act': 'kakao', text: t('카카오톡으로 보내기'), onclick: () => kakaoShare(s) }),
-    h('button', { class: 'btn', 'data-act': 'copy', text: t('링크 복사'), onclick: () => copyLink(swapUrl(s.id)) }),
+    h('button', { class: 'btn', 'data-act': 'copy', text: t('링크 복사'), onclick: () => copyLink(copyText(s)) }),
     app.kakaoFail && navigator.share ? h('button', { class: 'btn', 'data-act': 'share', text: t('공유하기'), onclick: () => webShare(s) }) : null)];
-  if (app.manual === swapUrl(s.id)) els.push(h('p', { class: 'hint', text: t('링크를 길게 눌러 복사해 주세요.') }), h('input', { type: 'text', readonly: true, value: app.manual, 'aria-label': t('링크 복사') }));
+  if (app.manual === copyText(s)) els.push(h('p', { class: 'hint', text: t('링크를 길게 눌러 복사해 주세요.') }), h('textarea', { class: 'manual', readonly: true, rows: 4, value: app.manual, 'aria-label': t('링크 복사') }));
   return els;
 }
 
@@ -961,7 +968,7 @@ function shareEls(s) {
 function swapBlock(s) {
   const st = swapState(s), box = h('div', { class: 'swap', 'data-swap': s.id },
     h('h3', { text: t('{role} 대타 요청', { role: s.role }) }),
-    h('p', { class: 'swstate', text: st === 'pending' ? t('승인 대기') + ' · ' + t('{name} 님이 수락했어요.', { name: s.toName }) : t('모집 중이에요') }));
+    h('p', { class: 'swstate', text: st === 'pending' ? t('승인 대기') + ' · ' + t('{name}님이 수락했어요.', { name: s.toName }) : t('모집 중이에요') }));
   box.append(...shareEls(s));
   box.append(h('p', { class: 'hint', text: t('팀장이 승인해야 배정이 바뀌어요.') }));
   if (swapKey(app.pollId, s.id)) {
@@ -983,7 +990,7 @@ function swapArea(box, date) {
     can.push(role);
   });
   const mine = Object.values(app.swaps).filter(s => s.date === date && s.status === 'done' && (s.from === me || s.to === me));
-  mine.forEach(s => box.append(h('p', { class: 'swdone', text: s.role + ' · ' + t('{name} 님이 맡게 됐어요.', { name: s.toName }) })));
+  mine.forEach(s => box.append(h('p', { class: 'swdone', text: s.role + ' · ' + t('{name}님이 맡게 됐어요.', { name: s.toName }) })));
   if (mine.length) box.append(calNote());
   open.forEach(s => box.append(swapBlock(s)));
   const f = app.swapForm && app.swapForm.date === date ? app.swapForm : null;
@@ -993,7 +1000,7 @@ function swapArea(box, date) {
     box.append(h('div', { class: 'swap' }, h('h3', { text: t('대타 요청') }),
       can.length > 1 ? [h('p', { class: 'hint', text: t('어느 역할인가요?') }), h('div', { class: 'names' }, can.map(r => h('button', { type: 'button', class: 'nm', 'data-role': r, 'aria-pressed': r === f.role ? 'true' : 'false', text: r, onclick: () => { f.role = r; render(); } })))]
         : h('p', { text: t('역할: {role}', { role: f.role }) }),
-      h('label', { for: 'reason', text: t('이유 (안 적어도 돼요)') }), inp,
+      h('label', { for: 'reason', text: t('이유 (안 적어도 돼요. 작성시 팀장에게만 보여집니다.)') }), inp,
       h('div', { class: 'row' }, h('button', { class: 'btn fill', id: 'mkswap', disabled: app.swapBusy, text: app.swapBusy ? t('요청을 만드는 중이에요') : t('대타 요청 만들기'), onclick: createSwap }),
         h('button', { class: 'btn', disabled: app.swapBusy, text: t('그만두기'), onclick: () => { app.swapForm = null; app.swapErr = ''; render(); } }))));
   } else if (can.length) box.append(h('button', { class: 'btn wide', id: 'cantbtn', style: 'margin-top:12px', text: t('이날 못 하게 됐어요'), onclick: () => { app.swapForm = { date, role: can[0], reason: '' }; app.swapErr = ''; render(); } }));
@@ -1025,7 +1032,7 @@ function typedMember() {
   const q = plainName(app.typed), hit = q ? app.data.members.filter(m => plainName(m.name) === q) : [];
   return hit.length === 1 ? hit[0] : null;
 }
-const cantText = id => t('{name} 님은 이날 이 역할을 맡을 수 없어요.', { name: member(id).name });
+const cantText = id => t('{name}님은 이날 이 역할을 맡을 수 없어요.', { name: member(id).name });
 function takeAs(id) {
   app.subMe = app.pick = id; app.notMe = false; app.typed = app.ask = app.cant = '';
   rememberLast(app.pollId, id);
@@ -1045,9 +1052,9 @@ function takeArea(s) {
   if (!ids.length) { box.append(none()); return box; }
   if (me) {
     const name = member(me).name;
-    if (ids.includes(me)) box.append(h('button', { type: 'button', class: 'btn fill big', id: 'takebtn', disabled: app.swapBusy, text: app.swapBusy ? t('보내는 중이에요') : t('{name} 님으로 맡을게요', { name }), onclick: () => takeAs(me) }));
+    if (ids.includes(me)) box.append(h('button', { type: 'button', class: 'btn fill big', id: 'takebtn', disabled: app.swapBusy, text: app.swapBusy ? t('보내는 중이에요') : t('{name}님으로 맡을게요', { name }), onclick: () => takeAs(me) }));
     else box.append(h('p', { class: 'err swcant', role: 'status', text: cantText(me) }));
-    box.append(h('button', { type: 'button', class: 'btn link notme', id: 'notme', disabled: app.swapBusy, text: t('{name} 님이 아니에요', { name }), onclick: () => { app.notMe = true; app.subMe = app.pick = app.typed = app.ask = app.cant = app.swapErr = ''; render(); $('myname').focus(); } }));
+    box.append(h('button', { type: 'button', class: 'btn link notme', id: 'notme', disabled: app.swapBusy, text: t('{name}님이 아니에요', { name }), onclick: () => { app.notMe = true; app.subMe = app.pick = app.typed = app.ask = app.cant = app.swapErr = ''; render(); $('myname').focus(); } }));
     if (ids.includes(me)) box.append(hint());
     return box;
   }
@@ -1058,7 +1065,7 @@ function takeArea(s) {
     btn.disabled = !typedMember();
     note.replaceChildren();
     if (app.cant && member(app.cant)) note.append(h('p', { class: 'err swcant', text: cantText(app.cant) }));
-    if (app.ask && member(app.ask)) note.append(h('p', { class: 'lead', text: t('{name} 님이 맞나요?', { name: member(app.ask).name }) }),
+    if (app.ask && member(app.ask)) note.append(h('p', { class: 'lead', text: t('{name}님이 맞나요?', { name: member(app.ask).name }) }),
       h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn fill', id: 'askyes', text: t('네'), onclick: () => takeAs(app.ask) }),
         h('button', { type: 'button', class: 'btn', id: 'askno', text: t('아니요'), onclick: () => { app.ask = ''; paint(); inp.focus(); } })));
   };
@@ -1085,13 +1092,13 @@ function viewSub() {
   const row = (k, v, cls) => v ? [h('dt', { text: k }), h('dd', { class: cls, text: v })] : null;
   root.append(h('header', {}, h('h1', { text: t('대타 요청') }), h('p', { class: 'sub', text: d.team })),
     h('section', { class: 'card' }, h('h2', {}, dateEl(s.date)),
-      h('dl', { class: 'info' }, row(t('시간·장소'), meta), row(t('역할'), s.role), row(t('요청한 사람'), s.fromName), row(t('이유'), s.reason), row(t('상태'), label, 'swlabel'))));
+      h('dl', { class: 'info' }, row(t('시간·장소'), meta), row(t('역할'), s.role), row(t('요청한 사람'), s.fromName), row(t('상태'), label, 'swlabel'))));
   const msg = text => root.append(h('p', { class: 'err swmsg', role: 'status', style: 'margin-top:16px', text }));
-  if (st === 'done') msg(t('{name} 님이 맡게 됐어요.', { name: s.toName }));
+  if (st === 'done') msg(t('{name}님이 맡게 됐어요.', { name: s.toName }));
   else if (st === 'cancelled') msg(t('요청이 취소됐어요.'));
   else if (st === 'expired') msg(t('날짜가 지나서 끝난 요청이에요.'));
   else if (st === 'stale') msg(t('배정이 바뀌어서 끝난 요청이에요.'));
-  else if (st === 'pending') msg((mineFor(app.pollId).swaps || {})[s.id] && (mineFor(app.pollId).swaps[s.id].accepted === s.to) ? t('팀장 승인을 기다리고 있어요.') : t('{name} 님이 수락해서 팀장 승인을 기다리고 있어요.', { name: s.toName }));
+  else if (st === 'pending') msg((mineFor(app.pollId).swaps || {})[s.id] && (mineFor(app.pollId).swaps[s.id].accepted === s.to) ? t('팀장 승인을 기다리고 있어요.') : t('{name}님이 수락해서 팀장 승인을 기다리고 있어요.', { name: s.toName }));
   else root.append(takeArea(s));
   if (app.swapErr) root.append(h('p', { class: 'err', role: 'alert', text: app.swapErr }));
   root.append(resultLink());
@@ -1131,7 +1138,7 @@ function dayInfo(date) {
 }
 function viewMine() {
   const d = app.data, root = h('div'), duties = myDuties();
-  root.append(h('button', { class: 'btn link', style: 'margin:-8px 0 4px -8px', text: t('이름 다시 고르기'), onclick: toWho }), head(t('{name} 님', { name: meName() })));
+  root.append(h('button', { class: 'btn link', style: 'margin:-8px 0 4px -8px', text: t('이름 다시 고르기'), onclick: toWho }), head(t('{name}님', { name: meName() })));
   const mine = new Map(duties.map(x => [x.date, x.role]));
   // 배정이 있는 날은 눌러서 그날 누가 무엇을 맡는지 봐요. 처음에는 다가오는 내 날짜(없으면 다가오는 배정 날짜)를 골라 둬요
   // 배정된 사람이 없는 모이는 날도 눌러서 '아직 배정된 사람이 없어요'를 볼 수 있어요

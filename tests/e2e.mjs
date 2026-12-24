@@ -246,7 +246,7 @@ await M5.page.evaluate(() => { window.__fbOffline = false; }); await M5.page.get
 ok(await until(async () => (await M5.page.locator('.nm').count()) > 5), 'member retry loads');
 
 /* ===== 14. 링크 지우기 ===== */
-await tab(lp, '일정 조율'); await click(lp, '링크 지우기'); await lp.waitForSelector('dialog[open]'); await click(lp, '링크 지우기', 'dialog[open]');
+await tab(lp, '일정 조율'); await click(lp, '링크 삭제'); await lp.waitForSelector('dialog[open]'); await click(lp, '링크 삭제', 'dialog[open]');
 ok(await until(() => store.get('polls/' + pid) === undefined), 'poll deleted');
 ok([...store.docs.keys()].filter(k => k.startsWith('polls/' + pid)).length === 0, 'responses deleted first');
 ok(!(await gs(lp)).polls['2027-01'], 'state cleaned');

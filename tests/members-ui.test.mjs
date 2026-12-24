@@ -53,7 +53,7 @@ ok(Math.abs((await p.evaluate(() => window.scrollY)) - sy) <= 2 && (await p.eval
 // 추가: 포커스 유지, 스크롤 안 움직임, 알림
 await p.evaluate(() => window.scrollTo(0, 0)); await p.locator('#newMember').fill('김지우'); await p.locator('#newMember').press('Enter');
 ok((await p.evaluate(() => document.activeElement.id)) === 'newMember' && (await p.evaluate(() => window.scrollY)) === 0, 'adding keeps focus in the field and does not scroll');
-ok((await p.locator('.note.slim').innerText()) === '김지우 님을 추가했어요.', 'announces the addition', await p.locator('.note.slim').innerText());
+ok((await p.locator('.note.slim').innerText()) === '김지우님을 추가했어요.', 'announces the addition', await p.locator('.note.slim').innerText());
 await p.locator('#newMember').fill('이어서'); await p.locator('#newMember').press('Enter'); ok((await root(p)).teams[0].members.length === 22, 'can keep adding');
 // 역할 거르기와 검색
 const fl = await p.locator('.rfilter .chip').allInnerTexts();

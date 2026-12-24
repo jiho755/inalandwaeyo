@@ -67,20 +67,25 @@ async function handleResponseWrite(deps, pollId) {
 
 /* ---------- 대타 요청 알림 ---------- */
 const millis = t => (t && typeof t.toMillis === 'function' ? t.toMillis() : String(t));
-// 알릴 일: 새 요청(다시 연 것 포함) 'request', 누가 수락 'accept', 그 밖(팀장이 한 일, 취소, 삭제)은 null
+// 알릴 일: 새 요청(다시 연 것 포함) 'request', 누가 수락 'accept', 그 밖(팀장이 한 일, 삭제)은 null. 취소는 누가 했는지 열쇠 문서를 보고 따로 정해요
 function swapEvent(before, after) {
   if (!after) return null;
   if (after.status === 'open' && (!before || millis(before.createdAt) !== millis(after.createdAt))) return 'request';
   if (before && before.status === 'open' && after.status === 'pending') return 'accept';
   return null;
 }
+const isCancel = (before, after) => !!before && !!after && (before.status === 'open' || before.status === 'pending') && after.status === 'cancelled';
+// 요청한 폰의 취소는 같은 묶음에서 열쇠 문서를 다시 써서 두 시각이 같아요. 팀장의 닫기는 열쇠를 건드리지 않아요
+const byRequester = (after, key) => !!(key && key.at && after.decidedAt) && millis(key.at) === millis(after.decidedAt);
 const eulReul = w => { const c = w.charCodeAt(w.length - 1); return c >= 0xAC00 && c <= 0xD7A3 ? w + ((c - 0xAC00) % 28 ? '을' : '를') : w + '을(를)'; };
 function buildSwapMessage(pollId, sid, poll, swap, kind) {
   const date = String(swap.date || ''), md = `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`;
   const team = `[${poll.team || ''}]`, role = String(swap.role || '');
-  const body = kind === 'accept'
-    ? `${team} ${swap.toName} 님이 ${md} ${eulReul(role)} 대신하겠다고 했어요. 승인해 주세요.`
-    : `${team} ${swap.fromName} 님이 ${md} ${role} 대타를 요청했어요.`;
+  const body = kind === 'cancel'
+    ? `${team} ${swap.fromName}님이 ${md} ${role} 대타 요청을 취소했어요.`
+    : kind === 'accept'
+    ? `${team} ${swap.toName}님이 ${md} ${eulReul(role)} 대신하겠다고 했어요. 승인해 주세요.`
+    : `${team} ${swap.fromName}님이 ${md} ${role} 대타를 요청했어요.`;
   return {
     notification: { title: TITLE, body },
     android: { priority: 'high', notification: { channelId: 'answers', tag: `${pollId}_${sid}` } },
@@ -89,7 +94,11 @@ function buildSwapMessage(pollId, sid, poll, swap, kind) {
 }
 // 바뀌기 전과 후만 보고 정해요 (따로 기억해 두지 않아요)
 async function handleSwapWrite(deps, pollId, sid, before, after) {
-  const kind = swapEvent(before, after);
+  let kind = swapEvent(before, after);
+  if (!kind && isCancel(before, after)) {
+    const key = await deps.db.doc(`polls/${pollId}/swapKeys/${sid}`).get();
+    if (key.exists && byRequester(after, key.data())) kind = 'cancel';
+  }
   if (!kind) return false;
   const snap = await deps.db.doc(`polls/${pollId}`).get();
   if (!snap.exists) return false;
@@ -107,7 +116,7 @@ async function handleNewMember(deps, pollId, rid, before, after) {
   const poll = snap.data();
   if (rid in (poll.members || {})) return false;
   await send(deps, poll.owner, {
-    notification: { title: TITLE, body: `[${poll.team || ''}] ${after.name || ''} 님이 링크로 들어와 답했어요.` },
+    notification: { title: TITLE, body: `[${poll.team || ''}] ${after.name || ''}님이 링크로 들어와 답했어요.` },
     android: { priority: 'high', notification: { channelId: 'answers', tag: `${pollId}_${rid}` } },
     data: { tab: 'off', pollId, month: String(poll.month || '') }
   });

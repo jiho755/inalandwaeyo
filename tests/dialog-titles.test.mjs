@@ -18,17 +18,17 @@ const row = fk => p.locator('button[data-fk="' + fk + '"]');
 // 예시 팀
 await check(row('reset'), '새로 시작', '새로 시작할까요?'); await close();
 await createTeam(p, { name: '미디어팀', roles: ['접수'], members: ['김가', '이나'] });
-await check(row('teamdel'), '팀 삭제', '미디어팀을 지울까요?'); await close();
+await check(row('teamdel'), '팀 삭제', '미디어팀을 삭제할까요?'); await close();
 await p.locator('button[data-fk^="medit:"]').first().click();
-await check(row('mdel'), '팀원 삭제', '님을 지울까요?'); await close();
+await check(row('mdel'), '팀원 삭제', '님을 삭제할까요?'); await close();
 await p.locator('button[data-fk^="role:"]').first().click();
-await check(p.locator('dialog[open] button[data-fk^="rdel:"]'), '역할 삭제', '접수 역할을 지울까요?'); await close();
+await check(p.locator('dialog[open] button[data-fk^="rdel:"]'), '역할 삭제', '접수 역할을 삭제할까요?'); await close();
 await p.evaluate(() => { const s = window.__rota.getState(); s.temps.push({ id: 'tmp_qqqqqqqqqqqq', name: '손님', month: s.month, dates: [], roleIds: [s.roles[0].id] }); });
 await nav('설정'); await nav('팀 관리'); if (await p.locator('.tcard').count()) await p.locator('.tcard').first().click();
 await row('tedit:tmp_qqqqqqqqqqqq').click();
-await check(row('tdel'), '임시 멤버 삭제', '손님 님을 지울까요?'); await close();
+await check(row('tdel'), '임시 멤버 삭제', '손님님을 삭제할까요?'); await close();
 await row('tedit:tmp_qqqqqqqqqqqq').click();
-await check(row('tpromote'), '정식 팀원으로 바꾸기', '손님 님을 정식 팀원으로 바꿀까요?'); await close();
+await check(row('tpromote'), '정식 팀원으로 바꾸기', '손님님을 정식 팀원으로 바꿀까요?'); await close();
 
 // 배정표
 await nav('배정표');
@@ -41,7 +41,7 @@ await check(row('share'), '배정결과 공유', '그래도 공유할까요?'); 
 await nav('일정 조율');
 await p.waitForFunction(() => window.__rota.sync.ready);
 await check(row('mklink'), '링크 만들기'); await close();
-await check(row('dellink'), '링크 지우기', '링크를 지울까요?'); await close();
+await check(row('dellink'), '링크 삭제', '링크를 삭제할까요?'); await close();
 
 // 설정 줄
 await nav('설정');

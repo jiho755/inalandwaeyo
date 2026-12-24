@@ -88,6 +88,9 @@ const remember = async (p, polls) => { await p.evaluate(x => localStorage.setIte
 const msg = p => p.locator('.swmsg').innerText();
 const card = t => t.L.locator('#swapcard');
 const clip = p => p.evaluate(() => navigator.clipboard.readText());
+// 카카오톡 없이 복사하는 글
+const copied = (t, sid, date, dow, name, role = '음향') => `1월 ${+date.slice(8)}일 [${dow}] ${role} 대타 구해요\n${name}님 대신 맡아줄 분 찾아요.\n${base}r/#${subHash(t, sid)}`;
+const note = (t, sid) => t.store.get('polls/' + t.pid + '/swapNotes/' + sid);
 // 화면을 거치지 않고 팀원 페이지에서 바로 쓰기를 시도해요 (규칙 시험)
 const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   const F = window.__FB_OVERRIDE, db = {};
@@ -116,7 +119,7 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   await A.screenshot({ path: SHOT + '1-request-form.png', fullPage: true });
   await A.locator('#mkswap').click(); await A.waitForSelector('#dayinfo [data-act=kakao]');
   const w = t.swap(s1);
-  ok(w && w.status === 'open' && w.from === ids['민수'] && w.fromName === '민수' && w.reason === '가족 행사가 있어요', 'swap doc created', w);
+  ok(w && w.status === 'open' && w.from === ids['민수'] && w.fromName === '민수' && !('reason' in w) && note(t, s1).reason === '가족 행사가 있어요', 'swap doc created, reason only in swapNotes', [w, note(t, s1)]);
   ok(w.expiresAt.$ts === KST(2027, 1, +d1.slice(8), 10), 'expiresAt = date + start time (KST)', new Date(w.expiresAt.$ts).toISOString());
   ok(store.docs.has('polls/' + t.pid + '/swapKeys/' + s1), 'secret key doc created');
   ok((await A.locator('#dayinfo').innerText()).includes('팀장이 승인해야 배정이 바뀌어요.') && (await A.locator('#dayinfo [data-act=cancel]').count()) === 1, 'share step with note and cancel');
@@ -127,14 +130,14 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   const k = await A.evaluate(() => window.__kakao);
   const url = base + 'r/#' + subHash(t, s1), md = '1월 ' + +d1.slice(8) + '일 [일]';
   ok(k.inits.join() === 'a5878fcc3306b315611d834ea74c7cb6', 'Kakao.init with the key', k.inits);
-  ok(JSON.stringify(k.sent[0]) === JSON.stringify({ objectType: 'feed', content: { title: md + ' 음향 대타를 구해요', description: '민수 님 대신 맡아 줄 분을 찾아요. 팀장이 승인하면 확정돼요.', imageUrl: 'https://inalandwaeyo.zihozium.com/icon-512.png', link: { mobileWebUrl: url, webUrl: url } }, buttons: [{ title: '대타 요청 보기', link: { mobileWebUrl: url, webUrl: url } }] }), 'Kakao feed payload', k.sent[0]);
+  ok(JSON.stringify(k.sent[0]) === JSON.stringify({ objectType: 'feed', content: { title: md + ' 음향 대타 구해요', description: '민수님 대신 맡아줄 분 찾아요.', imageUrl: 'https://inalandwaeyo.zihozium.com/icon-512.png', link: { mobileWebUrl: url, webUrl: url } }, buttons: [{ title: '대타 요청 보기', link: { mobileWebUrl: url, webUrl: url } }] }), 'Kakao feed payload', k.sent[0]);
   await A.locator('[data-act=kakao]').click(); await sleep(200);
   ok((await A.evaluate(() => window.__kakao.inits.length)) === 1, 'init only once');
   await A.locator('[data-act=copy]').click();
-  ok(await until(async () => (await clip(A)) === url), 'copy link', await clip(A));
+  ok(await until(async () => (await clip(A)) === copied(t, s1, d1, '일', '민수')), 'copy link', await clip(A));
   await A.evaluate(() => { window.__kakaoThrow = true; navigator.clipboard.writeText(''); });
   await A.locator('[data-act=kakao]').click();
-  ok(await until(async () => (await clip(A)) === url && (await A.locator('#toast').innerText()).includes('카카오톡을 열지 못해서')), 'Kakao throws → copy fallback with toast');
+  ok(await until(async () => (await clip(A)) === copied(t, s1, d1, '일', '민수') && (await A.locator('#toast').innerText()).includes('카카오톡을 열지 못해서')), 'Kakao throws → copy fallback with toast');
 
   // 팀장 화면
   ok(await until(() => card(t).isVisible()), 'leader card appears (live)');
@@ -150,19 +153,19 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   ok(JSON.stringify(await seen(B)) === '["민수"]', 'no suggestions while typing', await seen(B));
   for (const n of ['수진', '태호', '동훈', '민수']) {
     await typeName(B, n); await B.locator('#takebtn').click();
-    ok((await B.locator('.swcant').innerText()) === n + ' 님은 이날 이 역할을 맡을 수 없어요.' && (await B.locator('#askyes').count()) === 0, 'ineligible name: can\'t message ' + n);
+    ok((await B.locator('.swcant').innerText()) === n + '님은 이날 이 역할을 맡을 수 없어요.' && (await B.locator('#askyes').count()) === 0, 'ineligible name: can\'t message ' + n);
     ok((await seen(B)).every(x => x === n || x === '민수'), 'ineligible: no other names ' + n, await seen(B));
     if (n === '수진') await B.screenshot({ path: SHOT2 + 'not-eligible.png', fullPage: true });
   }
   await typeName(B, '지');
   ok((await B.locator('.swcant').count()) === 0, 'typing clears the message');
   await typeName(B, ' 지 영 '); await B.locator('#myname').press('Enter');
-  ok((await B.locator('#takenote').innerText()).includes('지영 님이 맞나요?') && t.swap(s1).status === 'open', 'asks before accepting (spaces ignored, Enter)');
+  ok((await B.locator('#takenote').innerText()).includes('지영님이 맞나요?') && t.swap(s1).status === 'open', 'asks before accepting (spaces ignored, Enter)');
   await B.screenshot({ path: SHOT2 + 'confirm.png', fullPage: true });
   await B.locator('#askno').click();
   ok((await B.locator('#askyes').count()) === 0 && t.swap(s1).status === 'open' && !(await stored(B)).polls[t.pid], '아니요: nothing accepted or remembered');
   const info = await B.locator('main').innerText();
-  ok(['미디어팀', '음향', '민수', '가족 행사가 있어요', '10:00–12:00 · 본당', '모집 중'].every(x => info.includes(x)) && (await B.locator('main .dow').count()) === 1, 'substitute page content', info);
+  ok(['미디어팀', '음향', '민수', '10:00–12:00 · 본당', '모집 중'].every(x => info.includes(x)) && !info.includes('가족 행사') && (await B.locator('main .dow').count()) === 1, 'substitute page content', info);
   await B.screenshot({ path: SHOT + '3-sub-open.png', fullPage: true });
   // 규칙: 후보가 아닌 사람은 직접 써도 거절
   for (const n of ['수진', '태호', '동훈', '민수']) {
@@ -175,7 +178,7 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   ok((await stored(B)).polls[t.pid].last === ids['지영'], 'confirmed name is remembered for this link');
   ok(t.swap(s1).status === 'pending' && t.swap(s1).to === ids['지영'], 'only the first accept wins', t.swap(s1));
   ok((await msg(B)) === '팀장 승인을 기다리고 있어요.', 'accepter sees waiting', await msg(B));
-  ok((await msg(C)) === '지영 님이 수락해서 팀장 승인을 기다리고 있어요.' && (await C.locator('#takebtn').count()) === 0, 'loser sees who accepted', await msg(C));
+  ok((await msg(C)) === '지영님이 수락해서 팀장 승인을 기다리고 있어요.' && (await C.locator('#takebtn').count()) === 0, 'loser sees who accepted', await msg(C));
   await B.screenshot({ path: SHOT + '4-sub-pending.png', fullPage: true });
 
   // 팀원은 팀장 일을 못 해요
@@ -189,7 +192,7 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   ok(await until(async () => (await card(t).innerText()).includes('민수 → 지영')), 'card: pending with names');
   ok((await L.locator('#daycard .tag.sw').count()) === 0 || true, 'slot marker (checked below)');
   await L.locator(`button[data-fk="cal:${d1}"]`).click();
-  ok((await L.locator('#daycard .tag.sw').innerText()) === '교체', 'slot marker');
+  ok((await L.locator('#daycard .tag.sw').innerText()) === '대타', 'slot marker');
   await L.screenshot({ path: SHOT + '5-leader-card-light.png', fullPage: true });
   await L.locator(`button[data-fk="swok:${s1}"]`).click();
   await L.waitForSelector('dialog[open] [data-fk=swtell]');
@@ -201,17 +204,17 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   ok(!t.poll().pool[d1]['음향'].includes(ids['민수']) && await L.evaluate(([d, id]) => window.__rota.getState().off[id].includes(d), [d1, ids['민수']]), 'requester is marked off that day and leaves the pool');
   await L.locator('[data-fk=swtell]').click();
   const told = await (async () => { await until(async () => (await clip(L)).includes('대신')); return clip(L); })();
-  ok(told === `[미디어팀] 1월 ${+d1.slice(8)}일 음향은 민수 님 대신 지영 님이 맡아요.\n캘린더에 저장했다면 일정을 직접 바꿔 주세요.\n${base}r/#${t.pid}`, 'group chat text', told);
+  ok(told === `[미디어팀] 1월 ${+d1.slice(8)}일 음향은 민수님 대신 지영님이 맡아요.\n캘린더에 저장했다면 일정을 직접 바꿔 주세요.\n${base}r/#${t.pid}`, 'group chat text', told);
   ok((await L.locator('#swapcard').count()) === 0, 'card gone after approval');
   await sleep(2600);
   ok(t.poll().assignments[d1].find(a => a.role === '음향').memberId === ids['지영'], 'later sync keeps the approved assignment');
 
   await B.reload(); await B.waitForSelector('.swmsg');
-  ok((await msg(B)) === '지영 님이 맡게 됐어요.', 'done message', await msg(B));
+  ok((await msg(B)) === '지영님이 맡게 됐어요.', 'done message', await msg(B));
   await B.screenshot({ path: SHOT + '6-sub-done.png', fullPage: true });
   await A.reload(); await A.waitForSelector('.nm, .card'); await A.locator('.btn', { hasText: '네' }).click(); await A.waitForSelector('#dayinfo');
   await day(A, d1);
-  ok(await until(async () => (await A.locator('#dayinfo').innerText()).includes('지영 님이 맡게 됐어요.')) && (await A.locator('#dayinfo .calnote').count()) === 1, 'requester: done + calendar note');
+  ok(await until(async () => (await A.locator('#dayinfo').innerText()).includes('지영님이 맡게 됐어요.')) && (await A.locator('#dayinfo .calnote').count()) === 1, 'requester: done + calendar note');
   ok(store.violations.length === 0 && [L, A, B, C].every(p => p.errs.filter(e => !/permission-denied/.test(e)).length === 0), 'no errors / violations', [store.violations, L.errs, A.errs, B.errs, C.errs]);
 }
 
@@ -231,7 +234,7 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   await L.locator(`button[data-fk="swno:${s}"]`).click();
   ok(await until(() => t.swap(s).status === 'open') && !('to' in t.swap(s)) && !('toName' in t.swap(s)), 'reject → open again, substitute cleared', t.swap(s));
   await B.reload(); await B.waitForSelector('#takebtn');
-  ok((await B.locator('#takebtn').innerText()) === '민수 님으로 맡을게요' && (await B.locator('#myname').count()) === 0, 'remembered phone: one button with my name');
+  ok((await B.locator('#takebtn').innerText()) === '민수님으로 맡을게요' && (await B.locator('#myname').count()) === 0, 'remembered phone: one button with my name');
   await take(B, '지영'); await B.waitForSelector('.swmsg');
   ok((await stored(B)).polls[t.pid].last === ids['지영'], 'new identity overwrites last');
   ok(t.swap(s).status === 'pending' && t.swap(s).to === ids['지영'], 're-recruit and accept again');
@@ -269,7 +272,7 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   await A.reload(); await A.waitForSelector('.nm, .card'); await A.locator('.btn', { hasText: '네' }).click(); await A.waitForSelector('#dayinfo');
   await until(() => A.locator('#cantbtn').isVisible());
   await request(t, A, 3, '다시');
-  ok(t.swap(s).status === 'open' && t.swap(s).reason === '다시' && !('to' in t.swap(s)), 'reopen by the requester phone', t.swap(s));
+  ok(t.swap(s).status === 'open' && note(t, s).reason === '다시' && !('to' in t.swap(s)), 'reopen by the requester phone', t.swap(s));
 
   // 수락된 뒤 팀장이 배정을 바꾸면 승인하지 않아요
   await B.reload(); await B.waitForSelector('#takebtn'); await take(B, '지영'); await B.waitForSelector('.swmsg');
@@ -287,7 +290,7 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   const s2 = t.sid(2, '지영'), C = await member(t, t.pid); await pickMe(C, '지영'); await request(t, C, 2);
   await until(() => L.locator(`button[data-fk="swclose:${s2}"]`).isVisible());
   await L.locator(`button[data-fk="swcopy:${s2}"]`).click();
-  ok(await until(async () => (await clip(L)) === base + 'r/#' + subHash(t, s2)), 'leader copies the sub link');
+  ok(await until(async () => (await clip(L)) === copied(t, s2, dates[2], '일', '지영')), 'leader copies the sub link');
   await L.locator(`button[data-fk="swclose:${s2}"]`).click();
   ok((await L.locator('#dlgTitle').innerText()) === '요청 닫기', 'close dialog title');
   await L.locator('dialog[open] .btn.fill').click();
@@ -345,7 +348,7 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   const C = await member(t, t.pid, { date: new Date(store.nowMs) }); await pickMe(C, '현우'); await day(C, dates[0]);
   await sleep(300);
   ok((await C.locator('#cantbtn').count()) === 0, 'no request button after the start time');
-  const r = await raw(C, async (F, db, a) => { const b = F.writeBatch(db); b.set(F.doc(db, 'polls', a.pid, 'swaps', a.sid), { date: a.d, role: '음향', from: a.from, fromName: '현우', reason: '', status: 'open', createdAt: F.serverTimestamp(), expiresAt: F.Timestamp.fromMillis(a.exp) }); b.set(F.doc(db, 'polls', a.pid, 'swapKeys', a.sid), { key: 'k'.repeat(28), at: F.serverTimestamp() }); await b.commit(); }, { pid: t.pid, sid: s0, d: dates[0], from: ids['현우'], exp: KST(2027, 1, +dates[0].slice(8), 10) });
+  const r = await raw(C, async (F, db, a) => { const b = F.writeBatch(db); b.set(F.doc(db, 'polls', a.pid, 'swaps', a.sid), { date: a.d, role: '음향', from: a.from, fromName: '현우', status: 'open', createdAt: F.serverTimestamp(), expiresAt: F.Timestamp.fromMillis(a.exp) }); b.set(F.doc(db, 'polls', a.pid, 'swapKeys', a.sid), { key: 'k'.repeat(28), at: F.serverTimestamp() }); await b.commit(); }, { pid: t.pid, sid: s0, d: dates[0], from: ids['현우'], exp: KST(2027, 1, +dates[0].slice(8), 10) });
   ok(r === 'permission-denied' && !t.swap(s0), 'rules block creating an expired request', r);
   // 시작 시간이 없으면 그날이 끝날 때
   store.nowMs = null;
@@ -383,14 +386,14 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   await A.goto(base + 'r/#' + subHash(t, s)); await A.waitForSelector('.swown');
   ok((await A.locator('.swown').innerText()) === '내가 요청한 대타예요.' && (await A.locator('#takebtn, #myname').count()) === 0 && (await A.locator('[data-act=kakao]').count()) === 1 && (await A.locator('[data-act=copy]').count()) === 1, 'requester phone: own request, share buttons, no accept');
   await A.locator('[data-act=copy]').click();
-  ok(await until(async () => (await clip(A)) === base + 'r/#' + subHash(t, s)), 'requester copies the link here');
+  ok(await until(async () => (await clip(A)) === copied(t, s, dates[1], '일', '민수')), 'requester copies the link here');
 
   // 지난달 링크에서 답했던 폰 (같은 팀이라 팀원 id가 같아요). 더 최근에 쓴 이름이 이겨요
   const B = await member(t, subHash(t, s));
   await remember(B, { ['p'.repeat(24)]: { last: ids['현우'], answers: { [ids['현우']]: { name: '현우', off: [], at: 1000 } } },
     ['q'.repeat(24)]: { last: ids['지영'], answers: { [ids['지영']]: { name: '지영', off: [], at: 2000 } } },
     ['z'.repeat(24)]: { last: 'otherteam', answers: { otherteam: { name: '남', off: [], at: 3000 } } } });
-  ok((await B.locator('#takebtn').innerText()) === '지영 님으로 맡을게요' && (await B.locator('#myname').count()) === 0, 'identity from the previous month', await B.locator('main').innerText());
+  ok((await B.locator('#takebtn').innerText()) === '지영님으로 맡을게요' && (await B.locator('#myname').count()) === 0, 'identity from the previous month', await B.locator('main').innerText());
   ok(JSON.stringify(await seen(B)) === JSON.stringify(['민수', '지영']), 'known phone sees only its own name (and the requester)', await seen(B));
   await B.screenshot({ path: SHOT2 + 'known.png', fullPage: true });
   await B.locator('#notme').click();
@@ -405,7 +408,7 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
   const s2 = t.sid(2, '지영'), C = await member(t, t.pid); await pickMe(C, '지영'); await request(t, C, 2);
   const D = await member(t, subHash(t, s2));
   await remember(D, { [t.pid]: { last: ids['태호'], answers: {} } });
-  ok((await D.locator('.swcant').innerText()) === '태호 님은 이날 이 역할을 맡을 수 없어요.' && (await D.locator('#takebtn').count()) === 0 && (await D.locator('#notme').innerText()) === '태호 님이 아니에요', 'known but not eligible');
+  ok((await D.locator('.swcant').innerText()) === '태호님은 이날 이 역할을 맡을 수 없어요.' && (await D.locator('#takebtn').count()) === 0 && (await D.locator('#notme').innerText()) === '태호님이 아니에요', 'known but not eligible');
   ok(JSON.stringify(await seen(D)) === JSON.stringify(['지영', '태호']), 'not eligible: no other names', await seen(D));
   // 다른 사람 이름을 정확히 입력하고 확인하면 그 이름으로 맡아요
   await take(D, '현우'); await D.waitForSelector('.swmsg');

@@ -98,7 +98,7 @@ for (const w of [320, 360]) {
   await createTeam(p, { name: '운영', roles: ['접수'], members: ['김지우'], reset: true });
   await createTeam(p, { name: '찬양', roles: ['건반'], members: ['김지우', '박새사람'], reset: false });
   const r = await root(p); const a = r.teams[0].members[0].personId, b = r.teams[1].members.find(m => m.name === '김지우').personId;
-  ok(a && a === b && r.people.length === 2 && (await main(p)).includes('김지우 님은 다른 팀과 같은 사람으로 이어 두었어요'), 'same name in another team links to the same person (with a note)');
+  ok(a && a === b && r.people.length === 2 && (await main(p)).includes('김지우님은 다른 팀과 같은 사람으로 이어 두었어요'), 'same name in another team links to the same person (with a note)');
 }
 
 /* ===== 4. 팀 화면의 역할 ===== */
@@ -116,7 +116,7 @@ for (const w of [320, 360]) {
   await p.locator('#roleName').fill('촬영'); await p.locator('dialog[open] button[data-fk=rname-ok]').click();
   ok((await gs(p)).roles.some(r => r.name === '촬영') && !(await gs(p)).roles.some(r => r.name === '카메라'), 'tap a chip to rename');
   await p.locator('button[data-fk="role:' + cam.id + '"]').click(); await p.locator('dialog[open] button[data-fk="rdel:' + cam.id + '"]').click();
-  ok((await dlgText(p)).includes('역할을 지울까요?'), 'delete asks for confirmation');
+  ok((await dlgText(p)).includes('역할을 삭제할까요?'), 'delete asks for confirmation');
   await p.locator('dialog[open] button', { hasText: /^삭제$/ }).click();
   ok(!JSON.stringify(await gs(p)).includes(cam.id), 'delete cleans references');
   await tab(p, '설정'); ok((await p.locator('#newRole').count()) === 0, '설정 has no role section');
@@ -170,7 +170,7 @@ for (const w of [320, 360]) {
   await p.locator('#deadline').fill('2026-12-25'); await p.locator('#deadline').blur(); ok((await gs(p)).deadline['2027-01'] === '2026-12-25T21:00', 'deadline set');
   await p.locator('#deadline').fill(''); await p.locator('#deadline').blur(); ok((await gs(p)).deadline['2027-01'] === undefined && (await p.locator('#deadlineTime').inputValue()) === '', 'emptying the date clears the deadline');
   // 링크 지우기 keeps its confirm
-  await p.locator('button[data-fk=dellink]').click(); ok((await dlgText(p)).includes('링크를 지울까요?'), '링크 지우기 still confirms'); await closeDlg(p);
+  await p.locator('button[data-fk=dellink]').click(); ok((await dlgText(p)).includes('링크를 삭제할까요?'), '링크 지우기 still confirms'); await closeDlg(p);
 }
 
 /* ===== 7. 배정결과 공유: 다섯 가지 상태 ===== */
