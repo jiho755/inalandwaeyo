@@ -50,7 +50,7 @@ ok(!(await main()).includes('할 수 있는 사람이 아직 없어요'), 'no la
 ok(await p.evaluate(() => document.activeElement.id) === 'newRole', 'desktop keeps focus after adding');
 await p.locator('button[data-fk^="medit:"]').first().click();
 const gap = await p.evaluate(() => document.querySelector('dialog [data-fk=mdel]').getBoundingClientRect().top - document.querySelector('dialog .rolechips').getBoundingClientRect().bottom);
-ok(Math.abs(gap - 24) <= 0.5 && (await p.locator('dialog [data-fk=mdel]').innerText()) === '삭제', '삭제 button, doubled gap', gap);
+ok(Math.abs(gap - 36) <= 0.5 && (await p.locator('dialog [data-fk=mdel]').innerText()) === '삭제', '삭제 button, doubled gap', gap);
 await p.keyboard.press('Escape');
 await nav(p, '설정');
 ok(!(await main()).includes('켜 두면 앱을 열 때'), 'no lock hint when off');
@@ -83,7 +83,7 @@ if (await p.locator('.tcard').count()) await p.locator('.tcard').first().click()
 await p.locator('button[data-fk="tedit:tmp_qqqqqqqqqqqq"]').click(); await p.waitForTimeout(300);
 ok(await p.evaluate(() => !/INPUT|TEXTAREA/.test(document.activeElement.tagName)), 'popup opens without focusing an input');
 const gp = await p.evaluate(() => { const f = [...document.querySelectorAll('.dlg-in .fld')], last = [...document.querySelectorAll('.dlg-in .pick')].pop(), acts = document.querySelector('.dlg-acts'); const lab = f.find(e => e.textContent === '오는 날'), pick = document.querySelector('#tmpDates'); return [pick.getBoundingClientRect().top - lab.getBoundingClientRect().bottom, acts.getBoundingClientRect().top - last.getBoundingClientRect().bottom]; });
-ok(gp[0] <= 8 && Math.abs(gp[1] - 36) <= 1, 'temp dialog: label close to its value, buttons 36px below', gp);
+ok(gp[0] <= 8 && Math.abs(gp[1] - 48) <= 1, 'temp dialog: label close to its value, buttons 48px below', gp);
 await p.keyboard.press('Escape');
 // 긴 팝업: 위·아래 여백 같고, 가운데만 스크롤, 스크롤 막대 보임
 await p.evaluate(() => { const s = window.__rota.getState(); s.weekdays = [0,1,2,3,4,5,6]; });
