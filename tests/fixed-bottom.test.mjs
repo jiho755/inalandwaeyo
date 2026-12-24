@@ -93,17 +93,17 @@ for (const scheme of ['light', 'dark']) {
   await p.evaluate(() => { const R = window.__rota, s = R.getState(); s.roles.forEach(r => r.need = 4); s.weekdays[s.month] = [0]; R.runAuto(); });
   await nav(p, 'plan');
   await p.evaluate(() => { const s = window.__rota.getState(), m = s.month; s.answered[m] = [s.members[0].id]; }); await nav(p, 'plan');
-  const link = 'button[data-fk=planmklink], button[data-fk=plansendlink]';
+  const link = 'button[data-fk=share]';   // 배정표에는 답 받는 링크 버튼이 없어서 배정결과 공유 버튼으로 봐요
   await p.screenshot({ path: '/tmp/fixbot-plan-long-' + scheme + '.png' });
   // 배정표는 고정하지 않아요: 화면 전체가 넘어가고 버튼은 내용 끝(날짜 카드 아래)에 붙어요
   const pl = await p.evaluate(sel => { const b = document.querySelector(sel), c = document.getElementById('daycard'), sh = document.querySelector('[data-fk=share]');
     return { frame: !!document.querySelector('main .frame'), fixed: document.body.classList.contains('fixed'), doc: document.documentElement.scrollHeight, vh: innerHeight,
-      after: !!(b && c && sh && (c.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) && (b.compareDocumentPosition(sh) & Node.DOCUMENT_POSITION_FOLLOWING)), top: b && b.getBoundingClientRect().top }; }, link);
+      after: !!(b && c && (c.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)) && !document.querySelector('[data-fk=planmklink],[data-fk=plansendlink]'), top: b && b.getBoundingClientRect().top }; }, link);
   ok(!pl.frame && !pl.fixed && pl.doc > pl.vh, scheme + ' 배정표 scrolls as a whole page', pl);
-  ok(pl.after, scheme + ' link and share buttons follow the day card', pl);
+  ok(pl.after, scheme + ' share button follows the day card, no link button', pl);
   await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await sleep(150);
   const top2 = await p.evaluate(sel => document.querySelector(sel).getBoundingClientRect().top, link);
-  ok(top2 < pl.top - 20, scheme + ' link button moves with the page', [pl.top, top2]);
+  ok(top2 < pl.top - 20, scheme + ' share button moves with the page', [pl.top, top2]);
   await p.screenshot({ path: '/tmp/fixbot-plan-long-end-' + scheme + '.png' });
   await p.locator('[data-fk=mnext]').click(); await sleep(150); ok((await p.evaluate(() => scrollY)) === 0, scheme + ' changing month starts at the top');
 }

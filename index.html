@@ -1704,8 +1704,8 @@ function viewPlan() {
       h('button', { class: 'btn primary', fk: 'goteam', text: T('팀 관리 이동'), onclick: () => { ui.peopleTeam = noTeam() ? null : state.id; go('people'); } })));
     return root;
   }
-  const lp = st.polls[st.month], linkBtn = dates.length && !st.sample && !(lp && (lp.status === 'confirmed' || !pollOpenNow(st.month, st)));
-  const nearLink = !!(linkBtn && ui.note && ui.note === ui.lnote), topNote = nearLink ? '' : ui.note;
+  // 답 받는 링크는 일정 취합 탭에서만 만들고 보내요 (배정표에는 버튼이 없어요)
+  const topNote = ui.note;
   const planNote = () => h('p', { class: 'note pn' + (ui.attn && topNote ? ' attn' : ''), role: 'status', 'aria-live': 'polite', text: topNote });
   const head = [...root.childNodes, monthNav()], mid = h('div'), bot = [];
   if (st.sample) mid.append(h('div', { class: 'sample' }, h('span', { text: T('예시 팀이에요. 지우고 우리 팀으로 시작할 수 있어요.') }), h('button', { class: 'btn link', text: T('새로 시작'), fk: 'reset', onclick: askReset })));
@@ -1742,17 +1742,10 @@ function viewPlan() {
   // 고른 날에 빈자리가 있을 때만 보여요
   if (sel && dates.includes(sel) && st.roles.some(r => needFor(st, sel, r) > 0 && getSlots(st, sel, r).some(x => x.m == null)))
     mid.append(h('div', { class: 'tabrow' }, h('button', { class: 'btn ghost sm', fk: 'dayauto', onclick: () => runDayAuto(sel) }, icon('run', 'sm'), T('이 날 자동으로 채우기'))));
-  // 링크 버튼에서 생긴 안내(ui.lnote)는 위가 아니라 그 버튼 바로 아래에 보여요. 링크 버튼: 마감 지난 링크는 보내지 않아요
   if (!dates.length) mid.append(planNote());
   // 배정결과 공유는 일정 취합에서 답을 하나라도 받았거나 이미 공유한 달에만 보여요
   const canShare = dates.length && (st.members.some(m => isAnswered(st, m.id, st.month)) || st.published[st.month] || (st.polls[st.month] && st.polls[st.month].status === 'confirmed'));
-  // 공유하기 전에 날짜를 더했을 때 배정표에서도 답 받는 링크를 만들거나 보낼 수 있어요. 열린 링크는 날짜·팀원이 저절로 맞춰져요
-  // 링크 버튼에서 생긴 안내는 그 버튼 바로 위에 보여요
-  if (nearLink) bot.push(h('p', { class: 'note' + (ui.attn ? ' attn' : ''), id: 'linknote', style: 'margin:12px 0 0', role: 'status', text: ui.note }));
-  if (linkBtn) bot.push(h('button', { class: 'btn ghost wide', style: 'margin-top:' + (nearLink ? 3 : 12) + 'px', fk: lp ? 'plansendlink' : 'planmklink', disabled: live.busy ? true : null,
-    onclick: lp ? () => copyLink(st.month, T('링크와 문구를 복사했어요. 단톡방에 붙여 넣어 주세요.'), 'planlink') : () => createPoll('plan') },
-    icon(lp ? 'copy' : 'off'), lp ? T('답 받는 링크 보내기') : T('답 받는 링크 만들기')));
-  if (canShare) bot.push(h('button', { class: 'btn primary', style: 'margin-top:' + (linkBtn ? 8 : 12) + 'px', fk: 'share', disabled: live.busy ? true : null, onclick: shareResult }, icon('share'), T('배정결과 공유')));
+  if (canShare) bot.push(h('button', { class: 'btn primary', style: 'margin-top:12px', fk: 'share', disabled: live.busy ? true : null, onclick: shareResult }, icon('share'), T('배정결과 공유')));
   // 배정표는 달력과 날짜 카드를 넓게 쓰려고 화면 전체가 넘어가요. 버튼은 내용 끝에 붙어요
   root.append(head[head.length - 1], ...mid.childNodes, ...bot, planPollBar());
   return root;

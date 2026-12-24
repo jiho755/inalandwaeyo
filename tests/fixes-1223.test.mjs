@@ -202,8 +202,7 @@ for (const vacant of [false, true]) {
   await p.evaluate(() => { window.__rota.getState().deadline['2027-01'] = '2026-12-17T10:00'; window.__rota.setStatus('saved'); });
   await fk(p, 'mklink').click(); await sleep(200);
   ok((await main(p)).includes('답장 마감이 지났어요. 마감을 바꾼 뒤 링크를 만들어 주세요.') && !(await gs(p)).polls['2027-01'] && ![...store.docs.keys()].some(k => k.startsWith('polls/')) && !(await p.locator('dialog[open]').count()), '일정 취합: no link past the deadline');
-  await tab(p, '배정표'); await fk(p, 'planmklink').click(); await sleep(200);
-  ok((await p.locator('#linknote').innerText()).includes('답장 마감이 지났어요') && !(await gs(p)).polls['2027-01'], '배정표: no link past the deadline');
+  await tab(p, '배정표'); ok(!(await fk(p, 'planmklink').count()), '배정표 has no link button');
   await ctx.close();
 }
 
