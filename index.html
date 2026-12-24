@@ -31,10 +31,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#5b2a4e">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" href="vendor/firebase-leader.js" as="script">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{
   color-scheme: light dark;
@@ -67,7 +64,7 @@
 html{ -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent; }
 body{
   margin:0; background:var(--bg); color:var(--text);
-  font-family:"IBM Plex Sans KR","Gowun Dodum","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+  font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
   font-size:1rem; line-height:1.5; overflow-wrap:anywhere;
 }
 button,input,textarea,select{ font:inherit; color:inherit; }
@@ -1300,7 +1297,6 @@ function refitFrame() {
 function reveal(el) { if (el && fixedOn() && el.closest('.fscroll')) el.scrollIntoView({ block: 'nearest' }); }
 function toTop() { window.scrollTo(0, 0); const sc = frameScroller(); if (sc) sc.scrollTop = 0; }
 window.addEventListener('resize', refitFrame);
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(refitFrame);
 // 키보드가 덮은 만큼 늘려 둔 아래 여백은 키보드가 내려가면 없애요
 if (window.visualViewport) window.visualViewport.addEventListener('resize', () => {
   const sc = frameScroller(), v = window.visualViewport; if (!sc || !sc.firstElementChild.style.paddingBottom) return;
@@ -1452,7 +1448,6 @@ function dragSheet() {
 shdim.addEventListener('click', () => closeSheet());
 window.addEventListener('resize', fitSheet);
 if (window.visualViewport) ['resize', 'scroll'].forEach(t => window.visualViewport.addEventListener(t, fitSheet));
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitSheet());
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 dlg.addEventListener('cancel', e => { if (mustDlg) { e.preventDefault(); holdDlg(); } });
 dlg.addEventListener('close', () => {
@@ -1855,11 +1850,6 @@ function openMonthView() {
     h('button', { class: 'btn ghost', text: T('닫기'), onclick: closeDlg }),
     h('button', { class: 'btn fill', fk: 'mvsave', text: T('이미지로 저장'), onclick: e => saveMonthImage(t, e.currentTarget) })]);
   dlg.querySelector('.dlg-scroll').classList.add('mv');   // 표 칸 하나가 위아래·옆을 모두 넘겨요
-  // 이미지를 그리기 전에 글꼴을 미리 받아 둬요
-  if (document.fonts && document.fonts.load) {
-    const words = t.title + t.meta + T('날짜') + T('임시') + t.roles.join('') + t.rows.map(r => labelD(r.d) + DOW[dowOf(r.d)] + r.cells.map(c => c.names.map(x => x.name).join('') + (c.open ? T('빈자리 {n}', { n: c.open }) : '')).join('')).join('');
-    [400, 500, 600].forEach(w => document.fonts.load(w + ' 14px "IBM Plex Sans KR"', words).catch(() => { /* 기기 글꼴로 그려요 */ }));
-  }
 }
 // 화면 모드와 상관없이 늘 밝은 색으로 그려요
 function drawMonthImage(t) {
@@ -4665,7 +4655,7 @@ function render() {
   if (renderAgain) { renderAgain = false; render(); }
 }
 
-/* 로딩 화면은 늘 2.5초 보여요 (그동안 글꼴과 계정 자료를 준비해요) */
+/* 로딩 화면은 늘 2.5초 보여요 (그동안 계정 자료를 준비해요) */
 const SPLASH_MS = 2500;
 function hideSplash() {
   const el = $('splash'); if (!el) return;
