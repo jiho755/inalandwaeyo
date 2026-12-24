@@ -345,16 +345,14 @@ html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
 .dlg-thumb{ width:100%; border-radius:2px; background:light-dark(rgba(91,42,78,.55),rgba(230,189,219,.6)); }
 .dlg-in h2{ font-size:1.125rem; font-weight:600; color:var(--plum); }
 .dlg-list{ overflow-y:auto; display:grid; gap:0.375rem; padding:1px; }
-.cand{ min-height:max(44px,3rem); padding:0.375rem 0.75rem; border-radius:0.75rem; border:1px solid var(--line); background:var(--surface); cursor:pointer; text-align:left; display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:0.5rem; align-items:center; }
-.cand .c{ font-size:max(13px,0.875rem); color:var(--muted); }
-.cand .why{ grid-column:1/-1; font-size:max(13px,0.8125rem); color:var(--acc-ink); }
+.cand{ min-height:max(44px,3rem); padding:0.375rem 0.75rem; border-radius:0.75rem; border:1px solid var(--line); background:var(--surface); cursor:pointer; text-align:left; display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:0.5rem; align-items:center; align-content:center; }
+.cand .c{ font-size:max(13px,0.875rem); color:var(--muted); grid-column:2; grid-row:1 / span 3; align-self:center; }   /* 카드 높이 가운데 */
+.cand .why{ grid-column:1; font-size:max(13px,0.8125rem); color:var(--acc-ink); }
 .cand[aria-pressed=true]{ background:var(--plum-soft); border-color:var(--plum-fill); }
-.cand .nm{ font-weight:500; }
-.offhead{ font-size:max(13px,0.875rem); font-weight:600; color:var(--muted); margin-top:0.5rem; padding-top:0.625rem; border-top:1px solid var(--line); }
-.cand.off{ background:var(--soft); border-style:dashed; }
-.cand.off .nm, .cand.off .why{ color:var(--muted); }
-.cand.off[aria-pressed=true]{ background:var(--plum-soft); }
-.cand .offline{ grid-column:1/-1; font-size:max(13px,0.8125rem); font-weight:600; color:light-dark(#b3261e,#ffb4ab); }
+.cand .nm{ font-weight:500; grid-column:1; }
+.offhead{ font-size:max(13px,0.875rem); font-weight:600; color:var(--muted); margin-top:0.5rem; padding-top:0.625rem; border-top:1px solid var(--line); display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.offhead .oh{ font-weight:400; font-size:max(12px,0.8125rem); }
+.cand .offline{ grid-column:1; font-size:max(13px,0.8125rem); font-weight:600; color:light-dark(#b3261e,#ffb4ab); }
 .dlg-acts{ display:flex; flex-wrap:wrap; gap:0.5rem; justify-content:flex-end; }
 .dlg-acts .btn.primary{ width:auto; min-height:max(44px,2.75rem); font-size:1rem; }
 @media (prefers-reduced-motion: no-preference){
@@ -1376,7 +1374,9 @@ function openSlot(date, role, idx) {
   if (!list.length) body.append(h('p', { class: 'hint', text: T('이 역할을 할 수 있는 사람이 없어요. 팀 관리 탭에서 팀원의 역할을 켜 주세요.') }));
   // 그날 못 한다고 한 사람은 맨 아래에 따로 모아요. 팀장이 그래도 넣을 수는 있어요 (자리에는 ! 표시)
   const cand = ({ m, why, n, tmp }, off) => {
-    const rest = off ? why.filter(w => w !== T('못 하는 날')) : why;
+    // '지난주에도/지난번에도 했어요'는 이 목록에서는 보여 주지 않아요
+    const skip = [T('못 하는 날'), T('지난주에도 했어요'), T('지난번에도 했어요')];
+    const rest = why.filter(w => !skip.includes(w) || (!off && w === T('못 하는 날')));
     return h('button', { class: 'cand' + (off ? ' off' : ''), fk: 'cand:' + m.id, 'aria-pressed': m.id === slot.m ? 'true' : 'false', onclick: () => pick(m.id) },
       h('span', { class: 'nm' }, m.name, tmp ? h('span', { class: 'tag', style: 'margin-left:6px', text: T('임시') }) : null), h('span', { class: 'c', text: T('이번 달 {n}번', { n }) }),
       off ? h('span', { class: 'offline', text: T('못 하는 날이에요') }) : null,
@@ -1384,7 +1384,7 @@ function openSlot(date, role, idx) {
   };
   const offDay = list.filter(x => !x.tmp && isOff(st, x.m.id, date));
   list.filter(x => !offDay.includes(x)).forEach(x => body.append(cand(x, false)));
-  if (offDay.length) body.append(h('h3', { class: 'offhead', text: T('못 하는 날인 팀원') }), ...offDay.map(x => cand(x, true)));
+  if (offDay.length) body.append(h('h3', { class: 'offhead' }, h('span', { text: T('못 하는 날인 팀원') }), h('span', { class: 'oh', text: T('선택은 가능합니다.') })), ...offDay.map(x => cand(x, true)));
   const acts = [];
   if (slot.lock) acts.push(h('button', { class: 'btn ghost', text: T('잠금 풀기'), onclick: () => { closeDlg(); commit(s => { ensureSlots(s, date, role)[idx].lock = false; }); } }));
   if (slot.m != null) acts.push(h('button', { class: 'btn ghost', text: T('비우기'), onclick: () => { closeDlg(); commitSlots(s => { ensureSlots(s, date, role)[idx] = { m: null, lock: false }; }); } }));
@@ -2786,13 +2786,18 @@ function shareDialog(title, intro, base, scope, kind) {
   const tid = state.id, saved = savedNote(state, kind);
   const extra = h('textarea', { id: 'shareNote', maxlength: String(NOTE_MAX), rows: 3, fk: 'sharenote' }); extra.value = saved;
   const keep = h('input', { type: 'checkbox', id: 'shareKeep', fk: 'sharekeep' }); keep.checked = !!saved;
+  // 저장해 둔 문장을 한 번에 지울 수 있어요
+  const clr = h('button', { type: 'button', class: 'btn link sm', fk: 'noteclear', style: 'min-height:0;padding:0 4px', text: T('전체 지우기'), onclick: () => { extra.value = ''; show(); extra.focus(); } });
+  // .btn 이 display 를 정해서 hidden 대신 visibility 로 숨겨요 (자리는 그대로 두어 줄 높이가 흔들리지 않게)
+  const show = () => { clr.style.visibility = extra.value ? 'visible' : 'hidden'; };
+  show(); extra.addEventListener('input', show);
   const take = () => { const note = extra.value.trim().slice(0, NOTE_MAX); keepNote(tid, kind, keep.checked ? note : ''); return withNote(base, note); };
   // 일정 조율에서는 링크를 복사해도 안내를 띄우지 않아요
   const again = text => copyOut(text, scope === 'off' ? '' : T('복사했어요. 단톡방에 붙여 넣어 주세요.'), scope || 'plan');
   const acts = [h('button', { class: 'btn ghost', text: T('닫기'), onclick: closeDlg })];
   if (native) acts.push(h('button', { class: 'btn ghost', fk: 'shareapp', text: T('공유하기'), onclick: () => { const text = take(); closeDlg(); native.call('share', { text }).catch(() => again(text)); } }));
   openDlg(title, h('div', { style: 'display:grid;gap:8px' }, h('p', { text: intro }), h('pre', { class: 'pre', text: base }),
-    h('div', { class: 'fgrp' }, h('label', { class: 'fld', for: 'shareNote', text: T('추가로 적을 말 (선택)') }), extra,
+    h('div', { class: 'fgrp' }, h('div', { style: 'display:flex;justify-content:space-between;align-items:center' }, h('label', { class: 'fld', style: 'margin:0', for: 'shareNote', text: T('추가로 적을 말 (선택)') }), clr), extra,
       h('label', { class: 'chk', for: 'shareKeep' }, keep, h('span', { text: T('다음에도 이 문장 사용하기') })))), acts.concat([
     h('button', { class: 'btn fill', fk: 'sharecopy', text: T('문구 복사'), onclick: () => { const text = take(); closeDlg(); again(text); } })]));
 }

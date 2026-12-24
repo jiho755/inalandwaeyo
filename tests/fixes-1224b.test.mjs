@@ -40,6 +40,8 @@ async function run(w, scheme, font) {
   await fk(L, 'share').click(); await L.waitForSelector('dialog[open] #shareNote');
   const ta = await rect(L.locator('#shareNote')), box = await rect(L.locator('#shareKeep')), row = await rect(L.locator('label.chk')), btn = await rect(L.locator('dialog[open] .dlg-acts'));
   ok(box.y - ta.bottom >= 4 && box.y - ta.bottom <= 10 && Math.abs(box.x - ta.x) <= 1 && row.h >= 44 && btn.y - row.bottom >= 8, `${tag}: checkbox right under the textarea`, { gap: box.y - ta.bottom, dx: box.x - ta.x, row: row.h, below: btn.y - row.bottom });
+  await L.locator('#shareNote').fill('10분 일찍 와 주세요'); ok(await fk(L, 'noteclear').isVisible(), `${tag}: clear-all shows with text`); await shot(L, 'share-note');
+  await fk(L, 'noteclear').click(); ok((await L.locator('#shareNote').inputValue()) === '' && !(await fk(L, 'noteclear').isVisible()), `${tag}: clear-all empties the note`);
   await shot(L, 'share');
   await L.keyboard.press('Escape'); await until(async () => !(await L.locator('dialog[open]').count()));
   await until(() => [...store.docs.keys()].some(k => /^polls\/[^/]+$/.test(k)));
@@ -53,12 +55,17 @@ async function run(w, scheme, font) {
   const title = await L.locator('#dlgTitle').innerText();
   ok(title.endsWith('CL3') && !title.includes('번째'), `${tag}: title has no ordinal`, title);
   const order = await L.locator('dialog[open] .dlg-list > *').evaluateAll(e => e.map(x => x.classList.contains('offhead') ? '#' + x.textContent : (x.classList.contains('off') ? '-' : '+') + x.querySelector('.nm')?.textContent));
-  const h = order.indexOf('#못 하는 날인 팀원');
+  const h = order.indexOf('#못 하는 날인 팀원선택은 가능합니다.');
   ok(h > 0 && order.slice(h + 1).join() === '-권용수' && order.slice(0, h).every(x => x[0] === '+') && order.length === 5, `${tag}: off-day member grouped at the bottom`, order);
   const off = fk(L, 'cand:' + t.ids['권용수']);
   const red = scheme === 'dark' ? 'rgb(255, 180, 171)' : 'rgb(179, 38, 30)';
   ok((await off.locator('.offline').innerText()) === '못 하는 날이에요' && (await css(off.locator('.offline'), 'color')) === red && !(await off.locator('.why', { hasText: '못 하는 날' }).count()), `${tag}: red line under the name`);
   ok((await fk(L, 'cand:' + t.ids['최지호']).innerText()).includes('같은 날 음향') && await off.isEnabled(), `${tag}: other-slot label kept, off member selectable`);
+  // 못 하는 날인 팀원 카드도 다른 카드와 같은 모양, '이번 달 N번'은 카드 높이 가운데, '지난주에도 했어요'는 안 보여요
+  const look = await L.evaluate(id => { const a = document.querySelector('dialog[open] .cand:not(.off):not([aria-pressed=true])'), o = document.querySelector('[data-fk="cand:' + id + '"]'), c = o.querySelector('.c'), cs = getComputedStyle;
+    const cr = c.getBoundingClientRect(), nr = o.querySelector('.nm').getBoundingClientRect();
+    return { same: cs(a).backgroundColor === cs(o).backgroundColor && cs(a).borderStyle === cs(o).borderStyle, mid: Math.abs((cr.top + cr.bottom) / 2 - (o.getBoundingClientRect().top + o.getBoundingClientRect().bottom) / 2) <= 2, last: /지난(주|번)에도 했어요/.test(document.querySelector('dialog[open]').textContent) }; }, t.ids['권용수']);
+  ok(look.same && look.mid && !look.last, `${tag}: off card same style, count centred, no '지난주에도'`, look);
   await shot(L, 'slot');
   await off.click();
   const slot = fk(L, `slot:${d0}:${t.b}:1`);
