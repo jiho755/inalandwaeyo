@@ -61,8 +61,8 @@ ok(fl[0] === '전체' && fl[1] === '자막' && fl.includes('역할 없음') && !
 const mc = () => p.locator('.mcount').innerText();
 ok(await p.locator('.rfilter').evaluate(e => getComputedStyle(e).overflowX === 'auto' && getComputedStyle(e).whiteSpace === 'nowrap'), 'filter is one scrollable line');
 await p.locator('button[data-fk="rf:__none"]').click(); const noneN = await p.locator('.mrow').count();
-ok((await mc()) === `역할 없음 ${noneN}명` && (await p.locator('.mrow .mr:not(.none)').count()) === 0, 'filter 역할 없음 shows only those');
-await p.locator('button[data-fk="rf:r1"]').click(); ok((await mc()) === `${fl[2]} ${await p.locator('.mrow').count()}명`, 'count line follows the role filter');
+ok((await mc()) === `${noneN}명` && (await p.locator('.mrow .mr:not(.none)').count()) === 0, 'filter 역할 없음 shows only those');
+await p.locator('button[data-fk="rf:r1"]').click(); ok((await mc()) === `${await p.locator(".mrow").count()}명`, 'count line follows the role filter');
 await p.locator('button[data-fk="rf:all"]').click(); await p.fill('#msearch', '이어서'); ok((await p.locator('.mrow').count()) === 1, 'search narrows the list'); 
 await tab(p, '설정'); await tab(p, '팀 관리'); await p.locator('button[data-fk="tcard:t1"]').click().catch(() => {});
 ok((await p.locator('#msearch').inputValue().catch(() => '')) === '' && (await p.locator('.rfilter .chip[aria-pressed=true]').first().innerText().catch(() => '전체')) === '전체', 'search and filter reset after leaving the screen');

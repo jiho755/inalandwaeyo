@@ -2974,7 +2974,15 @@ function guardSwaps(tid, sim, run, cancel) {
   const t = next.teams.find(x => x.id === tid); if (t) normalize(t);
   const hit = held.filter(x => !t || !slotKept(t, x.s));
   if (!hit.length) return run();
-  openDlg(T('대타 요청'), h('p', { text: T('대타 요청건을 삭제할까요?') }), [
+  // 바뀐 자리마다 '요청한 사람 대신 누가 맡는지'를 물어봐요. 대신할 사람이 없으면(비우기, 날짜 빼기 등) 그 자리를 바꾼다고 물어요
+  const lines = hit.map(({ s }) => {
+    const role = t && t.roles.find(r => r.name.slice(0, 20) === s.role), was = new Set(getSlots(st, s.date, st.roles.find(r => r.name.slice(0, 20) === s.role) || { id: '' }).map(x => x.m));
+    const now = role && monthDates(t, monthOf(s.date)).includes(s.date) ? getSlots(t, s.date, role).map(x => x.m).filter(m => m && !was.has(m)) : [];
+    const to = now.length === 1 ? nameOfId(t, now[0]) : null;
+    return to ? T('{from}님 대신 {to}님이 맡는 게 맞을까요?', { from: s.fromName, to })
+      : T('{from}님의 {md} {role} 자리를 바꾸는 게 맞을까요?', { from: s.fromName, md: labelD(s.date), role: s.role });
+  });
+  openDlg(T('대타 확인'), h('div', {}, ...lines.map(x => h('p', { text: x }))), [
     h('button', { class: 'btn ghost', fk: 'swkeep', text: T('취소'), onclick: () => { closeDlg(); if (cancel) cancel(); } }),
     h('button', { class: 'btn fill red', fk: 'swdrop', text: T('확인'), onclick: () => { closeDlg(); run(); dropSwaps(hit); } })]);
 }
@@ -4038,8 +4046,7 @@ function viewTeamMembers(st) {
     if (q && many) shown = shown.filter(m => plain(m.name).includes(q));
     if (ui.rfilter === '__none') shown = shown.filter(m => !m.roleIds.length); else if (ui.rfilter) shown = shown.filter(m => m.roleIds.includes(ui.rfilter));
     if (mcount) {
-      const fr = ui.rfilter === '__none' ? T('역할 없음') : (st.roles.find(r => r.id === ui.rfilter) || {}).name;
-      mcount.textContent = fr ? T('{role} {n}명', { role: fr, n: shown.length }) : ppl(shown.length);
+      mcount.textContent = ppl(shown.length);   // 고른 필터는 위 칩에 보이니 숫자만 보여 줘요
     }
     shown.forEach(m => {
       const rt = roleText(st, m), pt = [...new Set(peerSlots(st, m).map(x => x.t.team.trim()))];

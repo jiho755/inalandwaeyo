@@ -136,7 +136,7 @@ async function request(t, p, i, reason, shot) {
   const slot = (i, m) => L.evaluate(([d, r]) => window.__rota.getState().plan[d]?.[r]?.[0]?.m ?? null, [dates[i], t.sound]);
   await fk(L, `cal:${d1}`).click(); await fk(L, `slot:${d1}:${t.sound}:0`).click(); await fk(L, 'cand:' + t.ids['현우']).click();
   await L.waitForSelector('dialog[open] [data-fk=swdrop]');
-  ok((await L.locator('#dlgTitle').innerText()) === '대타 요청' && (await L.locator('dialog[open] .dlg-scroll').innerText()).trim() === '대타 요청건을 삭제할까요?' && (await L.locator('dialog[open] .dlg-acts button').allInnerTexts()).join() === '취소,확인', 'direct change dialog');
+  ok((await L.locator('#dlgTitle').innerText()) === '대타 확인' && (await L.locator('dialog[open] .dlg-scroll').innerText()).trim() === '민수님 대신 현우님이 맡는 게 맞을까요?' && (await L.locator('dialog[open] .dlg-acts button').allInnerTexts()).join() === '취소,확인', 'direct change dialog');
   await L.screenshot({ path: SHOT + 'direct-change.png' });
   await fk(L, 'swkeep').click(); await closed(L);
   ok(await slot(1) === t.ids['민수'] && t.has(s1).join() === 'true,true,true' && (await L.locator('#swapcard .swrow').count()) === 2, '취소 keeps everything');
@@ -151,9 +151,9 @@ async function request(t, p, i, reason, shot) {
   // 비우기, 인원 줄이기, 날짜 빼기, 팀원 삭제: 모두 먼저 물어요
   await fk(L, `cal:${dates[0]}`).click();
   await fk(L, `slot:${dates[0]}:${t.sound}:0`).click(); await L.locator('dialog[open] button', { hasText: '비우기' }).click();
-  ok((await dlgText(L)).includes('대타 요청건을 삭제할까요?'), 'clearing a slot asks'); await fk(L, 'swkeep').click(); await closed(L);
+  ok((await dlgText(L)).includes('민수님의') && (await dlgText(L)).includes('자리를 바꾸는 게 맞을까요?'), 'clearing a slot asks'); await fk(L, 'swkeep').click(); await closed(L);
   await fk(L, 'need:' + dates[0]).click(); await fk(L, 'nd:' + t.sound).click();
-  ok((await dlgText(L)).includes('대타 요청건을 삭제할까요?'), 'lowering the head count asks'); await fk(L, 'swkeep').click();
+  ok((await dlgText(L)).includes('맞을까요?'), 'lowering the head count asks'); await fk(L, 'swkeep').click();
   ok(await until(async () => (await L.locator('#dlgTitle').innerText()) === '인원 조정') && await slot(0) === t.ids['민수'], '취소 returns to 인원 조정'); await esc(L);
   await fk(L, 'rm:' + dates[0]).click(); await L.locator('dialog[open] .btn.fill').click();
   await until(() => fk(L, 'swdrop').count()); await fk(L, 'swkeep').click(); await closed(L);
@@ -161,7 +161,7 @@ async function request(t, p, i, reason, shot) {
   await nav(L, '팀 관리'); if (await L.locator('.tcard').count()) await L.locator('.tcard').first().click();
   await fk(L, 'medit:' + t.ids['민수']).click(); await fk(L, 'mdel').click(); await L.locator('dialog[open] .btn.fill').click();
   await until(() => fk(L, 'swdrop').count());
-  ok((await dlgText(L)).includes('대타 요청건을 삭제할까요?'), 'deleting the member asks'); await fk(L, 'swkeep').click(); await closed(L);
+  ok((await dlgText(L)).includes('맞을까요?'), 'deleting the member asks'); await fk(L, 'swkeep').click(); await closed(L);
   ok((await L.evaluate(id => window.__rota.getState().members.some(m => m.id === id), t.ids['민수'])), 'member kept');
 
   // 다른 곳에서 바뀐 요청은 끝난 요청으로 보이고 삭제만 있어요

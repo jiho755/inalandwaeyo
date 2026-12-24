@@ -153,7 +153,7 @@ async function run(w, scheme, font) {
   ok((await count()) === '4명', `${tag}: all count`);
   for (const [key, label] of [[t.a, '음향'], [t.b, 'CL1'], ['__none', '역할 없음']]) {
     await fk(L, 'rf:' + key).click();
-    ok((await count()) === `${label} ${await rows()}명`, `${tag}: count follows ${label}`, await count());
+    ok((await count()) === `${await rows()}명`, `${tag}: count follows ${label}`, await count());
   }
   await shot(L, 'filter'); await fits(L, 'filter');
   await fk(L, 'rf:all').click();
