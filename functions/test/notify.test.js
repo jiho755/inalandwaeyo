@@ -238,3 +238,31 @@ test('팀장이 닫은 요청, 열쇠가 없는 요청, 이미 끝난 요청은 
   assert.equal(await handleSwapWrite(f, 'p1', 's1', sw({ status: 'done' }), sw({ status: 'cancelled', decidedAt: at(500) })), false);
   assert.equal(f.sent.length, 0);
 });
+
+test('모두 답했다고 알린 뒤 팀원이 답을 다시 보내면 그 사람을 알려요', async () => {
+  const f = setup();
+  f.answer('a'); f.answer('b'); await f.run();
+  const before = { off: [], at: 1 }, after = { off: ['2027-01-10'], at: 2 };
+  f.docs.set('polls/p1/responses/b', after);
+  assert.equal(await handleResponseWrite(f, 'p1', { rid: 'b', before, after }), true);
+  assert.equal(f.sent.length, 2);
+  assert.deepEqual(f.sent[1].notification, { title: '이날안돼요', body: '[미디어팀] 1월 링크에 나님이 답을 다시 보냈어요.' });
+  assert.equal(f.sent[1].android.notification.tag, 'p1_re_b');
+  assert.equal(f.docs.get('notifyState/p1').done, true);
+});
+
+test('같은 날짜로 다시 보내도(보낸 시각이 바뀌면) 알려요', async () => {
+  const f = setup();
+  f.answer('a'); f.answer('b'); await f.run();
+  assert.equal(await handleResponseWrite(f, 'p1', { rid: 'a', before: { off: [], at: 1 }, after: { off: [], at: 5 } }), true);
+  assert.equal(f.sent.length, 2);
+});
+
+test('내용과 시각이 그대로인 쓰기, 명단 밖 사람, 지운 답은 다시 알리지 않아요', async () => {
+  const f = setup();
+  f.answer('a'); f.answer('b'); await f.run();
+  assert.equal(await handleResponseWrite(f, 'p1', { rid: 'a', before: { off: [], at: 1 }, after: { off: [], at: 1 } }), false);
+  assert.equal(await handleResponseWrite(f, 'p1', { rid: 'zz', before: null, after: { off: [], at: 2 } }), false);
+  assert.equal(await handleResponseWrite(f, 'p1', { rid: 'a', before: { off: [], at: 1 }, after: null }), false);
+  assert.equal(f.sent.length, 1);
+});

@@ -15,9 +15,20 @@ function buildMessage(pollId, poll, count) {
   };
 }
 
+// 모두 답했다고 이미 알린 뒤에 팀원이 답을 다시 보내면(예: 날짜를 고치고 링크를 다시 공유한 뒤) 그 사람마다 알려요
+function buildReanswerMessage(pollId, poll, rid, name) {
+  const month = String(poll.month || '');
+  return {
+    notification: { title: TITLE, body: `[${poll.team || ''}] ${Number(month.slice(5, 7))}월 링크에 ${name}님이 답을 다시 보냈어요.` },
+    android: { priority: 'high', notification: { channelId: 'answers', tag: `${pollId}_re_${rid}` } },
+    data: { tab: 'off', pollId, month }
+  };
+}
+const sameAnswer = (a, b) => !!a && !!b && JSON.stringify((a.off || []).slice().sort()) === JSON.stringify((b.off || []).slice().sort());
+
 // 읽기와 상태 바꾸기를 한 트랜잭션에서 해요. 마지막 두 답이 동시에 와도 한 번만 보내요.
-// 보내야 하면 { owner, message, sig }, 아니면 null.
-async function claim({ db, FieldValue }, pollId) {
+// 보내야 하면 { owner, message, sig }, 아니면 null. change = { rid, before, after } (바뀐 답, 없으면 '다시 보냄' 알림은 없어요)
+async function claim({ db, FieldValue }, pollId, change) {
   const stateRef = db.doc(`notifyState/${pollId}`);
   return db.runTransaction(async tx => {
     const pollSnap = await tx.get(db.doc(`polls/${pollId}`));
@@ -37,7 +48,12 @@ async function claim({ db, FieldValue }, pollId) {
       return null;
     }
     const sig = signature(members);
-    if (state.done && state.sig === sig) return null;
+    if (state.done && state.sig === sig) {
+      // 이미 모두 답했다고 알렸어요. 명단의 팀원이 답을 새로 보내거나 고쳐 보냈을 때만 그 사람을 알려요
+      const c = change || {};
+      if (!c.after || !(c.rid in members) || (c.before && sameAnswer(c.before, c.after) && c.before.at && c.after.at && String(c.before.at.toMillis ? c.before.at.toMillis() : c.before.at) === String(c.after.at.toMillis ? c.after.at.toMillis() : c.after.at))) return null;
+      return { owner: poll.owner, message: buildReanswerMessage(pollId, poll, c.rid, members[c.rid] || c.after.name || ''), again: true };
+    }
     tx.set(stateRef, { done: true, sig, at: FieldValue.serverTimestamp() });
     return { owner: poll.owner, message: buildMessage(pollId, poll, ids.length), sig };
   });
@@ -53,11 +69,12 @@ async function send({ db, messaging }, owner, message) {
   }
 }
 
-async function handleResponseWrite(deps, pollId) {
-  const job = await claim(deps, pollId);
+async function handleResponseWrite(deps, pollId, change) {
+  const job = await claim(deps, pollId, change);
   if (!job) return false;
   try { await send(deps, job.owner, job.message); }
   catch (e) {
+    if (job.again) throw e;   // 다시 보냄 알림은 상태를 건드리지 않아요
     // 보내지 못했으면 다음 답이 올 때 다시 시도해요
     await deps.db.doc(`notifyState/${pollId}`).set({ done: false }, { merge: true });
     throw e;
@@ -129,4 +146,4 @@ async function dropTokens({ db }, uid) {
   await Promise.all(snap.docs.map(d => d.ref.delete()));
 }
 
-module.exports = { handleResponseWrite, handleNewMember, handleSwapWrite, dropTokens, buildMessage, buildSwapMessage, swapEvent };
+module.exports = { handleResponseWrite, handleNewMember, handleSwapWrite, dropTokens, buildMessage, buildReanswerMessage, buildSwapMessage, swapEvent };

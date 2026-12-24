@@ -12,7 +12,8 @@ const deps = () => ({ db: getFirestore(), messaging: getMessaging(), FieldValue 
 
 exports.notifyAllAnswered = region.firestore.document('polls/{pollId}/responses/{rid}')
   .onWrite((change, context) => Promise.all([
-    handleResponseWrite(deps(), context.params.pollId),
+    handleResponseWrite(deps(), context.params.pollId, { rid: context.params.rid,
+      before: change.before.exists ? change.before.data() : null, after: change.after.exists ? change.after.data() : null }),
     handleNewMember(deps(), context.params.pollId, context.params.rid,
       change.before.exists ? change.before.data() : null, change.after.exists ? change.after.data() : null)
   ]));
