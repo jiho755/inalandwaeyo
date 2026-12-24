@@ -1,0 +1,52 @@
+// 배정표 날짜 카드: 그날 필요 없는 역할을 X로 빼기
+import { chromium, startServer, makeStore, device, ok, summary, createTeam } from './harness.mjs';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 9000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await fn()) return true; } catch (e) { /* 다시 */ } await sleep(60); } return false; };
+const { srv, base } = await startServer();
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const U = { uid: 'u1', email: 'leader@example.com' };
+const fk = (p, k) => p.locator('[data-fk="' + k + '"]');
+const nav = (p, t) => p.locator('nav button', { hasText: t }).click();
+const box = l => l.evaluate(e => { const r = e.getBoundingClientRect(); return { cx: r.x + r.width / 2, cy: r.y + r.height / 2, right: r.right }; });
+
+for (const [w, scheme, font] of [[390, 'light', 'm'], [412, 'dark', 'x']]) {
+  const tag = `${w} ${scheme} ${font}`;
+  const store = makeStore();
+  const d = await device(browser, store, { w, h: 844, user: U, colorScheme: scheme }), L = d.page;
+  await d.ctx.addInitScript(f => localStorage.setItem('rota.prefs.v1', JSON.stringify({ font: f })), font);
+  await L.goto(base); await L.waitForSelector('nav button');
+  await createTeam(L, { name: '미디어팀', roles: ['음향', 'CL1', 'CL2'], members: ['최지호', '김민수'] });
+  await until(() => L.evaluate(() => window.__rota.sync.ready));
+  await nav(L, '배정표');
+  const t = await L.evaluate(() => {
+    const R = window.__rota, s = R.getState(), m = s.month, dates = R.monthDates(s, m), id = n => s.members.find(x => x.name === n).id;
+    const [a, b, c] = s.roles.map(r => r.id);
+    s.plan[dates[0]] = { [a]: [{ m: id('최지호'), lock: true }], [b]: [{ m: id('김민수'), lock: true }] };
+    return { d0: dates[0], a, b, c };
+  });
+  await nav(L, '일정 조율'); await nav(L, '배정표');
+  await fk(L, 'cal:' + t.d0).click(); await L.waitForSelector('#daycard');
+  // X가 역할 줄마다 있고, 날짜 빼기 X와 같은 세로줄
+  const dayX = await box(fk(L, 'rm:' + t.d0)), roleX = await box(fk(L, `rrm:${t.d0}:${t.c}`));
+  if (dayX.cx > w / 2) ok(Math.abs(dayX.cx - roleX.cx) <= 1, `${tag}: role X lines up with the date X`, [dayX, roleX]);
+  ok((await L.locator('#daycard .rrm').count()) === 3, `${tag}: one X per role row`);
+  await L.screenshot({ path: `/tmp/rolerm-${w}-${scheme}-${font}.png` });
+  // 아무도 없는 역할은 바로 빠지고 안내가 떠요
+  await fk(L, `rrm:${t.d0}:${t.c}`).click();
+  ok(await until(async () => (await L.locator('#daycard .role').count()) === 2), `${tag}: empty role removed right away`);
+  ok(await L.evaluate(([d0, c]) => window.__rota.getState().needBy[d0][c] === 0, [t.d0, t.c]), `${tag}: need set to 0 for that day only`);
+  ok(await until(async () => (await L.locator('.toast, #toast').innerText().catch(() => '')).includes('인원 조정에서 다시 넣을 수 있어요')), `${tag}: toast tells how to add it back`);
+  // 배정된 사람이 있으면 먼저 물어봐요. 취소하면 그대로
+  await fk(L, `rrm:${t.d0}:${t.a}`).click(); await L.waitForSelector('dialog[open]');
+  const msg = await L.locator('dialog[open]').innerText();
+  ok(msg.includes('역할 빼기') && msg.includes('최지호님 배정도 빠져요') && msg.includes('뺄까요?'), `${tag}: confirm names the assigned person`, msg);
+  await L.locator('dialog[open] .btn', { hasText: '취소' }).click();
+  ok(await until(async () => !(await L.locator('dialog[open]').count()) && (await L.locator('#daycard .role').count()) === 2), `${tag}: cancel keeps the role`);
+  await fk(L, `rrm:${t.d0}:${t.a}`).click(); await L.locator('dialog[open] .btn', { hasText: '빼기' }).click();
+  ok(await until(async () => (await L.locator('#daycard .role').count()) === 1), `${tag}: confirm removes the role`);
+  // 인원 조정에서 다시 넣을 수 있어요
+  await fk(L, 'need:' + t.d0).click(); await L.waitForSelector('dialog[open]');
+  ok((await L.locator('dialog[open]').innerText()).includes('음향'), `${tag}: removed role still listed in 인원 조정`);
+  await d.ctx.close();
+}
+await browser.close(); srv.close(); summary();

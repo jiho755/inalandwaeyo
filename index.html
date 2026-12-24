@@ -103,15 +103,16 @@ svg.ic.sm{ width:1rem; height:1rem; }
 .sun{ color:light-dark(#b3261e,#ff9d94); }
 [aria-pressed=true] .sun{ color:inherit; }
 [aria-pressed=true] .dow{ background:rgba(255,255,255,.22); color:inherit; }
-.role{ display:grid; grid-template-columns:3.6rem minmax(0,1fr); gap:0.5rem; align-items:start; padding:0.25rem 0; border-top:1px solid var(--line); }
+.role{ display:grid; grid-template-columns:3.6rem minmax(0,1fr) auto; gap:0.5rem; align-items:start; padding:0.25rem 0; border-top:1px solid var(--line); }
 .role:first-of-type{ border-top:0; }
+.role > .rrm{ margin:-2px 0 0 0; align-self:start; }   /* 날짜 카드의 날짜 빼기 X와 같은 세로줄 */
 .role > .rn{ font-size:max(13px,0.875rem); font-weight:600; color:var(--muted); padding-top:max(0.59375rem, calc((40px - 1.3125rem) / 2)); }
 .slots{ display:flex; flex-wrap:wrap; gap:0.375rem; min-width:0; }
 .slot{
   min-height:max(40px,2.5rem); min-width:4.75rem; max-width:100%; padding:0.125rem 0.625rem; text-align:left; cursor:pointer; line-height:1.35;
   background:var(--soft); border:1px solid transparent; border-radius:0.625rem; display:flex; flex-direction:column; justify-content:center;
 }
-.slot .nm{ display:flex; align-items:center; gap:0.375rem; font-weight:500; }
+.slot .nm{ display:flex; align-items:center; gap:0.375rem; font-weight:500; white-space:nowrap; }   /* 역할 X가 생겨 좁아져도 이름이 쪼개지지 않게 */
 .slot.empty{ background:var(--acc-bg); border:1px dashed var(--acc-line); color:var(--acc-ink); font-weight:600; }
 .slot.bad{ border:1.5px solid light-dark(#d32f2f,#ff8a80); }
 .slot .x{ color:light-dark(#d32f2f,#ff8a80); font-weight:800; }
@@ -1517,9 +1518,18 @@ function dayCard(st, d) {
       warns.forEach(w => btn.append(h('span', { class: 'warn bad' }, h('span', { text: w }))));
       slots.append(btn);
     });
-    card.append(h('div', { class: 'role' }, h('div', { class: 'rn', text: r.name }), slots));
+    card.append(h('div', { class: 'role' }, h('div', { class: 'rn', text: r.name }), slots,
+      h('button', { class: 'icon-btn rrm', 'aria-label': T('{date} {role} 빼기', { date: labelD(d), role: r.name }), fk: 'rrm:' + d + ':' + r.id, onclick: () => askDropRole(d, r) }, icon('x'))));
   });
   return card;
+}
+// 그날 필요 없는 역할을 빼요 (인원 0). 배정된 사람이 있으면 먼저 물어봐요. 다시 넣을 때는 인원 조정에서
+function askDropRole(d, r) {
+  const st = state, names = getSlots(st, d, r).map(x => x.m == null ? null : nameOfId(st, x.m)).filter(Boolean);
+  const go = () => commitSlots(s => { s.needBy[d] = Object.assign({}, s.needBy[d], { [r.id]: 0 }); }, null,
+    () => toast(T('이날 {role} 뺐어요. 인원 조정에서 다시 넣을 수 있어요.', { role: isEn() ? r.name : withEulReul(r.name) })));
+  if (!names.length) { go(); return; }
+  confirmDlg(T('역할 빼기'), T('{date} {role} 빼면 {names}님 배정도 빠져요.', { date: labelD(d), role: isEn() ? r.name : withEulReul(r.name), names: names.join(isEn() ? ', ' : '님, ') }) + ' ' + T('뺄까요?'), T('빼기'), go, true);
 }
 /* ---------- 한눈에 보기: 한 달 배정을 표로 보고 이미지로 저장해요 ---------- */
 function monthTable(st, month) {
