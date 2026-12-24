@@ -34,13 +34,14 @@ export function makeStore() {
   const resolve = v => v && typeof v === 'object' ? ('$st' in v ? { $ts: now() } : Array.isArray(v) ? v.map(resolve) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)]))) : v;
   const hasOnly = (o, keys) => Object.keys(o).every(k => keys.includes(k));
   const hasAll = (o, keys) => keys.every(k => k in o);
-  const POLL_KEYS = ['owner', 'team', 'month', 'dates', 'deadline', 'closesAt', 'members', 'status', 'assignments', 'time', 'place', 'updatedAt'];
+  const POLL_KEYS = ['owner', 'team', 'month', 'dates', 'deadline', 'closesAt', 'members', 'status', 'assignments', 'time', 'place', 'updatedAt', 'roles'];
   const PUB_KEYS = ['pool', 'wait'];   // 배정이 확정된 링크에만 있어요
   function strictPoll(d, uid, tag) {      // 규칙보다 엄격한, 우리 코드가 실제로 보내야 하는 모양
     const bad = [];
     const want = d.status === 'confirmed' ? POLL_KEYS.concat(PUB_KEYS) : POLL_KEYS;
     if (JSON.stringify(Object.keys(d).sort()) !== JSON.stringify([...want].sort())) bad.push('keys');
     if (d.pool && !Object.values(d.pool).every(r => Object.values(r).every(l => Array.isArray(l) && l.every(id => id in d.members)))) bad.push('pool');
+    if (!(Array.isArray(d.roles) && d.roles.every(x => typeof x === 'string' && x.length >= 1 && x.length <= 20))) bad.push('roles');
     if (d.wait && !d.wait.every(id => id in d.members)) bad.push('wait');
     if (!(d.deadline === null || /^\d{4}-\d{2}-\d{2}(T([01]\d|2[0-3]):[0-5]\d)?$/.test(d.deadline))) bad.push('deadline');
     if (!isMap(d.assignments)) bad.push('assignments');
@@ -123,7 +124,7 @@ export function makeStore() {
       if (kind === 'delete') return !!mine;
       const d = data;
       const valid = leader && d.owner === auth.uid && hasOnly(d, POLL_KEYS.concat(PUB_KEYS))
-        && (!('pool' in d) || (isMap(d.pool) && Object.keys(d.pool).length <= 31)) && (!('wait' in d) || (Array.isArray(d.wait) && d.wait.length <= 200)) && hasAll(d, ['owner', 'team', 'month', 'dates', 'closesAt', 'members', 'status', 'updatedAt'])
+        && (!('pool' in d) || (isMap(d.pool) && Object.keys(d.pool).length <= 31)) && (!('wait' in d) || (Array.isArray(d.wait) && d.wait.length <= 200)) && (!('roles' in d) || (Array.isArray(d.roles) && d.roles.length <= 50)) && hasAll(d, ['owner', 'team', 'month', 'dates', 'closesAt', 'members', 'status', 'updatedAt'])
         && typeof d.team === 'string' && d.team.length <= 40 && typeof d.month === 'string' && /^[0-9]{4}-[0-9]{2}$/.test(d.month)
         && Array.isArray(d.dates) && d.dates.length >= 1 && d.dates.length <= 31 && (d.closesAt === null || isTs(d.closesAt))
         && isMap(d.members) && Object.keys(d.members).length <= 200 && ['open', 'confirmed'].includes(d.status) && isTs(d.updatedAt) && d.updatedAt.$ts === now();
@@ -136,7 +137,8 @@ export function makeStore() {
       if (kind === 'get' || kind === 'list' || kind === 'delete') return !!(leader && pd && pd.owner === auth.uid);
       if (!pd) return false;
       const d = data;
-      return pd.status === 'open' && (pd.closesAt === null || now() < pd.closesAt.$ts) && hasOnly(d, ['name', 'off', 'at']) && hasAll(d, ['name', 'off', 'at'])
+      return pd.status === 'open' && (pd.closesAt === null || now() < pd.closesAt.$ts) && hasOnly(d, ['name', 'off', 'at', 'roles']) && hasAll(d, ['name', 'off', 'at'])
+        && (!('roles' in d) || (/^new_[A-Za-z0-9]{20}$/.test(rid) && Array.isArray(d.roles) && d.roles.length >= 1 && d.roles.length <= 20 && Array.isArray(pd.roles) && d.roles.every(x => pd.roles.includes(x))))
         && typeof d.name === 'string' && d.name.length >= 1 && d.name.length <= 20 && Array.isArray(d.off) && d.off.length <= 31 && d.off.every(x => pd.dates.includes(x))
         && isTs(d.at) && d.at.$ts === now() && ((rid in pd.members && pd.members[rid] === d.name) || /^new_[A-Za-z0-9]{20}$/.test(rid));
     }
@@ -167,7 +169,7 @@ export function makeStore() {
         const data = full.get(o);
         if (o.path.startsWith('polls/') && o.path.split('/').length === 2) strictPoll(data, auth.uid, 'write ' + o.path);
         if (o.path.startsWith('leaders/')) { if (Object.keys(data).sort().join() !== 'json,rev,updatedAt') store.violations.push('leader keys'); try { JSON.parse(data.json); } catch (e) { store.violations.push('leader json'); } }
-        if (o.path.includes('/responses/') && Object.keys(data).sort().join() !== 'at,name,off') store.violations.push('response keys');
+        if (o.path.includes('/responses/') && !['at,name,off', 'at,name,off,roles'].includes(Object.keys(data).sort().join())) store.violations.push('response keys');
         docs.set(o.path, { data, version: (ex ? ex.version : 0) + 1 });
       }
       store.writes.push({ op: o.op, path: o.path, uid: auth && auth.uid, data: full.get(o) || null });
