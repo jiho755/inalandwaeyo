@@ -123,6 +123,36 @@ async function stored(ref) {
 }
 const swapData = () => stored(`polls/${PID}/swaps/${SID}`);
 
+/* ---------- 명단에 없는 사람의 답 (이름과 역할) ---------- */
+describe('responses: new_ 답의 roles', () => {
+  const NEW_RID = 'new_' + 'a'.repeat(20);
+  const answer = (over = {}) => ({ name: '새내기', off: [D1], at: serverTimestamp(), roles: [CAM], ...over });
+  beforeEach(() => seedPoll({ status: 'open', assignments: {}, roles: [CAM, SND] }));
+  test('링크의 역할 중에서 고른 새 사람의 답은 된다 (다시 고쳐도)', async () => {
+    await assertSucceeds(setDoc(respRef(anon, NEW_RID), answer()));
+    await assertSucceeds(setDoc(respRef(anon, NEW_RID), answer({ roles: [CAM, SND], off: [] })));
+  });
+  test('링크에 없는 역할은 거절', async () => {
+    await assertFails(setDoc(respRef(anon, NEW_RID), answer({ roles: ['없는역할'] })));
+  });
+  test('명단의 팀원 답에 roles 가 있으면 거절', async () => {
+    await assertFails(setDoc(respRef(anon, 'm1'), answer({ name: '민수' })));
+  });
+  test('roles 가 비었거나 목록이 아니면 거절', async () => {
+    await assertFails(setDoc(respRef(anon, NEW_RID), answer({ roles: [] })));
+    await assertFails(setDoc(respRef(anon, NEW_RID), answer({ roles: CAM })));
+  });
+  test('roles 가 없는 링크에는 roles 를 보낼 수 없다', async () => {
+    await seedPoll({ status: 'open', assignments: {} });
+    await assertFails(setDoc(respRef(anon, NEW_RID), answer()));
+  });
+  test('roles 가 있는 링크를 만들 수 있고, 목록이 아니거나 50개를 넘으면 거절', async () => {
+    await assertSucceeds(setDoc(pollRef(owner), pollDoc({ roles: [CAM, SND], members: {}, assignments: {}, pool: {}, wait: [] })));
+    await assertFails(setDoc(pollRef(owner), pollDoc({ roles: CAM })));
+    await assertFails(setDoc(pollRef(owner), pollDoc({ roles: Array.from({ length: 51 }, (_, i) => 'r' + i) })));
+  });
+});
+
 /* ---------- polls ---------- */
 describe('polls', () => {
   const NEW = 'Zyxwvutsrq0987654321';
