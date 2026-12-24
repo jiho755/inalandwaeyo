@@ -39,7 +39,7 @@ ok((await p.locator('.tag', { hasText: '임시' }).count()) >= 1, 'small 임시 
 ok(!(await p.locator('main').innerText()).includes('이번 달 맡은 횟수') && !(await p.locator('main').innerText()).includes('임시 멤버: 박하늘'), 'count section (and its temp line) removed from 배정표');
 ok((await p.locator('.slot', { hasText: '박하늘' }).count()) >= 1, 'temp name shows in the slots (plain-text copy is gone)');
 // 회원 수/답 수/문구에 안 들어가요
-await tab(p, '일정 조율'); ok(!(await txt(p)).includes('박하늘'), 'temp is outside answered counts, reminders and the ask text');
+await tab(p, '일정 취합'); ok(!(await txt(p)).includes('박하늘'), 'temp is outside answered counts, reminders and the ask text');
 ok(!(await p.evaluate(() => window.__rota.getRoot().teams[0].members.some(m => m.name === '박하늘'))), 'temp is not a regular member');
 
 // UI: 팀원 화면에서 추가
@@ -68,7 +68,7 @@ await tab(p, '배정표'); await p.locator('button[data-fk="cal:2027-01-10"]').c
 r = await root(p); const q = r.teams[0].temps.find(x => x.name === '번개');
 ok(q && q.dates.join() === '2027-01-10' && q.roleIds.join() === 'r1' && r.teams[0].plan['2027-01-10'].r1[0].m === q.id && r.teams[0].plan['2027-01-10'].r1[0].lock === true, 'slot dialog: only a name; date and role come from the slot; placed and locked');
 // 링크 + 확정: 임시는 확정 뒤에만 poll에 들어가요
-await tab(p, '일정 조율'); await p.locator('button[data-fk=mklink]').click(); await closeDlg(p);
+await tab(p, '일정 취합'); await p.locator('button[data-fk=mklink]').click(); await closeDlg(p);
 ok(await until(async () => !!(await root(p)).teams[0].polls['2027-01']), 'link created'); const pid = (await root(p)).teams[0].polls['2027-01'].id;
 ok(!Object.values(store.get('polls/' + pid).members).includes('번개') && Object.keys(store.get('polls/' + pid).members).length === 2, 'open poll does not include temps');
 await tab(p, '배정표'); await p.evaluate(() => window.__rota.runAuto()); await answerOne(p); await p.getByRole('button', { name: '배정결과 공유' }).click();
@@ -137,7 +137,7 @@ ok(p.errs.length === 0 && mp.errs.length === 0, 'no errors (temps)', [p.errs, mp
     });
     ok(!o.over && !o.small.length && !o.tiny.length, 'layout @360: ' + name, JSON.stringify(o)); await bad(sp, name);
   };
-  for (const t of ['배정표', '일정 조율', '팀 관리', '설정']) { await tab(sp, t); await audit(t + ' (tab bar has 4 tabs)'); }
+  for (const t of ['배정표', '일정 취합', '팀 관리', '설정']) { await tab(sp, t); await audit(t + ' (tab bar has 4 tabs)'); }
   await plist(sp); await audit('team cards, long names'); await sp.locator('button[data-fk="tcard:t1"]').click(); await audit('team detail, 24 members');
   ok((await sp.locator('#msearch').count()) === 1, 'search box appears above 15 members'); await sp.fill('#msearch', '23'); ok((await sp.locator('.mrow').count()) < 24, 'search filters the list');
   await sp.fill('#msearch', '');
@@ -157,7 +157,7 @@ for (const scheme of ['light', 'dark']) {
   await sp.locator('button[data-fk="tcard:t_media"]').click(); await bad(sp, 'team detail ' + scheme); await sp.screenshot({ path: SHOT + 's4-team-detail' + sf + '.png' });
   await sp.evaluate(() => window.scrollTo(0, document.body.scrollHeight - 1400)); await sp.screenshot({ path: SHOT + 's5-temps' + sf + '.png' });
   await tab(sp, '설정'); await bad(sp, 'settings ' + scheme); await sp.screenshot({ path: SHOT + 's6-settings' + sf + '.png' });
-  await tab(sp, '일정 조율'); await bad(sp, 'off ' + scheme);
+  await tab(sp, '일정 취합'); await bad(sp, 'off ' + scheme);
   await tab(sp, '배정표'); await sp.locator('button.slot').first().click(); await bad(sp, 'slot dialog ' + scheme); await sp.screenshot({ path: SHOT + 's7-slot-dialog' + sf + '.png' });
   ok(sp.errs.length === 0, 'no errors (shots ' + scheme + ')', sp.errs);
 }

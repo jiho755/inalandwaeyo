@@ -13,7 +13,7 @@ const NAMES = ['김서연', '이도윤', '박지우', '최민준'];
 const KST = (y, m, d, hh = 0, mm = 0) => Date.UTC(y, m - 1, d, hh, mm) - 9 * 3600e3;
 const setDl = async (p, date, time) => { await p.locator('#deadline').fill(date); await p.locator('#deadline').blur(); if (time) { await p.locator('#deadlineTime').fill(time); await p.locator('#deadlineTime').blur(); } };
 async function newTeam(p, name = '미디어팀') {
-  await createTeam(p, { name, roles: ['자막'], members: NAMES }); await tab(p, '일정 조율');
+  await createTeam(p, { name, roles: ['자막'], members: NAMES }); await tab(p, '일정 취합');
 }
 async function leader(opts = {}) {
   const store = opts.store || makeStore();
@@ -28,14 +28,14 @@ async function leader(opts = {}) {
   await tab(p, '설정'); let t = await main(p);
   ok((await p.locator('#teamName').count()) === 0 && !t.includes('팀 이름') && !t.includes('정해진 요일') && !t.includes('모이는 시간과 장소') && (await p.locator('#tStart').count()) === 0, '설정: no team name, weekdays, time/place');
   ok(t.includes('계정') && !t.includes('역할') && (await p.locator('#newRole').count()) === 0, '설정 keeps only 계정 (roles moved to 팀 관리)');
-  await tab(p, '일정 조율'); t = await main(p);
+  await tab(p, '일정 취합'); t = await main(p);
   ok(t.indexOf('모이는 날') > 0 && t.indexOf('모이는 날') < t.indexOf('링크로 답 받기'), '모이는 날 before 링크로 답 받기');
   const top = await p.evaluate(() => { const g = document.querySelector('#gsum').getBoundingClientRect().top, n = document.querySelector('.mnav').getBoundingClientRect().bottom; return g - n; });
   ok(top >= 0 && top < 120, 'directly under the month selector', top);
   ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 시간과 장소 없음', 'summary without time/place', await p.locator('#gsum').innerText());
   ok((await p.locator('#tStart').count()) === 1 && (await p.locator('button[data-fk=gather]').getAttribute('aria-expanded')) === 'true', 'open by default while the team has not edited 모이는 날');
   await p.locator('button[data-fk=gather]').click(); ok((await p.locator('#tStart').count()) === 0, '바꾸기 folds it');
-  await tab(p, '배정표'); await tab(p, '일정 조율'); ok((await p.locator('#tStart').count()) === 1, 'still unedited: open again when coming back');
+  await tab(p, '배정표'); await tab(p, '일정 취합'); ok((await p.locator('#tStart').count()) === 1, 'still unedited: open again when coming back');
   await newTeam(p);
   ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 시간과 장소 없음', 'new team summary');
   ok((await p.locator('#tStart').count()) === 1, 'editors open by default for the new team');
@@ -50,22 +50,22 @@ async function leader(opts = {}) {
   await p.locator('button[data-fk="wd:3"]').click(); await p.locator('button[data-fk=tclear]').click();
   await p.locator('#place').fill(''); await p.locator('#place').blur();
   ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 시간과 장소 없음', 'cleared again');
-  await tab(p, '배정표'); await tab(p, '일정 조율');
+  await tab(p, '배정표'); await tab(p, '일정 취합');
   ok((await p.locator('#tStart').count()) === 0, 'after editing 모이는 날 it starts folded');
   await p.locator('button[data-fk=gather]').click();
   await p.locator('button[data-fk="wd:0"]').click();
-  await tab(p, '배정표'); ok((await main(p)).includes('일정 조율 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해 주세요.'), '배정표 empty state points to 일정 조율');
-  await tab(p, '일정 조율');
+  await tab(p, '배정표'); ok((await main(p)).includes('일정 취합 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해 주세요.'), '배정표 empty state points to 일정 취합');
+  await tab(p, '일정 취합');
   ok((await p.locator('#tStart').count()) === 1 && (await p.locator('#gsum').innerText()).startsWith('정해진 요일 없음'), 'open by default while no weekday and no date');
   // no members yet
   await tab(p, '팀 관리'); await p.locator('button[data-fk^="mrow:"]').first().click().catch(() => {});
   await p.keyboard.press('Escape');
   const fresh = await device(browser, makeStore()); const f = fresh.page; await f.goto(base); await f.waitForSelector('.sample');
   await createTeam(f, { name: '빈팀' });
-  await tab(f, '일정 조율'); t = await main(f);
+  await tab(f, '일정 취합'); t = await main(f);
   ok(t.includes('팀원이 없어요. 팀 관리 탭에서 팀원을 추가해 주세요.') && (await f.locator('button[data-fk=goteam]').count()) === 1 && (await f.locator('button[data-fk=gather]').count()) === 0, 'no members: only the message and 팀 관리 이동');
   await f.evaluate(() => { const s = window.__rota.getState(); s.members.push({ id: 'mx1', name: '한명', roleIds: [] }); });
-  await tab(f, '배정표'); await tab(f, '일정 조율');
+  await tab(f, '배정표'); await tab(f, '일정 취합');
   ok((await f.locator('button[data-fk=gather]').count()) === 1, 'with a member the 모이는 날 section is there');
   ok((await f.locator('#place').count()) === 1, 'open by default after adding the first member'); await f.locator('#place').fill('본당'); await f.locator('#place').blur();
   ok((await f.locator('#gsum').innerText()) === '매주 일요일 · 본당', 'editable', await f.locator('#gsum').innerText());
@@ -94,7 +94,7 @@ async function leader(opts = {}) {
   store.nowMs = KST(2026, 12, 17, 12, 0);
   // old date-only value loads unchanged, shown as 23:59
   const raw0 = await p.evaluate(() => JSON.parse(localStorage.getItem('rota.v1')));
-  await tab(p, '일정 조율');
+  await tab(p, '일정 취합');
   ok((await gs(p)).deadline['2027-01'] === '2026-12-20' && (await p.locator('#deadline').inputValue()) === '2026-12-20' && (await p.locator('#deadlineTime').inputValue()) === '23:59', 'old date-only value shown as 23:59, not rewritten');
   ok((await p.locator('#deadline').evaluate(e => e.getBoundingClientRect().height)) >= 44 && (await p.locator('#deadlineTime').evaluate(e => e.getBoundingClientRect().height)) >= 44, 'inputs are 44px tall');
   ok((await p.evaluate(() => document.documentElement.scrollWidth)) <= 360, 'no horizontal scroll at 360');
@@ -208,7 +208,7 @@ async function leader(opts = {}) {
   for (const r of ['음향', '조명', '방송']) { await addRole(p, r); await sleep(150); }
   await sleep(3500);
   ok((await toasts()).length === 0, 'a burst of edits: no toast');
-  await tab(p, '일정 조율'); await p.locator('button[data-fk=mklink]').click(); await until(async () => !!(await gs(p)).polls['2027-01']); await closeDlg(p);
+  await tab(p, '일정 취합'); await p.locator('button[data-fk=mklink]').click(); await until(async () => !!(await gs(p)).polls['2027-01']); await closeDlg(p);
   ok((await toasts()).includes('링크를 만들었어요'), 'toast for 링크 만들기'); await sleep(3500);
   const link = await p.locator('#linkbox').innerText();
   await p.evaluate(() => { window.__tl.length = 0; });
@@ -229,7 +229,7 @@ async function leader(opts = {}) {
   const d = await device(browser, makeStore()); const p = d.page; await p.goto(base); await p.waitForSelector('.sample');
   await p.evaluate(() => { window.__tl = []; const el = document.getElementById('toast'); new MutationObserver(() => window.__tl.push([performance.now(), el.textContent])).observe(el, { childList: true, characterData: true, subtree: true }); });
   await sleep(2000); ok((await p.evaluate(() => window.__tl.length)) === 0, 'signed out: no toast on load');
-  await tab(p, '설정'); await tab(p, '일정 조율'); await sleep(1800); ok((await p.evaluate(() => window.__tl.length)) === 0, 'signed out: moving between tabs shows nothing');
+  await tab(p, '설정'); await tab(p, '일정 취합'); await sleep(1800); ok((await p.evaluate(() => window.__tl.length)) === 0, 'signed out: moving between tabs shows nothing');
   if (!(await p.locator('#tStart').count())) await p.locator('button[data-fk=gather]').click(); await p.locator('button[data-fk="wd:3"]').click(); await sleep(3000);
   ok((await p.evaluate(() => window.__tl.length)) === 0, 'signed out: a local edit shows no toast either');
 }

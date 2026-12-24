@@ -38,7 +38,7 @@ async function setup() {
     s.answered[m] = s.members.map(x => x.id);
     return { month: m, dates, ids: Object.fromEntries(s.members.map(x => [x.name, x.id])), sound: rid('음향'), video: rid('방송') };
   });
-  await nav(L, '일정 조율'); await nav(L, '배정표');
+  await nav(L, '일정 취합'); await nav(L, '배정표');
   const t = { store, L, ...info };
   t.pid = () => [...store.docs.keys()].find(k => /^polls\/[^/]+$/.test(k)).split('/')[1];
   t.sid = (i, name, role = '음향') => info.dates[i].split('-').join('') + '_' + info.ids[name] + '_' + role;
@@ -177,7 +177,7 @@ async function request(t, p, i, reason, shot) {
 
   // 링크를 지우면 메모도 지워져요
   await request(t, await (async () => { const M = await member(t, t.pid()); await pick(M, '지영'); return M; })(), 2, '메모');
-  await nav(L, '일정 조율'); await fk(L, 'dellink').click();
+  await nav(L, '일정 취합'); await fk(L, 'dellink').click();
   ok((await dlgText(L)).includes('링크를 삭제할까요?') && (await L.locator('#dlgTitle').innerText()) === '링크 삭제', 'link delete wording');
   await L.locator('dialog[open] .btn.fill').click();
   ok(await until(() => ![...t.store.docs.keys()].some(k => k.startsWith('polls/'))), 'link delete removes swapNotes too', [...t.store.docs.keys()]);
@@ -187,7 +187,7 @@ async function request(t, p, i, reason, shot) {
 /* ===== 답 받는 링크의 덧붙이는 말, 새 팀원 배지, 팀 삭제 ===== */
 {
   const t = await setup(); const { L } = t;
-  await nav(L, '일정 조율'); await fk(L, 'mklink').click(); await L.waitForSelector('dialog[open] #shareNote');
+  await nav(L, '일정 취합'); await fk(L, 'mklink').click(); await L.waitForSelector('dialog[open] #shareNote');
   const base0 = await L.locator('dialog[open] .pre').innerText();
   await L.locator('#shareNote').fill('꼭 답해 주세요'); await L.locator('#shareKeep').check(); await fk(L, 'sharecopy').click();
   ok(await until(async () => (await clip(L)) === base0 + '\n\n꼭 답해 주세요'), 'answer link share with note', await clip(L));

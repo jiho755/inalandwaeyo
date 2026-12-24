@@ -20,12 +20,12 @@ const NAMES = ['김서연', '이도윤', '박지우', '최민준'];
 for (const w of [320, 360]) {
   const { p } = await dev({ w });
   const tabs = await p.evaluate(() => [...document.querySelectorAll('nav.tabs .tab')].map(b => { const s = b.querySelector('span'), r = s.getBoundingClientRect(), br = b.getBoundingClientRect(); return { t: s.textContent, h: r.height, fits: s.scrollWidth <= br.width, right: br.right }; }));
-  ok(tabs.map(x => x.t).join('|') === '배정표|일정 조율|팀 관리|설정', 'tab labels at ' + w, tabs.map(x => x.t));
+  ok(tabs.map(x => x.t).join('|') === '배정표|일정 취합|팀 관리|설정', 'tab labels at ' + w, tabs.map(x => x.t));
   ok(tabs.every(x => x.h < 20 && x.fits && x.right <= w), 'four tab labels fit on one line at ' + w, tabs);
 }
 {
   const { p } = await dev(); let all = '';
-  for (const t of ['배정표', '일정 조율', '팀 관리', '설정']) { await tab(p, t); all += await main(p) + '\n'; }
+  for (const t of ['배정표', '일정 취합', '팀 관리', '설정']) { await tab(p, t); all += await main(p) + '\n'; }
   await tab(p, '배정표');
   ok(!all.includes('날짜 더하기') && !/더하기/.test(all) && !/팀원 탭|팀원 목록/.test(all), 'labels: no 더하기, no 팀원 탭');
   ok((await p.locator('button[data-fk=adddate]').count()) === 0 && (await p.locator('input[type=date]').count()) === 0 && !all.includes('빈 날을 누르면'), 'date add: no bottom section, no hint');
@@ -150,7 +150,7 @@ for (const w of [320, 360]) {
 /* ===== 6. 링크 창과 링크 줄 (못 하는 날) ===== */
 {
   const { p, store } = await dev({ user: U });
-  await createTeam(p, { name: '링크팀', roles: ['자막'], members: NAMES }); await tab(p, '일정 조율');
+  await createTeam(p, { name: '링크팀', roles: ['자막'], members: NAMES }); await tab(p, '일정 취합');
   await p.locator('button[data-fk=mklink]').click();
   ok(await until(async () => (await dlgText(p).catch(() => '')).includes('팀원이 달력에서 안 되는 날을 눌러 답해요. 아래 글')), 'dialog right after 링크 만들기');
   const dt = await dlgText(p); const pid = (await gs(p)).polls['2027-01'].id;

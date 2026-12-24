@@ -40,7 +40,7 @@ async function run(w, scheme, font) {
     s.time = { start: '08:00', end: '17:00' }; s.place = '향군타워 16층';
     return { dates, a, b, month: m, ids: Object.fromEntries(s.members.map(x => [x.name, x.id])) };
   });
-  await nav(L, '일정 조율'); await nav(L, '배정표');
+  await nav(L, '일정 취합'); await nav(L, '배정표');
 
   // 3. 시간·장소
   ok((await L.locator('#daycard .gmeta').innerText()) === META, `${tag}: time/place on the day card`);
@@ -130,7 +130,7 @@ async function run(w, scheme, font) {
   // 4·5. 삭제 버튼
   await L.bringToFront();
   await L.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await nav(L, '일정 조율'); await nav(L, '배정표');
+  await nav(L, '일정 취합'); await nav(L, '배정표');
   ok(await until(async () => (await L.locator('#swapcard').innerText()).includes('승인 대기'), 15000), `${tag}: leader sees the request`);
   await fk(L, `swno:${sid}`).click();
   await until(async () => (await fk(L, 'swclose:' + sid).count()) === 1 && await fk(L, 'swclose:' + sid).isEnabled());
@@ -140,7 +140,7 @@ async function run(w, scheme, font) {
   await isRed(L.locator('dialog[open] .dlg-acts .btn.fill'), 'close request'); await shot(L, 'close-request');
   await L.keyboard.press('Escape'); await closed(L);
 
-  await nav(L, '일정 조율'); await fk(L, 'dellink').click();
+  await nav(L, '일정 취합'); await fk(L, 'dellink').click();
   await isRed(L.locator('dialog[open] .dlg-acts .btn.fill'), 'delete link'); await L.keyboard.press('Escape'); await closed(L);
 
   // 6. 역할 필터

@@ -67,7 +67,7 @@ const seedTeam = async p => { // 새로 시작 + 팀원
   await p.screenshot({ path: SHOT + 'l-team-account.png', fullPage: false });
   ok(p.errs.length === 0, 'no console errors (cloud errors)', p.errs);
   // 링크 만들기 실패
-  await tab(p, '일정 조율'); await p.evaluate(() => { window.__fbHang = false; }); store.failNext = 'unavailable';
+  await tab(p, '일정 취합'); await p.evaluate(() => { window.__fbHang = false; }); store.failNext = 'unavailable';
   await p.locator('button', { hasText: '링크 만들기' }).first().click();
   ok(await until(async () => (await body(p)).includes('링크를 만들지 못했어요')), 'create link failure -> message');
   ok((await p.evaluate(() => window.__rota.getState().polls['2027-01'])) === undefined, 'no half-created poll in state');

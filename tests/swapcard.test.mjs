@@ -6,7 +6,7 @@ const { srv, base } = await startServer();
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const U = { uid: 'u1', email: 'leader@example.com' }, SHOT = '/tmp/swapcard-';
 const fk = (p, k) => p.locator('[data-fk="' + k + '"]');
-const nav = (p, i) => p.locator('nav button').nth(i).click();   // 0 배정표, 1 일정 조율
+const nav = (p, i) => p.locator('nav button').nth(i).click();   // 0 배정표, 1 일정 취합
 const LONG = 'Family event again!!';   // 새 요청의 사유는 20자까지
 
 async function setup({ w = 390, scheme = 'light', font = 'm' } = {}) {

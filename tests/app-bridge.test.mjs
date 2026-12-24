@@ -74,7 +74,7 @@ for (const [code, text] of [['cancelled', '로그인을 취소했어요'], ['no-
 /* 2. 복사와 공유 */
 {
   const { p } = await dev({ user: U, clientId: true });
-  await createTeam(p, { name: '앱팀', roles: ['자막'], members: ['김서연', '이도윤'] }); await tab(p, '일정 조율');
+  await createTeam(p, { name: '앱팀', roles: ['자막'], members: ['김서연', '이도윤'] }); await tab(p, '일정 취합');
   await p.locator('button[data-fk=mklink]').click();
   ok(await until(async () => (await dlgText(p).catch(() => '')).includes('팀원이 달력에서 안 되는 날을 눌러 답해요. 아래 글')), 'share dialog opens');
   const names = await p.locator('dialog[open] .dlg-acts button').allInnerTexts();
@@ -103,7 +103,7 @@ for (const [code, text] of [['cancelled', '로그인을 취소했어요'], ['no-
   const tabName = () => p.evaluate(() => window.__rota.ui ? window.__rota.ui.tab : null);
   ok((await back()) === false, 'plan tab, nothing open -> false');
   await tab(p, '설정'); ok((await back()) === true && (await p.locator('nav button[aria-current=page], nav button.on').first().innerText()).includes('배정표'), 'settings -> plan tab', await p.locator('nav').innerText());
-  await tab(p, '일정 조율'); ok((await back()) === true && (await back()) === false, 'off tab -> plan, then false');
+  await tab(p, '일정 취합'); ok((await back()) === true && (await back()) === false, 'off tab -> plan, then false');
   await tab(p, '팀 관리'); await p.locator('button[data-fk^="tcard:"]').first().click(); await p.waitForSelector('button[data-fk=pback]');
   ok((await back()) === true && (await p.locator('button[data-fk=pback]').count()) === 0 && (await p.locator('nav button', { hasText: '팀 관리' }).count()) === 1, 'team screen -> team list');
   ok((await back()) === true && (await back()) === false, 'team list -> plan -> false');
@@ -171,7 +171,7 @@ const pushDev = async (o = {}) => {
 {
   const store = makeStore(); const { page: p } = await device(browser, store, { user: U });
   await p.goto(base); await p.waitForSelector('.sample');
-  await createTeam(p, { name: '웹팀', roles: ['자막'], members: ['김서연'] }); await tab(p, '일정 조율');
+  await createTeam(p, { name: '웹팀', roles: ['자막'], members: ['김서연'] }); await tab(p, '일정 취합');
   await p.locator('button[data-fk=mklink]').click();
   ok(await until(async () => (await p.locator('dialog[open] pre').count()) === 1), 'browser: link made');
   await sleep(300);
@@ -179,7 +179,7 @@ const pushDev = async (o = {}) => {
 }
 {
   const { store, p } = await pushDev({ user: U });
-  await createTeam(p, { name: '알림팀', roles: ['자막'], members: ['김서연', '이도윤'] }); await tab(p, '일정 조율');
+  await createTeam(p, { name: '알림팀', roles: ['자막'], members: ['김서연', '이도윤'] }); await tab(p, '일정 취합');
   ok(await until(async () => (await asked(p)) === 1), 'permission asked right after sign-in');
   await p.locator('button[data-fk=mklink]').click();
   ok(await until(async () => (await p.locator('dialog[open]').count()) === 1) && (await asked(p)) === 1, 'creating a link does not ask again');
@@ -216,7 +216,7 @@ const pushDev = async (o = {}) => {
   await tab(p, '배정표'); await p.evaluate(() => { location.hash = '#tab=off'; });
   ok(await until(async () => (await onTab(p)) === 'off') && await p.evaluate(() => location.hash === ''), '#tab=off switches tab and is cleared');
   await p.goto(base + 'privacy.html'); await p.goto(base + '#tab=off'); await p.waitForSelector('nav button');
-  ok((await onTab(p)) === 'off' && await p.evaluate(() => location.hash === ''), 'opening with #tab=off starts on 일정 조율');
+  ok((await onTab(p)) === 'off' && await p.evaluate(() => location.hash === ''), 'opening with #tab=off starts on 일정 취합');
   // 계정 삭제
   await tab(p, '설정'); await p.locator('button[data-fk=delacct]').click(); await p.fill('#delConfirm', '삭제'); await p.locator('button[data-fk=delgo]').click();
   ok(await until(() => p.evaluate(() => window.__rota.del.finished)) && tokens(store).length === 0, 'account deletion removes the token', tokens(store));

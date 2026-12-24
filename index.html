@@ -373,7 +373,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
 .tcard{ display:grid; gap:0.25rem; width:100%; text-align:left; cursor:pointer; font:inherit; color:var(--text); }
 .tcard.newteam{ position:relative; }
 .tcard.tord.newteam::after{ display:none; }
-.tcard.newteam::after{ content:'N'; position:absolute; top:0.625rem; right:0.625rem; width:1.25rem; height:1.25rem; border-radius:50%; background:#e5322d; color:#fff; font-size:0.6875rem; font-weight:700; line-height:1.25rem; text-align:center; }   /* 새 팀 3일 */
+.tcard.newteam::after{ content:'N'; position:absolute; top:0.625rem; right:0.625rem; width:1.5rem; height:1.5rem; border-radius:50%; background:#e5322d; color:#fff; font-size:0.875rem; font-weight:700; line-height:1; display:flex; align-items:center; justify-content:center; font-variant-numeric:tabular-nums; }   /* 새 팀 3일: 글자는 원의 가로·세로 가운데 */
 .f-list .tcard:first-child{ margin-top:calc(0.25rem - 2px); }   /* '0개 팀 · 00명' 줄은 첫 카드에 붙여요 */
 .f-list .top .sub{ margin-top:4px; }   /* 팀 목록: 제목과 '0개 팀 · 00명' 사이는 두 배(2px → 4px) */
 .tc-roles{ display:flex; flex-wrap:wrap; gap:0.25rem; margin-top:0.125rem; }
@@ -1115,7 +1115,7 @@ const ICONS = {
   chev: '<path d="M7 10l5 5 5-5"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
   plan: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
-  off: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M10 14l4 4M14 14l-4 4"/>',
+  off: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M9 15.5l2 2 4-4"/>',   // 일정 취합: 달력 + 체크
   people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17.5 14.6c2.4.2 3.7 1.8 4 4.4"/>',
   pin: '<path d="M9 4h6l-1 6 3 3.5H7L10 10z"/><path d="M12 13.5V21"/>',
   up: '<path d="M6 15l6-6 6 6"/>', grip: '<path d="M5 7h14M5 12h14M5 17h14"/>',
@@ -1491,7 +1491,7 @@ function askDrop(d, run) {
   confirmDlg(T('날짜 빼기'), T('이 날의 배정도 함께 지워져요.') + ' ' + T('되돌릴 수 없어요.') + ' ' + T('{date}을 뺄까요?', { date: labelD(d) }), T('빼기'), run, true);
 }
 
-// 일정 조율 › 모이는 날에서 정한 시간·장소 (정한 것만)
+// 일정 취합 › 모이는 날에서 정한 시간·장소 (정한 것만)
 const gatherMeta = st => [st.time ? st.time.start + '–' + st.time.end : '', st.place || ''].filter(Boolean).join(' · ');
 function dayStats(st, d) {
   let vac = 0, con = 0, total = 0;
@@ -1700,7 +1700,7 @@ function viewPlan() {
     // 역할이나 팀원이 없으면 팀 관리로 가는 버튼만 보여요
     root.classList.add('fillv');
     root.append(h('div', { class: 'empty-full' },
-      h('p', { class: 'msg', text: st.members.length ? T('역할이 없어요. 팀 관리 탭에서 역할을 추가해 주세요.') : st.roles.length && !st.sample ? T('팀원이 없어요. 팀 관리에서 추가하거나, 일정 조율에서 답 받는 링크를 보내 팀원이 직접 이름을 적게 해 주세요.') : T('팀원이 없어요. 팀 관리 탭에서 팀원을 추가해 주세요.') }),
+      h('p', { class: 'msg', text: st.members.length ? T('역할이 없어요. 팀 관리 탭에서 역할을 추가해 주세요.') : st.roles.length && !st.sample ? T('팀원이 없어요. 팀 관리에서 추가하거나, 일정 취합에서 답 받는 링크를 보내 팀원이 직접 이름을 적게 해 주세요.') : T('팀원이 없어요. 팀 관리 탭에서 팀원을 추가해 주세요.') }),
       h('button', { class: 'btn primary', fk: 'goteam', text: T('팀 관리 이동'), onclick: () => { ui.peopleTeam = noTeam() ? null : state.id; go('people'); } })));
     return root;
   }
@@ -1715,7 +1715,7 @@ function viewPlan() {
   const sel = pickedDay(st, dates);
   const free = ui.pday && !dates.includes(ui.pday) && monthOf(ui.pday) === st.month ? ui.pday : null;   // 모이는 날이 아닌데 눌러 본 날
   if (dates.length) mid.append(h('div', { class: 'mvrow' }, h('button', { class: 'btn ghost sm', fk: 'monthview', text: T('한눈에 보기'), onclick: openMonthView })));
-  if (!dates.length) mid.append(h('div', { class: 'empty-state' }, h('p', {}, T('이 달에는 정한 날짜가 없어요.'), h('br'), T('일정 조율 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해 주세요.'))));
+  if (!dates.length) mid.append(h('div', { class: 'empty-state' }, h('p', {}, T('이 달에는 정한 날짜가 없어요.'), h('br'), T('일정 취합 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해 주세요.'))));
   {
     mid.append(calGrid(st.month, d => {
       const n = +d.slice(8);
@@ -1744,7 +1744,7 @@ function viewPlan() {
     mid.append(h('div', { class: 'tabrow' }, h('button', { class: 'btn ghost sm', fk: 'dayauto', onclick: () => runDayAuto(sel) }, icon('run', 'sm'), T('이 날 자동으로 채우기'))));
   // 링크 버튼에서 생긴 안내(ui.lnote)는 위가 아니라 그 버튼 바로 아래에 보여요. 링크 버튼: 마감 지난 링크는 보내지 않아요
   if (!dates.length) mid.append(planNote());
-  // 배정결과 공유는 일정 조율에서 답을 하나라도 받았거나 이미 공유한 달에만 보여요
+  // 배정결과 공유는 일정 취합에서 답을 하나라도 받았거나 이미 공유한 달에만 보여요
   const canShare = dates.length && (st.members.some(m => isAnswered(st, m.id, st.month)) || st.published[st.month] || (st.polls[st.month] && st.polls[st.month].status === 'confirmed'));
   // 공유하기 전에 날짜를 더했을 때 배정표에서도 답 받는 링크를 만들거나 보낼 수 있어요. 열린 링크는 날짜·팀원이 저절로 맞춰져요
   // 링크 버튼에서 생긴 안내는 그 버튼 바로 위에 보여요
@@ -1758,7 +1758,7 @@ function viewPlan() {
   return root;
 }
 
-/* ---------- 일정 조율 (못 하는 날 받기) ---------- */
+/* ---------- 일정 취합 (못 하는 날 받기) ---------- */
 function toggleOff(mem, d) {
   const was = isOff(state, mem.id, d);
   commit(s => {
@@ -1786,7 +1786,7 @@ function allOk(mem) {
 }
 function viewOff() {
   const st = state, dates = monthDates(st, st.month), root = h('div');
-  root.append(header(T('일정 조율')), teamPick());
+  root.append(header(T('일정 취합')), teamPick());
   if (!st.members.length && (!st.roles.length || st.sample)) {
     // 배정표와 같아요: 문구는 화면 가운데, 팀 관리 이동는 아래
     root.classList.add('fillv');
@@ -1857,7 +1857,7 @@ function viewSettings() {
   refreshBio();
   const themeLabel = v => ({ system: T('시스템 설정 따르기'), light: T('라이트'), dark: T('다크') })[v];
   const fontLabel = v => ({ s: T('작게'), m: T('보통'), l: T('크게'), x: T('아주 크게') })[v];
-  const startLabel = v => v === 'off' ? T('일정 조율') : T('배정표');
+  const startLabel = v => v === 'off' ? T('일정 취합') : T('배정표');
   const langLabel = v => v === 'en' ? 'English' : '한국어';
   root.append(settingsGroup(T('화면'), [
     srow(T('화면 모드'), themeLabel(prefs.theme), { fk: 's-theme', chev: true, onclick: () => openChoose(T('화면 모드'), THEMES.map(v => ({ v, label: themeLabel(v) })), prefs.theme, v => setPref('theme', v), 'opt:') }),
@@ -2252,7 +2252,7 @@ function tourSteps() {
     { t: T('팀 선택'), d: T('여러 팀을 만들었다면 여기서 골라요. 처음에는 예시 팀이 보여요.'), q: ['main .tsw'], tab: 'plan' },
     { t: T('배정표'), d: T('모이는 날마다 누가 어떤 역할을 맡는지 보여요. 날짜를 누르면 사람을 바꾸거나 날짜를 더할 수 있어요.'), q: ['main .cal-h', 'main .cal-g'], tab: 'plan' },
     { t: T('팀 관리'), d: T('팀을 만들고 역할과 팀원을 넣어요. 팀원마다 맡을 수 있는 역할을 골라 둬요.'), q: ['nav [data-tab=people]'], tab: 'plan' },
-    { t: T('일정 조율'), d: T('모이는 요일을 정하고, 링크를 단톡방에 보내 팀원들이 안 되는 날을 받아요.'), q: ['nav [data-tab=off]'], tab: 'plan' },
+    { t: T('일정 취합'), d: T('모이는 요일을 정하고, 링크를 단톡방에 보내 팀원들이 안 되는 날을 받아요.'), q: ['nav [data-tab=off]'], tab: 'plan' },
     login
       ? { t: T('설정에서 로그인'), d: T('구글로 로그인하면 자료가 계정에 저장되고, 링크로 팀원 답을 받을 수 있어요. 이 가이드는 설정에서 다시 볼 수 있어요.'), q: ['main [data-fk=signin]'], tab: 'settings', last: T('로그인하기'), act: () => startSignIn() }
       : { t: T('설정'), d: T('계정, 화면 모드, 글자 크기, 앱 잠금이 있어요. 이 가이드는 설정에서 다시 볼 수 있어요.'), q: ['nav [data-tab=settings]'], tab: 'plan' }
@@ -2813,7 +2813,7 @@ function shareDialog(title, intro, base, scope, kind) {
   const show = () => { clr.style.visibility = extra.value ? 'visible' : 'hidden'; };
   show(); extra.addEventListener('input', show);
   const take = () => { const note = extra.value.trim().slice(0, NOTE_MAX); keepNote(tid, kind, keep.checked ? note : ''); return withNote(base, note); };
-  // 일정 조율에서는 링크를 복사해도 안내를 띄우지 않아요
+  // 일정 취합에서는 링크를 복사해도 안내를 띄우지 않아요
   const again = text => copyOut(text, scope === 'off' ? '' : T('복사했어요. 단톡방에 붙여 넣어 주세요.'), scope || 'plan');
   const acts = [h('button', { class: 'btn ghost', text: T('닫기'), onclick: closeDlg })];
   if (native) acts.push(h('button', { class: 'btn ghost', fk: 'shareapp', text: T('공유하기'), onclick: () => { const text = take(); closeDlg(); native.call('share', { text }).catch(() => again(text)); } }));
@@ -3453,7 +3453,7 @@ function gatherSummary(st) {
   if (tm || pl) a.push(...[tm, pl].filter(Boolean)); else a.push(T('시간과 장소 없음'));
   return a.join(' · ');
 }
-// 일정 조율의 '날짜 고르기' 달력: 누르면 모이는 날에 넣거나 빼요
+// 일정 취합의 '날짜 고르기' 달력: 누르면 모이는 날에 넣거나 빼요
 function datePicker(st) {
   const dates = monthDates(st, st.month), key = st.id + st.month;
   // 날짜를 빼서 임시 멤버의 오는 날이 없어졌을 때만 알려요 (다음 변경 때 지워져요)
@@ -4217,7 +4217,7 @@ function askTempForSlot(date, role, idx) {
 
 /* ---------- shell ---------- */
 const TABS = ['plan', 'off', 'people', 'settings'];
-const tabLabels = () => ({ plan: T('배정표'), off: T('일정 조율'), people: T('팀 관리'), settings: T('설정') });
+const tabLabels = () => ({ plan: T('배정표'), off: T('일정 취합'), people: T('팀 관리'), settings: T('설정') });
 const tabEls = TABS.map(k => {
   const b = h('button', { class: 'tab', 'data-tab': k, onclick: () => leaveNew(() => go(k)) }, icon(k), h('span'));
   $('tabs').append(b); return b;

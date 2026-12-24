@@ -10,13 +10,13 @@ let c = await cur(); ok(c.t === '팀 선택' && c.n === '1/5' && c.tab === 'plan
 await p.screenshot({ path: SHOT + 'tour-1.png' });
 const titles = [c.t];
 for (let i = 0; i < 4; i++) { await p.locator('[data-fk=tour-next]').click(); await p.waitForTimeout(400); c = await cur(); titles.push(c.t); if (i < 3) await p.screenshot({ path: SHOT + 'tour-' + (i + 2) + '.png' }); }
-ok(titles.join('|') === '팀 선택|배정표|팀 관리|일정 조율|설정에서 로그인', 'steps in order', titles);
+ok(titles.join('|') === '팀 선택|배정표|팀 관리|일정 취합|설정에서 로그인', 'steps in order', titles);
 ok(c.tab === 'settings' && c.next === '로그인하기' && c.n === '5/5', 'last step opens 설정 and points at 구글로 로그인', c);
 const sp = await p.evaluate(() => { const a = document.querySelector('.tour-sp').getBoundingClientRect(), b = document.querySelector('[data-fk=signin]').getBoundingClientRect(); return a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom; });
 ok(sp, 'spotlight covers the sign-in button');
 await p.screenshot({ path: SHOT + 'tour-5.png' });
 await p.locator('[data-fk=tour-prev]').click(); await p.waitForTimeout(400); c = await cur();
-ok(c.t === '일정 조율' && c.tab === 'plan', 'previous goes back to the 배정표 screen', c);
+ok(c.t === '일정 취합' && c.tab === 'plan', 'previous goes back to the 배정표 screen', c);
 await p.locator('[data-fk=tour-x]').click();
 ok((await p.locator('.tour').count()) === 0, 'close removes the guide');
 await p.reload(); await p.waitForSelector('nav'); await p.waitForTimeout(1500);

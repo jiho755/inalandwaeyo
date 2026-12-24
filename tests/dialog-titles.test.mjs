@@ -38,7 +38,7 @@ await answerOne(p);
 await check(row('share'), '배정결과 공유', '그래도 공유할까요?'); await close();
 
 // 링크
-await nav('일정 조율');
+await nav('일정 취합');
 await p.waitForFunction(() => window.__rota.sync.ready);
 await check(row('mklink'), '링크 만들기'); await close();
 await check(row('dellink'), '링크 삭제', '링크를 삭제할까요?'); await close();

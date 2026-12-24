@@ -24,7 +24,7 @@ for (const [w, scheme, font] of [[390, 'light', 'm'], [412, 'dark', 'x']]) {
     s.plan[dates[0]] = { [a]: [{ m: id('최지호'), lock: true }], [b]: [{ m: id('김민수'), lock: true }] };
     return { d0: dates[0], a, b, c };
   });
-  await nav(L, '일정 조율'); await nav(L, '배정표');
+  await nav(L, '일정 취합'); await nav(L, '배정표');
   await fk(L, 'cal:' + t.d0).click(); await L.waitForSelector('#daycard');
   // X가 역할 줄마다 있고, 날짜 빼기 X와 같은 세로줄
   const dayX = await box(fk(L, 'rm:' + t.d0)), roleX = await box(fk(L, `rrm:${t.d0}:${t.c}`));

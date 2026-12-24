@@ -95,7 +95,7 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
 }
 {
   const { p } = await dev({ user: U });
-  await createTeam(p, { name: '링크팀', roles: ['접수'], members: NAMES }); await tab(p, '일정 조율');
+  await createTeam(p, { name: '링크팀', roles: ['접수'], members: NAMES }); await tab(p, '일정 취합');
   ok(await until(async () => (await p.evaluate(() => window.__rota.sync.ready))), 'sync ready');
   await p.locator('button[data-fk=mklink]').click();
   ok(await until(async () => (await toastText(p)) === '링크를 만들었어요', 4000), 'toast: 링크를 만들었어요');
@@ -109,7 +109,7 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   const m = await main(p);
   ok(m.includes('배정 결과를 공유했어요.') && !m.includes('올렸') && !m.includes('답 다시 받기') && (await p.locator('button[data-fk=reopen]').count()) === 0, '배정표: 배정 결과를 공유했어요., no reopen button');
   ok(m.includes('공유한 배정과 같아요') && (await p.locator('button[data-fk=republish]').count()) === 0, 'unchanged: no republish button');
-  await tab(p, '일정 조율'); const o = await main(p);
+  await tab(p, '일정 취합'); const o = await main(p);
   ok(o.includes('배정 결과를 공유했어요. 더 이상 답을 받지 않아요.') && !o.includes('다시 답을 받고 있어요') && !o.includes('올렸') && !o.includes('링크는 그대로예요'), '못 하는 날: 공유했어요. 더 이상 답을 받지 않아요.');
   ok((await p.getByRole('button', { name: '답 다시 받기' }).count()) === 0, 'no reopen anywhere');
   // 바뀌면 문구와 버튼
@@ -293,7 +293,7 @@ await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), rootBeforeAdd);
   ok((await p.locator(sel('2027-01-17')).getAttribute('aria-pressed')) === 'true', 'selection survives the auto fill');
   // 충돌 표시
   await p.evaluate(() => { const R = window.__rota, s = R.getState(); const mid = s.plan['2027-01-10'][s.roles[0].id][0].m; s.off[mid] = ['2027-01-10']; });
-  await tab(p, '일정 조율'); await tab(p, '배정표');
+  await tab(p, '일정 취합'); await tab(p, '배정표');
   ok((await p.locator(sel('2027-01-03')).getAttribute('aria-pressed')) === 'true', 'leaving the tab forgets the manual choice (back to the default day)');
   t = await p.locator(sel('2027-01-10')).innerText(); ok(t.includes('!'), 'conflict mark in the cell', t);
   await p.locator(sel('2027-01-10')).click();

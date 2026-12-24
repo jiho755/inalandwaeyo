@@ -105,7 +105,7 @@ ok(!t0.members.some(m => m.id === del.id) && t0.gone.some(g => g.id === del.id &
 ok(t0.plan['2026-11-01'].r1[0].m === del.id, 'past month keeps the person\'s slot');
 ok(await p.evaluate(id => window.__rota.nameOfId(window.__rota.getRoot().teams[0], id), del.id) === '황예진', 'past month still resolves the name');
 ok(!(await p.locator('main').innerText()).includes('황예진'), 'tombstone is excluded from the member list');
-await tab(p, '일정 조율'); ok(!(await txt(p)).includes('황예진'), 'tombstone is excluded from answers/counts');
+await tab(p, '일정 취합'); ok(!(await txt(p)).includes('황예진'), 'tombstone is excluded from answers/counts');
 await tab(p, '배정표'); ok((await p.locator('button[data-fk=undo]').count()) === 0 && dd.includes('되돌릴 수 없어요'), 'no undo; the confirm says so', dd);
 ok(p.errs.length === 0, 'no errors (people flows)', p.errs);
 await browser.close(); srv.close();

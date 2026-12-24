@@ -34,7 +34,7 @@ async function run(w, scheme, font) {
     return { dates, a, b, month: m, ids: Object.fromEntries(s.members.map(x => [x.name, x.id])) };
   });
   const [d0, d1, d2] = t.dates;
-  await nav(L, '일정 조율'); await nav(L, '배정표');
+  await nav(L, '일정 취합'); await nav(L, '배정표');
 
   // 1. 공유 창: 체크가 입력 칸 바로 아래
   await fk(L, 'share').click(); await L.waitForSelector('dialog[open] #shareNote');
@@ -116,7 +116,7 @@ async function run(w, scheme, font) {
   await A.locator('#mdclose').click();
 
   // 5. 작은 버튼 높이
-  await nav(L, '일정 조율'); await nav(L, '배정표'); await L.waitForSelector('#swapcard');
+  await nav(L, '일정 취합'); await nav(L, '배정표'); await L.waitForSelector('#swapcard');
   await fk(L, 'cal:' + d0).click().catch(() => {});
   if (await L.locator('dialog[open]').count()) await L.keyboard.press('Escape');
   const rem = await L.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
@@ -133,7 +133,7 @@ async function run(w, scheme, font) {
   ok(sr.right - last.right <= 1, `${tag}: swap buttons aligned right`);
   if (await fk(L, 'republish').count()) { const h3 = await rect(L.locator('section.card h3', { hasText: '공유한 배정과 달라요' })), rb = await rect(fk(L, 'republish')); ok(rb.y >= h3.bottom - (font === 'm' ? 12 : 0), `${tag}: republish button clear of the title`, { h3, rb }); }
   await fits(L, 'plan'); await shot(L, 'plan');
-  await nav(L, '일정 조율');
+  await nav(L, '일정 취합');
   if (!(await L.locator('[data-fk=hand][aria-expanded=true]').count())) await fk(L, 'hand').click();
   if (!(await L.locator('#tStart').count())) await fk(L, 'gather').click();
   await small('[data-fk=hand], [data-fk=gather]', '설정 toggles');
@@ -144,7 +144,7 @@ async function run(w, scheme, font) {
   ok(th.every(h => h >= 44 && h <= (font === 'x' ? 5.2 : 3.4) * rem), `${tag}: tiles compact`, th);
   const cut = await L.locator('.mgrid .chip span, .dgrid .dlab, .dgrid .dlab > span').evaluateAll(e => e.filter(x => { const b = x.closest('button').getBoundingClientRect(), r = x.getBoundingClientRect(); return x.scrollWidth > x.clientWidth + 1 || r.left < b.left + 1 || r.right > b.right - 1; }).map(x => x.textContent));
   ok(!cut.length, `${tag}: nothing cut off in the tiles`, cut);
-  await fits(L, '일정 조율'); await shot(L, 'off');
+  await fits(L, '일정 취합'); await shot(L, 'off');
   ok(!L.errs.filter(e => !/permission-denied|gsi|accounts\.google/.test(e)).length && !store.violations.length, `${tag}: no errors`, [L.errs, store.violations]);
 }
 await run(390, 'light', 'm');

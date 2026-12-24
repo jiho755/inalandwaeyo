@@ -6,7 +6,7 @@ const d = await device(browser, makeStore(), { w: 360, h: 800 }), p = d.page;
 await p.goto(base); await p.waitForSelector('.tsw');
 await p.locator('nav button', { hasText: '설정' }).click();
 ok(!(await p.locator('header.top').innerText()).includes('이날안돼요'), 'no app name under 설정', await p.locator('header.top').innerText());
-await p.locator('nav button', { hasText: '일정 조율' }).click();
+await p.locator('nav button', { hasText: '일정 취합' }).click();
 const rot = () => p.locator('button[data-fk=gather] svg').evaluate(e => getComputedStyle(e).transform);
 await p.locator('button[data-fk=gather]').click(); await p.waitForTimeout(300);
 const closed = await rot(); await p.locator('button[data-fk=gather]').click(); await p.waitForTimeout(300); const open = await rot();
@@ -15,10 +15,10 @@ const hrot = () => p.locator('button[data-fk=hand] svg').evaluate(e => getComput
 const h0 = await hrot(); await p.locator('button[data-fk=hand]').click(); await p.waitForTimeout(300); const h1 = await hrot(); await p.locator('button[data-fk=hand]').click(); await p.waitForTimeout(300);
 ok(h0 === 'none' && h1 !== 'none' && (await p.locator('button[data-fk=hand]').innerText()) === '설정' && (await p.locator('button[data-fk=gather]').innerText()) === '설정' && !(await p.locator('.disc').count()), 'both toggles are 설정 buttons with a turning chevron', h0 + ' / ' + h1);
 ok((await p.locator('main').innerText()).includes('고른 요일이 매주 모이는 날이 돼요.'), 'weekly text');
-ok((await p.locator('main').innerText()).includes('날짜 고르기') && (await p.locator('#gbody button[data-fk^="gd:"]').count()) === 31, 'date picker in 일정 조율');
+ok((await p.locator('main').innerText()).includes('날짜 고르기') && (await p.locator('#gbody button[data-fk^="gd:"]').count()) === 31, 'date picker in 일정 취합');
 await p.screenshot({ path: '/tmp/g.png' });
 
-// 일정 조율: 문구, 굵게, 일요일 빨간색
+// 일정 취합: 문구, 굵게, 일요일 빨간색
 const nav = (pg, t) => pg.locator('nav button', { hasText: t }).click();
 const main = () => p.locator('main').innerText();
 const weight = sel => p.locator(sel).first().evaluate(e => getComputedStyle(e).fontWeight);
@@ -28,7 +28,7 @@ ok(await weight('#deadlineLbl') === '700', 'deadline label bold');
 await p.locator('button[data-fk=hand]').click();
 ok(!(await main()).includes('일이에요') && !(await p.locator('button[data-fk=nextun]').count()), 'no count sentence / next-person button');
 const red = 'rgb(179, 38, 30)';
-ok(await color(p.locator('.sumrow .d .sun')) === red && await color(p.locator('.dbtn[aria-pressed=false] .a .sun')) === red, 'Sunday dates red in 일정 조율');
+ok(await color(p.locator('.sumrow .d .sun')) === red && await color(p.locator('.dbtn[aria-pressed=false] .a .sun')) === red, 'Sunday dates red in 일정 취합');
 // 배정표: 팀원 넣기, 인원 조정 위·아래 간격
 await nav(p, '배정표');
 const g = await p.evaluate(() => { const c = document.querySelector('#daycard'), b = c.querySelector('[data-fk^="need:"]').getBoundingClientRect(); return [b.top - c.getBoundingClientRect().top - 1, c.querySelector('.role').getBoundingClientRect().top - b.bottom]; });
@@ -129,7 +129,7 @@ await p.keyboard.press('Escape');
     await q.locator('.tcard', { hasText: '안내팀' }).click();
     ok(!(await body()).includes('추가했어요'), 'and gone when coming back');
   }
-  await nav(q, '일정 조율'); await q.locator('button[data-fk=mklink]').click(); await q.waitForSelector('dialog[open]'); await closeDlg(q);
+  await nav(q, '일정 취합'); await q.locator('button[data-fk=mklink]').click(); await q.waitForSelector('dialog[open]'); await closeDlg(q);
   // 링크 칸 위 안내: 만든 직후에는 없고, 날짜·팀원이 바뀌면 보여요
   const HINT = '수정된 정보가 있어요. 아래 링크를 복사한 뒤 단톡방에 다시 공유해 주세요.';
   const stub = () => q.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); });
@@ -137,7 +137,7 @@ await p.keyboard.press('Escape');
   const top16 = () => q.locator('#linkbox').evaluate(e => e.getBoundingClientRect().top - e.previousElementSibling.getBoundingClientRect().bottom);
   const bline = () => q.evaluate(() => { const s = window.__rota.getState(); return s.polls[s.month].base; });
   const copyRow = async () => { await stub(); await q.locator('#linkbox').click(); await q.waitForFunction(() => window.__copied); return q.evaluate(() => window.__copied); };
-  const change = fn => q.evaluate(fn).then(async () => { await nav(q, '배정표'); await nav(q, '일정 조율'); });
+  const change = fn => q.evaluate(fn).then(async () => { await nav(q, '배정표'); await nav(q, '일정 취합'); });
   ok(!(await hint()) && Math.abs(await top16() - 16) <= 0.5 && (await bline()).dates.length > 0, 'no hint right after making the link, link field keeps 16px');
   ok(!(await body()).includes('답을 불러오는 중'), 'no loading text');
   const extra = await q.evaluate(() => { const s = window.__rota.getState(); return s.month + '-' + ['04', '05'].find(d => new Date(s.month + '-' + d).getDay() !== 0); });
@@ -155,7 +155,7 @@ await p.keyboard.press('Escape');
   ok(await hint() === 1, 'member change: hint shows');
   const c2 = await copyRow();
   ok(c2.includes('빠진 날: ') && c2.includes('\n새 팀원: 다솜\n빠진 팀원: 가람\n'), 'copied text lists members and removed date', c2);
-  await q.waitForTimeout(2500); await q.reload(); await q.waitForSelector('.tsw'); await nav(q, '일정 조율'); await q.waitForSelector('#linkbox');
+  await q.waitForTimeout(2500); await q.reload(); await q.waitForSelector('.tsw'); await nav(q, '일정 취합'); await q.waitForSelector('#linkbox');
   ok(!(await hint()) && (await bline()).members.m_new1 === '다솜', 'reload keeps the baseline, no hint');
   await change(() => { const s = window.__rota.getState(); s.members[0].name = '새이름'; });
   ok(!(await hint()), 'rename is not a change');
@@ -171,13 +171,13 @@ await p.keyboard.press('Escape');
   await q.evaluate(() => window.scrollTo(0, 9999)); await q.waitForTimeout(3200); await q.screenshot({ path: SHOT + 'plan-send-link.png' });
   const expected = await q.evaluate(() => window.__rota.pollShareText(window.__rota.getState().month));
   await send.click(); await q.waitForFunction(() => window.__copied);
-  ok(await q.evaluate(() => window.__copied) === expected && (await body()).includes('링크와 문구를 복사했어요'), 'copies the same text as 일정 조율');
+  ok(await q.evaluate(() => window.__copied) === expected && (await body()).includes('링크와 문구를 복사했어요'), 'copies the same text as 일정 취합');
   const ng = await q.evaluate(() => { const n = document.querySelector('#linknote'), b = document.querySelector('[data-fk=plansendlink]'); return [b.getBoundingClientRect().top - n.getBoundingClientRect().bottom, n.textContent]; });
   ok(ng[0] >= 2 && ng[0] <= 4.5 && ng[1].includes('복사했어요'), 'send note right above the button (3px)', ng);
   await q.locator('#linknote').evaluate(e => e.scrollIntoView({ block: 'center' })); await q.waitForTimeout(3200); await q.screenshot({ path: SHOT + 'plan-send-note.png' });
-  await nav(q, '일정 조율'); await nav(q, '배정표'); ok(!(await q.locator('#linknote').count()), 'note cleared on the next action');
+  await nav(q, '일정 취합'); await nav(q, '배정표'); ok(!(await q.locator('#linknote').count()), 'note cleared on the next action');
   // 링크가 없으면 만들기
-  await nav(q, '일정 조율'); await q.locator('button[data-fk=dellink]').click(); await q.locator('dialog[open] .btn.fill').click(); await q.waitForSelector('button[data-fk=mklink]');
+  await nav(q, '일정 취합'); await q.locator('button[data-fk=dellink]').click(); await q.locator('dialog[open] .btn.fill').click(); await q.waitForSelector('button[data-fk=mklink]');
   await nav(q, '배정표');
   const mk = q.locator('button[data-fk=planmklink]');
   ok((await mk.innerText()).trim() === '답 받는 링크 만들기' && !(await send.count()), 'make-link button on 배정표');
@@ -188,7 +188,7 @@ await p.keyboard.press('Escape');
   ok(await send.count() === 1 && await q.locator('nav button[aria-current=page]').innerText() === '배정표', 'stays on 배정표, button becomes 보내기');
   // 공유를 마친 달에는 없어요
   const share = await q.evaluate(() => { const R = window.__rota, s = R.getState(); s.polls[s.month].status = 'confirmed'; return R.pollShareText(s.month); });
-  await nav(q, '일정 조율'); ok(!(await q.locator('#redohint').count()) && await q.locator('#linkbox').evaluate(e => getComputedStyle(e).marginTop) === '16px', 'confirmed: no hint, link field keeps 16px');
+  await nav(q, '일정 취합'); ok(!(await q.locator('#redohint').count()) && await q.locator('#linkbox').evaluate(e => getComputedStyle(e).marginTop) === '16px', 'confirmed: no hint, link field keeps 16px');
   await nav(q, '배정표'); ok(!(await q.locator('button[data-fk=plansendlink], button[data-fk=planmklink]').count()), 'confirmed month: no link button');
   ok(share.includes('배정이 나왔어요.\n링크에서 내 배정 날짜를 확인 후 캘린더 앱에 저장해 주세요.'), 'confirmed link share text', share);
   await nav(q, '팀 관리'); if (!(await q.locator('button[data-fk=teamdel]').count())) await q.locator('.tcard', { hasText: '안내팀' }).click();

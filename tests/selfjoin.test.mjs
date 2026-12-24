@@ -15,10 +15,10 @@ const main = () => L.locator('main').innerText();
 
 /* 1. 팀원 0명 */
 await tab('배정표');
-ok((await main()).includes('팀 관리에서 추가하거나, 일정 조율에서 답 받는 링크를 보내'), '0 members: 배정표 message', await main());
+ok((await main()).includes('팀 관리에서 추가하거나, 일정 취합에서 답 받는 링크를 보내'), '0 members: 배정표 message', await main());
 ok((await L.locator('button[data-fk=goteam]').count()) === 1, '0 members: 팀 관리 button stays');
-await tab('일정 조율');
-ok((await L.locator('button[data-fk=mklink]').count()) === 1 && (await L.locator('button[data-fk=gather]').count()) === 1, '0 members: 일정 조율 offers the link');
+await tab('일정 취합');
+ok((await L.locator('button[data-fk=mklink]').count()) === 1 && (await L.locator('button[data-fk=gather]').count()) === 1, '0 members: 일정 취합 offers the link');
 await L.locator('button[data-fk=mklink]').click(); await L.waitForSelector('dialog[open]'); await L.keyboard.press('Escape');
 const pid = [...store.docs.keys()].find(k => /^polls\/[^/]+$/.test(k)).slice(6);
 const pdoc = () => store.get('polls/' + pid);
@@ -72,7 +72,7 @@ ok((await L.locator('.mrow .newm').count()) === 2, 'two 새 팀원 badges');
 await L.locator('.mlist').first().scrollIntoViewIfNeeded(); await L.screenshot({ path: '/tmp/selfjoin-team-badges.png' });
 
 /* 4. 다음 달 링크에서 알아봐요 */
-await tab('일정 조율'); await L.getByRole('button', { name: '다음 달' }).first().click();
+await tab('일정 취합'); await L.getByRole('button', { name: '다음 달' }).first().click();
 await L.locator('button[data-fk=mklink]').click(); await L.waitForSelector('dialog[open]'); await L.keyboard.press('Escape');
 const pid2 = [...store.docs.keys()].find(k => /^polls\/[^/]+$/.test(k) && k !== 'polls/' + pid).slice(6);
 await a.goto(base + 'r/#' + pid2); await a.waitForSelector('text=맞으신가요');
@@ -122,7 +122,7 @@ ok(await until(async () => !!((await gs()).pending[pid] || {})[ridC]) && (await 
 
 /* 7. 달이 바뀌면 표시가 없어져요 */
 await L.clock.setFixedTime(new Date(2027, 0, 2, 12));
-await tab('일정 조율'); await tab('팀 관리'); if (!(await L.locator('.mrow').count())) await L.locator('button[data-fk^="tcard:"]').first().click();
+await tab('일정 취합'); await tab('팀 관리'); if (!(await L.locator('.mrow').count())) await L.locator('button[data-fk^="tcard:"]').first().click();
 ok((await L.locator('.mrow .newm').count()) === 0, 'badge gone once the month changes');
 await L.locator('button[data-fk=pback]').click(); ok((await L.locator('.tcard .newm').count()) === 0, 'card count gone too');
 

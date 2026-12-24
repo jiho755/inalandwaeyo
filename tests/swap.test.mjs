@@ -42,7 +42,7 @@ async function setup(o = {}) {
     s.time = { start: '10:00', end: '12:00' }; s.place = '본당';
     return { month: m, dates, ids: Object.fromEntries(s.members.map(x => [x.name, x.id])) };
   });
-  await L.locator('nav button', { hasText: '일정 조율' }).click();
+  await L.locator('nav button', { hasText: '일정 취합' }).click();
   await L.locator('nav button', { hasText: '배정표' }).click();
   await L.locator('button[data-fk=share]').click();
   await until(() => [...store.docs.keys()].some(k => /^polls\/[^/]+$/.test(k)));
@@ -324,7 +324,7 @@ const raw = (p, fn, arg) => p.evaluate(async ([src, a]) => {
 
   // 링크를 지우면 요청과 열쇠도 지워져요
   await until(() => L.evaluate(() => window.__rota.sync.ready));
-  await L.locator('nav button', { hasText: '일정 조율' }).click();
+  await L.locator('nav button', { hasText: '일정 취합' }).click();
   await L.locator('button[data-fk=dellink]').click(); await L.locator('dialog[open] .btn.fill').click();
   ok(await until(() => ![...store.docs.keys()].some(k => k.startsWith('polls/'))), 'deleting the link deletes swaps and keys', [...store.docs.keys()]);
   ok(store.violations.length === 0, 'no violations (2)', store.violations);

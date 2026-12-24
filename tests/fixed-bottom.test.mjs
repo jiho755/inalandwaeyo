@@ -56,7 +56,7 @@ for (const scheme of ['light', 'dark']) {
   await toEnd(p); await p.locator('[data-fk=teamadd]').click(); ok((await p.locator('#ntName').count()) === 1, '팀 추가 works after scrolling');
   const c = await box(p, '[data-fk=ntcreate]'), k = await info(p);
   ok(k.fixed && k.doc <= k.vh && Math.abs(c.bottom - (k.navTop - 28)) <= 1.5, '팀 만들기 is pinned at the bottom too', [c, k]);
-  // 일정 조율·설정은 예전처럼 화면 전체
+  // 일정 취합·설정은 예전처럼 화면 전체
   await p.locator('[data-fk=ntback]').click(); await nav(p, 'settings');
   ok(await p.evaluate(() => !document.body.classList.contains('framed') && !document.body.classList.contains('fixed')), '설정 keeps the page scroll');
 }

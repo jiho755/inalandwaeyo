@@ -52,7 +52,7 @@ const FAKE_BIO = () => {
   ok(saved.theme === 'dark' && saved.font === 'x' && saved.start === 'off', 'prefs saved', saved);
   await p.reload(); await p.waitForSelector('main'); await sleep(150);
   ok(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark' && await p.evaluate(() => document.documentElement.dataset.font) === 'x', 'theme and font survive reload');
-  ok((await p.locator('nav button[aria-current=page], nav button.on').first().innerText()).includes('일정 조율'), 'start screen = 못 하는 날 after reload');
+  ok((await p.locator('nav button[aria-current=page], nav button.on').first().innerText()).includes('일정 취합'), 'start screen = 못 하는 날 after reload');
   // 다시 시스템으로
   await tab(p, '설정'); await pick(p, 's-theme', 'system');
   ok(await p.evaluate(() => !document.documentElement.dataset.theme || document.documentElement.dataset.theme === 'system'), 'system theme clears data-theme');
@@ -74,7 +74,7 @@ const FAKE_BIO = () => {
   const { p } = await dev({ user: U });
   await createTeam(p, { name: '운영', roles: ['접수', '안내'], members: ['김서연', '이도윤', '박지우', '최민준', '정하늘'] });
   await tab(p, '설정'); await pick(p, 's-font', 'x');
-  for (const [label, name] of [['배정표', 'plan'], ['일정 조율', 'off'], ['팀 관리', 'people'], ['설정', 'settings']]) {
+  for (const [label, name] of [['배정표', 'plan'], ['일정 취합', 'off'], ['팀 관리', 'people'], ['설정', 'settings']]) {
     await tab(p, label); await sleep(120);
     ok(await overflowX(p) <= 0, 'no horizontal scroll at 360 / extra large: ' + label, await overflowX(p));
   }

@@ -252,7 +252,7 @@ export async function setTeamName(p, name, toSettings = false) {
   if (toSettings) await p.locator('nav button', { hasText: '설정' }).click();
 }
 export async function setGather(p, { start, end, place, days }) {
-  await p.locator('nav button', { hasText: '일정 조율' }).click();
+  await p.locator('nav button', { hasText: '일정 취합' }).click();
   if (!(await p.locator('#tStart').count())) await p.locator('button[data-fk=gather]').click();
   if (start != null) await p.locator('#tStart').fill(start); if (end != null) await p.locator('#tEnd').fill(end);
   if (place != null) { await p.locator('#place').fill(place); await p.locator('#place').blur(); }

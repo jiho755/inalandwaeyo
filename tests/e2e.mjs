@@ -19,7 +19,7 @@ const lp = L.page;
 await lp.goto(base);
 await lp.waitForSelector('.sample');
 await stubClip(lp);
-await tab(lp, '일정 조율');
+await tab(lp, '일정 취합');
 ok((await lp.locator('main').innerText()).includes('예시 팀에서는 링크를 만들 수 없어요') && await lp.locator('button[data-fk=mklink]').isDisabled(), 'sample team cannot make a link (clear line)');
 await tab(lp, '설정');
 ok((await lp.locator('main').innerText()).includes('구글로 로그인'), 'account section with sign-in button');
@@ -37,7 +37,7 @@ const rev1 = store.get('leaders/u1').rev;
 
 /* ===== 3. 시간·장소 설정, 마감, 링크 만들기 ===== */
 await setGather(lp, { start: '09:00', end: '12:00', place: '2층 회의실' });
-await tab(lp, '일정 조율');
+await tab(lp, '일정 취합');
 await lp.locator('#deadline').fill('2026-12-20');
 await click(lp, '링크 만들기'); await closeDlg(lp);
 ok(await until(async () => !!(await gs(lp)).polls['2027-01']), 'poll created in state', await lp.locator('main').innerText());
@@ -85,7 +85,7 @@ const busy = Object.entries(planned.plan).filter(([d, e]) => Object.values(e).so
 ok(!busy.includes(dateBtns[1]) && !busy.includes(dateBtns[2]), 'auto assign avoids the answered days', busy);
 
 /* ===== 6. 팀장이 고친 것과 들어온 답 ===== */
-await tab(lp, '일정 조율');
+await tab(lp, '일정 취합');
 const m2id = st0.members.find(m => m.name === '이도윤').id, m3id = st0.members.find(m => m.name === '박지우').id;
 await lp.locator('button[data-fk="hand"]').click(); await lp.locator('.chip.mc', { hasText: '박지우' }).click(); await lp.locator(`button.dbtn[data-fk="off:${dateBtns[0]}"]`).click();
 ok(((await gs(lp)).off[m3id] || []).includes(dateBtns[0]), 'manual edit by leader');
@@ -94,7 +94,7 @@ await m2.goto(link); await m2.waitForSelector('.nm'); await m2.locator('.nm', { 
 await m2.locator(`[data-date="${dateBtns[3]}"]`).click(); await m2.click('#sendbtn'); await m2.waitForSelector('h1:has-text("답을 보냈어요")');
 ok(await until(async () => ((await gs(lp)).off[m2id] || []).includes(dateBtns[3])), 'second response arrives');
 const seenBefore = JSON.stringify((await gs(lp)).seen);
-await tab(lp, '배정표'); ok((await lp.locator('button[data-fk="undo"]').count()) === 0, 'no undo button'); await tab(lp, '일정 조율');
+await tab(lp, '배정표'); ok((await lp.locator('button[data-fk="undo"]').count()) === 0, 'no undo button'); await tab(lp, '일정 취합');
 let sU = await gs(lp);
 ok((sU.off[m3id] || []).includes(dateBtns[0]) && (sU.off[m2id] || []).includes(dateBtns[3]) && JSON.stringify(sU.off[mid]) === JSON.stringify([dateBtns[1], dateBtns[2]]) && JSON.stringify(sU.seen) === seenBefore, 'my edit and incoming answers both kept');
 await sleep(400);
@@ -121,7 +121,7 @@ ok((await m3.locator('#addopen').count()) === 0, 'member page: no add-my-name bu
 const sendNew = async (rid, name, off) => { const r = await store.handle(null, 'write', { uid: null, provider: null, ops: [{ op: 'set', path: `polls/${pid}/responses/${rid}`, data: { name, off, at: { $st: 1 } } }] }); ok(!r.error, 'new_ response accepted', r.error); };
 const RID = 'new_' + 'a'.repeat(20);
 await sendNew(RID, '새내기', [dateBtns[4]]);
-await tab(lp, '일정 조율');
+await tab(lp, '일정 취합');
 ok(await until(async () => (await lp.locator('main').innerText()).includes('목록에 없는 이름')), 'pending list shows');
 // 같은 기기에서 고치기 -> 같은 new_ 문서
 await sleep(20); await sendNew(RID, '새내기', [dateBtns[3], dateBtns[4]]);
@@ -250,7 +250,7 @@ await M5.page.evaluate(() => { window.__fbOffline = false; }); await M5.page.get
 ok(await until(async () => (await M5.page.locator('.nm').count()) > 5), 'member retry loads');
 
 /* ===== 14. 링크 지우기 ===== */
-await tab(lp, '일정 조율'); await click(lp, '링크 삭제'); await lp.waitForSelector('dialog[open]'); await click(lp, '삭제', 'dialog[open]');
+await tab(lp, '일정 취합'); await click(lp, '링크 삭제'); await lp.waitForSelector('dialog[open]'); await click(lp, '삭제', 'dialog[open]');
 ok(await until(() => store.get('polls/' + pid) === undefined), 'poll deleted');
 ok([...store.docs.keys()].filter(k => k.startsWith('polls/' + pid)).length === 0, 'responses deleted first');
 ok(!(await gs(lp)).polls['2027-01'], 'state cleaned');
@@ -299,7 +299,7 @@ await lp3.close();
 /* ===== 17. 링크 만들기는 로그인이 필요 ===== */
 const L4 = await device(browser, store); const lp4 = L4.page;
 await lp4.goto(base); await lp4.waitForSelector('.sample'); await createTeam(lp4, { name: '링크팀', roles: ['접수'], members: ['가나', '다라'] });
-await tab(lp4, '일정 조율'); await click(lp4, '링크 만들기');
+await tab(lp4, '일정 취합'); await click(lp4, '링크 만들기');
 ok((await lp4.locator('dialog[open]').innerText()).includes('로그인이 필요해요'), 'link needs login -> sends to sign-in');
 await lp4.close();
 

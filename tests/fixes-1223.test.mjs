@@ -60,7 +60,7 @@ async function ime(p, cdp, steps, final) {
   ok(await until(() => p.evaluate(() => !window.__node.isConnected), 2000), 'the postponed render runs after composing');
   await calm(p);
   // 포커스를 옮기지 않고 칸이 접혀도(아이폰처럼) 적던 값은 저장돼요
-  await tab(p, '일정 조율'); if (!(await p.locator('#place').count())) await fk(p, 'gather').click();
+  await tab(p, '일정 취합'); if (!(await p.locator('#place').count())) await fk(p, 'gather').click();
   await p.locator('#place').click(); await slow(p, '접기전');
   await fk(p, 'gather').evaluate(b => b.click()); await sleep(150);
   ok((await gs(p)).place === '접기전', 'folding the section still saves the typed place', (await gs(p)).place);
@@ -78,7 +78,7 @@ async function ime(p, cdp, steps, final) {
   ok(await val(p, '#newMember') === '', 'typed text does not move to another team', await val(p, '#newMember'));
   await calm(p);
   // 장소, 여러 명(창), 이름 찾기
-  await tab(p, '일정 조율'); if (!(await p.locator('#place').count())) await fk(p, 'gather').click();
+  await tab(p, '일정 취합'); if (!(await p.locator('#place').count())) await fk(p, 'gather').click();
   await churn(p);
   await p.locator('#place').click(); await slow(p, '이층 회의실');
   ok(await val(p, '#place') === '이층 회의실', 'place survives', await val(p, '#place'));
@@ -101,7 +101,7 @@ async function ime(p, cdp, steps, final) {
 {
   const { p, ctx, store } = await dev({ user: U });
   await createTeam(p, { name: '답팀', roles: ['접수'], members: ['가나', '다라'] });
-  await tab(p, '일정 조율'); await fk(p, 'mklink').click(); await p.waitForSelector('dialog[open]'); await p.keyboard.press('Escape');
+  await tab(p, '일정 취합'); await fk(p, 'mklink').click(); await p.waitForSelector('dialog[open]'); await p.keyboard.press('Escape');
   if (!(await p.locator('#place').count())) await fk(p, 'gather').click();
   await p.locator('#place').click(); await slow(p, '본관');
   const [pid] = [...store.docs.keys()].filter(k => /^polls\/[^/]+$/.test(k)).map(k => k.slice(6));
@@ -147,7 +147,7 @@ for (const how of ['button', 'escape', 'backdrop', 'back']) {
 {
   const { p, ctx, store } = await dev({ user: U });
   await createTeam(p, { name: '요일팀', roles: ['접수'], members: ['가나'] });
-  await tab(p, '일정 조율');   // 2027-01
+  await tab(p, '일정 취합');   // 2027-01
   const dates = m => p.evaluate(m => window.__rota.monthDates(window.__rota.getState(), m), m);
   const jan = await dates('2027-01');
   await p.evaluate(() => { const s = window.__rota.getState(); s.published['2027-01'] = { assignments: {}, at: 1 }; });
@@ -175,7 +175,7 @@ for (const vacant of [false, true]) {
   const { p, ctx } = await dev();
   await createTeam(p, { name: '안내팀', roles: ['접수'], members: ['가나'] });
   await p.evaluate(v => { const s = window.__rota.getState(), r = s.roles[0]; s.plan['2027-01-10'] = { [r.id]: [{ m: s.members[0].id, lock: false }] }; if (v) { r.need = 2; } }, vacant);
-  await tab(p, '일정 조율'); await fk(p, 'hand').click(); await p.locator('.dbtn', { hasText: '10' }).first().click();
+  await tab(p, '일정 취합'); await fk(p, 'hand').click(); await p.locator('.dbtn', { hasText: '10' }).first().click();
   const note = await main(p);
   ok(vacant ? note.includes('이 날 자동으로 채우기를 눌러 주세요') : note.includes('! 표시가 있는 자리를 눌러 다른 팀원으로 바꿔 주세요') && !note.includes('자동으로 채우기'), 'note matches the screen, vacant=' + vacant, note);
   await fk(p, 'goplan').click();
@@ -187,7 +187,7 @@ for (const vacant of [false, true]) {
 {
   const { p, ctx, store } = await dev({ user: U, tz: 'Asia/Seoul', date: new Date('2026-12-17T22:00:00+09:00') });
   await createTeam(p, { name: '마감팀', roles: ['접수'], members: ['가나'] });
-  await tab(p, '일정 조율');
+  await tab(p, '일정 취합');
   await p.locator('#deadlineTime').fill('23:30');
   ok(await val(p, '#deadlineTime') === '23:30', 'time kept while date empty');
   await p.evaluate(() => window.__rota.setStatus(window.__rota.sync.status));
@@ -201,7 +201,7 @@ for (const vacant of [false, true]) {
   ok((await gs(p)).deadline['2027-01'] === '2026-12-17T23:59', 'saved 21:00 moved to today becomes 23:59', (await gs(p)).deadline);
   await p.evaluate(() => { window.__rota.getState().deadline['2027-01'] = '2026-12-17T10:00'; window.__rota.setStatus('saved'); });
   await fk(p, 'mklink').click(); await sleep(200);
-  ok((await main(p)).includes('답장 마감이 지났어요. 마감을 바꾼 뒤 링크를 만들어 주세요.') && !(await gs(p)).polls['2027-01'] && ![...store.docs.keys()].some(k => k.startsWith('polls/')) && !(await p.locator('dialog[open]').count()), '일정 조율: no link past the deadline');
+  ok((await main(p)).includes('답장 마감이 지났어요. 마감을 바꾼 뒤 링크를 만들어 주세요.') && !(await gs(p)).polls['2027-01'] && ![...store.docs.keys()].some(k => k.startsWith('polls/')) && !(await p.locator('dialog[open]').count()), '일정 취합: no link past the deadline');
   await tab(p, '배정표'); await fk(p, 'planmklink').click(); await sleep(200);
   ok((await p.locator('#linknote').innerText()).includes('답장 마감이 지났어요') && !(await gs(p)).polls['2027-01'], '배정표: no link past the deadline');
   await ctx.close();
@@ -270,7 +270,7 @@ for (const [w, locale] of [[320, 'ko-KR'], [360, 'ko-KR'], [320, 'en-US']]) {
   /* 9. 마지막 팀 삭제 */
   await fk(p, 'teamdel').click(); await p.locator('dialog[open] .btn.fill').click();
   ok((await main(p)).includes('팀이 없어요. 팀 추가를 눌러 팀을 만들어 주세요.') && !(await p.locator('.tcard').count()) && !(await main(p)).includes('우리 팀') && !(await main(p)).includes('0개 팀'), 'empty state instead of ghost card', await main(p));
-  for (const t of ['배정표', '일정 조율']) {
+  for (const t of ['배정표', '일정 취합']) {
     await tab(p, t); const x = await main(p);
     ok(x.includes('팀원이 없어요') && !x.includes('우리 팀') && !x.includes('null'), t + ': no-members empty state', x);
     await fk(p, 'goteam').click(); ok((await main(p)).includes('팀이 없어요'), t + ': 팀 관리 이동 shows the empty list');
@@ -303,7 +303,7 @@ for (const [w, locale] of [[320, 'ko-KR'], [360, 'ko-KR'], [320, 'en-US']]) {
 {
   const { p, ctx } = await dev({ user: U });
   await createTeam(p, { name: '링크팀', roles: ['접수'], members: ['가나'] });
-  await tab(p, '일정 조율'); await fk(p, 'mklink').click(); await p.waitForSelector('dialog[open]'); await p.keyboard.press('Escape');
+  await tab(p, '일정 취합'); await fk(p, 'mklink').click(); await p.waitForSelector('dialog[open]'); await p.keyboard.press('Escape');
   await p.evaluate(() => { window.__fbOffline = true; });
   await fk(p, 'dellink').click(); await p.locator('dialog[open] .btn.fill').click();
   ok(await until(async () => (await main(p)).includes('인터넷이 불안정해서 링크를 다 지우지 못했어요. 연결을 확인하고 다시 눌러 주세요.')), 'one clean sentence');
@@ -318,7 +318,7 @@ for (const [w, locale] of [[320, 'ko-KR'], [360, 'ko-KR'], [320, 'en-US']]) {
   store.putLeader('u1', { v: 2, teams: [{ id: 't1', team: '다른기기', roles: [], members: [] }], people: [] }, 99);
   await toTeam(p); await p.locator('#newMember').fill('부딪힘'); await fk(p, 'addmember').click();
   await p.waitForSelector('[data-fk=choice-cloud]'); await p.keyboard.press('Escape');
-  for (const t of ['배정표', '일정 조율', '팀 관리']) { await tab(p, t); ok((await fk(p, 'choosemain').count()) === 1, t + ': 자료 고르기 button'); }
+  for (const t of ['배정표', '일정 취합', '팀 관리']) { await tab(p, t); ok((await fk(p, 'choosemain').count()) === 1, t + ': 자료 고르기 button'); }
   await fk(p, 'choosemain').click(); await fk(p, 'choice-cloud').click();
   ok(await until(async () => (await gs(p)).team === '다른기기' && !(await fk(p, 'choosemain').count())), 'choosing works and button leaves');
   await ctx.close();
@@ -342,7 +342,7 @@ for (const [w, locale] of [[320, 'ko-KR'], [360, 'ko-KR'], [320, 'en-US']]) {
 {
   const { p, ctx, store } = await dev({ user: U });
   await createTeam(p, { name: '예전답', roles: ['접수'], members: ['가나'] });
-  await tab(p, '일정 조율'); await fk(p, 'mklink').click(); await p.waitForSelector('dialog[open]'); await p.keyboard.press('Escape');
+  await tab(p, '일정 취합'); await fk(p, 'mklink').click(); await p.waitForSelector('dialog[open]'); await p.keyboard.press('Escape');
   const pid = [...store.docs.keys()].find(k => /^polls\/[^/]+$/.test(k)).slice(6), rid = 'new_' + 'a'.repeat(20);
   await p.evaluate(([pid, rid]) => { const s = window.__rota.getState(); window.__rota.applyResponse(s, pid, '2027-01', { rid, name: '낯선', off: ['2027-01-10'], at: Date.now() }); window.__rota.setStatus('saved'); }, [pid, rid]);
   await fk(p, 'puse:' + rid).click(); await p.locator('dialog[open] .cand', { hasText: '가나' }).click();

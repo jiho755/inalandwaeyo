@@ -16,7 +16,7 @@ const pressed = () => p.locator('#gbody button[data-fk^="gd:"][aria-pressed=true
 const gsum = () => p.locator('#gsum').innerText();
 const dlgOpen = () => p.locator('dialog[open]').count();
 
-await nav('일정 조율');
+await nav('일정 취합');
 if (!(await p.locator('#gbody').count())) await p.locator('button[data-fk=gather]').click();
 ok((await pressed()).join() === (await dates()).join() && (await dates()).length === 5, 'meeting dates are pressed');
 ok((await g('03').getAttribute('aria-label')) === '1월 3일 일요일 모이는 날' && (await g('14').getAttribute('aria-label')) === '1월 14일 목요일', 'cell names');
@@ -33,7 +33,7 @@ ok((await p.locator('#gdnote').count()) === 0 && !/넣었어요|뺐어요/.test(
 await p.screenshot({ path: SHOT + 'gather-open.png' });
 await nav('배정표');
 ok(!/모이는 날 아님/.test(await c('14').getAttribute('aria-label')), 'added date is in 배정표 calendar');
-await nav('일정 조율');
+await nav('일정 취합');
 if (!(await p.locator('#gbody').count())) await p.locator('button[data-fk=gather]').click();
 await g('14').click();
 ok((await g('14').getAttribute('aria-pressed')) === 'false' && !(await dates()).includes('2027-01-14') && (await dlgOpen()) === 0, 'tap again removes it, no question when nobody assigned');
@@ -81,7 +81,7 @@ ok((await people()) === n, 'refilled');
 await p.screenshot({ path: SHOT + 'plan-after-toggles.png' });
 
 // 날짜 고르기에서도 배정된 날은 물어봐요
-await nav('일정 조율');
+await nav('일정 취합');
 if (!(await p.locator('#gbody').count())) await p.locator('button[data-fk=gather]').click();
 await g('03').click();
 ok((await dlgOpen()) === 1 && (await dates()).includes('2027-01-03'), 'picker asks too');
