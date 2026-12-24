@@ -123,7 +123,7 @@ for (const scheme of ['light', 'dark']) {
   await fk(p, 'monthview').click(); await p.waitForSelector('dialog[open]');
   const first = await p.locator('.mvtable tbody tr').first().locator('td').allInnerTexts();
   ok(first[1].split('\n').join() === '이도윤' && first[2] === '–' && first[4] === '–' && !first.join().includes('빈자리'), scheme + ': empty cells show a centred –', first);
-  ok(await p.evaluate(() => { const td = [...document.querySelectorAll('.mvtable tbody tr:first-child td')][4]; return td.classList.contains('dash') && getComputedStyle(td).textAlign === 'center' && ![...document.querySelectorAll('.mvtable td')].some(x => x.textContent.trim() !== '–' && getComputedStyle(x).textAlign === 'center'); }), scheme + ': only the – cells are centred');
+  ok(await p.evaluate(() => [...document.querySelectorAll('.mvtable td, .mvtable th')].every(x => getComputedStyle(x).textAlign === 'center' && getComputedStyle(x).verticalAlign === 'middle')), scheme + ': every cell is centred');
   await p.screenshot({ path: '/tmp/fix2-dialog-' + scheme + '.png' });
   const r = await p.evaluate(() => {
     const w = document.querySelector('.mvwrap'), sc = w.parentElement, head = () => document.querySelector('.mvtable thead th:nth-child(2)'), corner = document.querySelector('.mvtable thead th');

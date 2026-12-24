@@ -120,10 +120,10 @@ await L.locator(`button[data-fk="medit:${ridC}"]`).click(); await L.locator('but
 await C.page.getByRole('button', { name: '고치기' }).click(); await C.page.click('#sendbtn'); await C.page.waitForSelector('h1:has-text("답을 보냈어요")');
 ok(await until(async () => !!((await gs()).pending[pid] || {})[ridC]) && (await gs()).members.length === 1, 'deleted member is not revived; shows as pending');
 
-/* 7. 7일 뒤에는 표시가 없어져요 */
-await L.clock.setFixedTime(new Date(2026, 11, 25, 12));
+/* 7. 달이 바뀌면 표시가 없어져요 */
+await L.clock.setFixedTime(new Date(2027, 0, 2, 12));
 await tab('일정 조율'); await tab('팀 관리'); if (!(await L.locator('.mrow').count())) await L.locator('button[data-fk^="tcard:"]').first().click();
-ok((await L.locator('.mrow .newm').count()) === 0, 'badge gone after 7 days');
+ok((await L.locator('.mrow .newm').count()) === 0, 'badge gone once the month changes');
 await L.locator('button[data-fk=pback]').click(); ok((await L.locator('.tcard .newm').count()) === 0, 'card count gone too');
 
 /* 8. 영어, 다크 */

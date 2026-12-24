@@ -371,6 +371,9 @@ html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
 .tsw svg{ width:1.125rem; height:1.125rem; flex:none; }
 .pick{ display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.5rem; } .pick .chip{ border-radius:0.75rem; padding:0 0.875rem; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
 .tcard{ display:grid; gap:0.25rem; width:100%; text-align:left; cursor:pointer; font:inherit; color:var(--text); }
+.tcard.newteam{ position:relative; }
+.tcard.tord.newteam::after{ display:none; }
+.tcard.newteam::after{ content:'N'; position:absolute; top:0.625rem; right:0.625rem; width:1.25rem; height:1.25rem; border-radius:50%; background:#e5322d; color:#fff; font-size:0.6875rem; font-weight:700; line-height:1.25rem; text-align:center; }   /* 새 팀 3일 */
 .f-list .tcard:first-child{ margin-top:calc(0.25rem - 2px); }   /* '0개 팀 · 00명' 줄은 첫 카드에 붙여요 */
 .f-list .top .sub{ margin-top:4px; }   /* 팀 목록: 제목과 '0개 팀 · 00명' 사이는 두 배(2px → 4px) */
 .tc-roles{ display:flex; flex-wrap:wrap; gap:0.25rem; margin-top:0.125rem; }
@@ -455,14 +458,14 @@ html.veil body > .app, html.veil #dlg, html.veil #toast{ visibility:hidden; }
 .dlg-scroll.mv{ display:flex; flex-direction:column; overflow:hidden; }
 .mvwrap{ flex:0 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; border:1px solid var(--line); border-radius:0.75rem; }
 .mvtable{ border-collapse:separate; border-spacing:0; min-width:100%; font-size:max(13px,0.875rem); }
-.mvtable th,.mvtable td{ padding:0.5rem 0.625rem; text-align:left; vertical-align:top; border-top:1px solid var(--line); border-left:1px solid var(--line); }
+.mvtable th,.mvtable td{ padding:0.5rem 0.625rem; text-align:center; vertical-align:middle; border-top:1px solid var(--line); border-left:1px solid var(--line); }
 .mvtable thead th{ border-top:0; border-bottom:1px solid var(--line); background:var(--plum-soft); font-weight:600; }
 .mvtable thead tr > th{ position:sticky; top:0; z-index:2; }
 .mvtable thead tr > th:first-child{ z-index:3; }
 .mvtable tbody tr:first-child > *{ border-top:0; }
 .mvtable tr > :first-child{ border-left:0; position:sticky; left:0; z-index:1; white-space:nowrap; font-weight:500; text-align:center; vertical-align:middle; }
 .mvtable tbody th{ background:var(--surface); white-space:normal; }
-.mvtable .mvc{ display:block; width:max-content; max-width:11em; overflow-wrap:anywhere; }
+.mvtable .mvc{ display:block; width:max-content; max-width:11em; overflow-wrap:anywhere; margin:0 auto; }   /* 모든 칸 가로·세로 가운데 */
 .mvtable .mvc .tag{ margin-left:0.25rem; }
 .mvtable .none{ color:var(--muted); }
 .mvtable .mvc.none{ white-space:nowrap; }
@@ -771,7 +774,8 @@ function sanitizeTeam(raw) {
   if (isObj(raw.plan)) Object.keys(raw.plan).forEach(d => { if (isObj(raw.plan[d])) st.plan[d] = raw.plan[d]; });
   st.month = /^\d{4}-\d{2}$/.test(raw.month || '') ? raw.month : nextMonthNow();
   st.sample = !!raw.sample;
-  if (raw.pinned === true) st.pinned = true;   // 상단 고정. 없으면 칸을 만들지 않아요(저장 해시 유지)
+  if (raw.pinned === true) st.pinned = true;
+  if (typeof raw.createdAt === 'number' && raw.createdAt > 0) st.createdAt = raw.createdAt;   // 새 팀 N 표시(3일)용   // 상단 고정. 없으면 칸을 만들지 않아요(저장 해시 유지)
   // 공유 글에 덧붙이는 말(다음에도 쓰기). 없으면 칸을 만들지 않아요
   if (isObj(raw.shareNote)) { const n = {}; ['ask', 'result'].forEach(k => { if (typeof raw.shareNote[k] === 'string' && raw.shareNote[k].trim()) n[k] = raw.shareNote[k].slice(0, NOTE_MAX); }); if (Object.keys(n).length) st.shareNote = n; }
   return st;
@@ -1624,7 +1628,8 @@ function drawMonthImage(t) {
   c.fillStyle = '#f2e6ee'; c.fillRect(PAD, top, tw, hh);
   let x = PAD;
   // 날짜 칸은 제목과 날짜를 가운데에 맞춰요
-  head.forEach((l, i) => { l.forEach((s, k) => text(s, i === 0 ? x + (cols[0] - width(s, HF)) / 2 : x + CX, i === 0 ? top + hh / 2 : top + CY + LH / 2 + k * LH, HF, '#2b1b26')); x += cols[i]; });
+  // 머리글과 칸 내용은 모두 가로·세로 가운데에 그려요
+  head.forEach((l, i) => { l.forEach((s, k) => text(s, x + (cols[i] - width(s, HF)) / 2, top + hh / 2 + (k - (l.length - 1) / 2) * LH, HF, '#2b1b26')); x += cols[i]; });
   let y = top + hh;
   t.rows.forEach((row, ri) => {
     const sun = dowOf(row.d) === 0, mid = y + CY + LH / 2, day = DOW[dowOf(row.d)];
@@ -1636,7 +1641,7 @@ function drawMonthImage(t) {
     c.fill();
     text(day, bx + 6, dm, SF, sun ? '#b3261e' : '#5b2a4e');
     let cx = PAD + cols[0];
-    body[ri].forEach((l, i) => { l.forEach((v, k) => text(v.s, v.s === '–' ? cx + (cols[i + 1] - width('–', BF)) / 2 : cx + CX, mid + k * LH, BF, v.muted ? '#6a5864' : '#2b1b26')); cx += cols[i + 1]; });
+    body[ri].forEach((l, i) => { l.forEach((v, k) => text(v.s, cx + (cols[i + 1] - width(v.s, BF)) / 2, dm + (k - (l.length - 1) / 2) * LH, BF, v.muted ? '#6a5864' : '#2b1b26')); cx += cols[i + 1]; });
     y += rh[ri];
   });
   c.strokeStyle = '#e6dae1'; c.lineWidth = 1; c.beginPath();
@@ -3801,7 +3806,7 @@ function createNewTeam() {
   const replace = d.reset || noTeam();
   commitRoot(r => {
     if (replace) { r.teams = []; r.people = []; }
-    const t = newTeam(name); t.month = mo;
+    const t = newTeam(name); t.month = mo; t.createdAt = Date.now();
     t.roles = roles.map(x => ({ id: uid('r'), name: x.name.trim(), need: 1 }));
     names.forEach(n => {
       let pid = null; const peer = r.teams.flatMap(x => x.members).find(m => m.name === n);
@@ -3809,7 +3814,8 @@ function createNewTeam() {
       if (!pid) { pid = uid('p'); r.people.push({ id: pid, name: n }); }
       t.members.push({ id: uid('m'), name: n, roleIds: [], personId: pid, joinedAt: Date.now() });
     });
-    r.teams.push(t); r.cur = t.id; ui.peopleTeam = t.id;
+    // 새 팀은 고정한 팀들 바로 아래(고정 안 한 팀 맨 위)에 넣어요
+    r.teams.splice(r.teams.filter(x => x.pinned).length, 0, t); r.cur = t.id; ui.peopleTeam = t.id;
   }, { quiet: true });
   ui.nt = null; ui.tab = 'people'; ui.sel = null; ui.note = ''; toast(T('팀을 만들었어요'));
   ui.tnote = linked.length ? T('{names}님은 다른 팀과 같은 사람으로 이어 두었어요.', { names: linked.join(', ') }) : '';
@@ -3846,7 +3852,7 @@ function viewPeople() {
   (none ? [] : R.teams).forEach(t => {
     const names = t.members.map(m => m.name), tn = tempsOf(t, t.month).map(x => x.name);
     const fresh = t.members.filter(isNewMember).length;
-    const card = h('button', { class: 'card tcard', fk: 'tcard:' + t.id, 'aria-label': T('{name} 팀원 보기', { name: teamName(t) }) + (t.pinned ? ', ' + T('상단 고정') : '') + (fresh ? ', ' + T('새 팀원 {n}', { n: fresh }) : '') + (t.roles.length ? ', ' + T('역할') + ' ' + t.roles.map(r => r.name).join(', ') : ''), onclick: () => { setCur(t.id); ui.peopleTeam = t.id; ui.tnote = ''; render(); window.scrollTo(0, 0); } },
+    const card = h('button', { class: 'card tcard' + (isNewTeam(t) ? ' newteam' : ''), fk: 'tcard:' + t.id, 'aria-label': T('{name} 팀원 보기', { name: teamName(t) }) + (isNewTeam(t) ? ', ' + T('새 팀') : '') + (t.pinned ? ', ' + T('상단 고정') : '') + (fresh ? ', ' + T('새 팀원 {n}', { n: fresh }) : '') + (t.roles.length ? ', ' + T('역할') + ' ' + t.roles.map(r => r.name).join(', ') : ''), onclick: () => { setCur(t.id); ui.peopleTeam = t.id; ui.tnote = ''; render(); window.scrollTo(0, 0); } },
       h('span', { class: 'tc-h' }, h('b', { text: teamName(t) }), t.pinned ? pinMark() : null, h('span', { class: 'hint', text: ' ' + ppl(t.members.length) }), fresh ? [' ', h('span', { class: 'tag newm', text: T('새 팀원 {n}', { n: fresh }) })] : null),
       h('span', { class: 'tc-n', text: names.length ? names.join(', ') : T('팀원이 아직 없어요. 눌러서 추가해 주세요.') }),
       tn.length ? h('span', { class: 'hint', text: T('{mon} 임시: {names}', { mon: monthOnly(t.month), names: tn.join(', ') }) }) : null,
@@ -3971,8 +3977,11 @@ document.addEventListener('keydown', e => {
   if (drag) { e.preventDefault(); endDrag(false); }
   else if (ui.tab === 'people' && ui.reorder) { e.preventDefault(); setReorder(false); }
 });
-const NEW_MS = 7 * 864e5;
-const isNewMember = m => !!m.joinedAt && Date.now() - m.joinedAt < NEW_MS;
+// 새 팀원 표시는 들어온 달 동안만 보여요 (달이 바뀌면 사라져요)
+const ymOf = ms => { const d = new Date(ms); return d.getFullYear() * 12 + d.getMonth(); };
+const isNewMember = m => !!m.joinedAt && ymOf(m.joinedAt) === ymOf(Date.now());
+const NEW_TEAM_MS = 3 * 864e5;
+const isNewTeam = t => !!t.createdAt && Date.now() - t.createdAt < NEW_TEAM_MS;
 const sameRole = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const byKo = (a, b) => a.name.localeCompare(b.name, 'ko');
 function roleText(st, m) {

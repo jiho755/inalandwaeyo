@@ -48,16 +48,18 @@ ok(JSON.parse(store.get('leaders/u1').json).members?.length === 3, 'cloud still 
 // 새 팀 추가 -> 보고 있는 팀을 바꿔요
 await createTeam(lp, { name: '공연팀', roles: ['접수', '안내'], reset: false });
 ok(await until(async () => (await root(lp)).teams.length === 2), 'team added'); 
-let rt = await root(lp); const choirId = rt.teams[1].id;
-ok(rt.cur === choirId && rt.teams[1].roles.map(x => x.name).join() === '접수,안내' && rt.teams[1].roles[0].id !== 'r1', 'new team shows, roles typed on the screen get new ids');
+// 새 팀은 고정 안 한 팀 맨 위에 들어가요 (이름으로 찾아요)
+const byName = (r, n) => r.teams.find(x => x.team === n);
+let rt = await root(lp); const choirId = byName(rt, '공연팀').id;
+ok(rt.cur === choirId && byName(rt, '공연팀').roles.map(x => x.name).join() === '접수,안내' && byName(rt, '공연팀').roles[0].id !== 'r1' && rt.teams[0].id === choirId, 'new team shows, roles typed on the screen get new ids');
 ok(await until(() => { const j = JSON.parse(store.get('leaders/u1').json); return j.v === 2 && j.teams.length === 2; }, 7000), 'cloud json becomes v2 with both teams');
 const M = await device(browser, store, { w: 390, h: 844 }); const mp = M.page;
 await mp.goto(base + 'r/#' + PID); await mp.waitForSelector('.nm');
 ok((await mp.locator('.nm').allInnerTexts()).join('|').includes('가나') , 'member page opens a migrated poll');
 await mp.locator('.nm', { hasText: '마바' }).click(); await mp.waitForSelector('table.cal'); await mp.locator('button.svc').nth(2).click(); await mp.click('#sendbtn'); await mp.waitForSelector('h1:has-text("답을 보냈어요")');
-ok(await until(async () => ((await root(lp)).teams[0].off.m3 || []).length === 1), 'answer for the team that is not showing is applied to the right team');
-rt = await root(lp); ok(rt.cur === choirId && !(rt.teams[1].off && Object.keys(rt.teams[1].off).length), 'the showing team is untouched and still showing');
-ok(rt.teams[0].answerInfo['2027-01'].m3 && rt.teams[0].seen[PID].m3, 'seen/answerInfo recorded in the poll\'s own team');
+ok(await until(async () => (byName(await root(lp), '운영팀').off.m3 || []).length === 1), 'answer for the team that is not showing is applied to the right team');
+rt = await root(lp); ok(rt.cur === choirId && !(byName(rt, '공연팀').off && Object.keys(byName(rt, '공연팀').off).length), 'the showing team is untouched and still showing');
+ok(byName(rt, '운영팀').answerInfo['2027-01'].m3 && byName(rt, '운영팀').seen[PID].m3, 'seen/answerInfo recorded in the poll\'s own team');
 
 /* ===== H. 팀·달을 바꿔도 클라우드에 쓰지 않아요 ===== */
 await sleep(2500);

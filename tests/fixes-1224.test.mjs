@@ -206,9 +206,9 @@ async function request(t, p, i, reason, shot) {
   await bulkAdd(L, '두리, 세나');
   const badged = () => L.locator('.mrow:has(.tag.newm) .mn').allInnerTexts();
   ok((await badged()).length === 7, 'badge for members added in 팀 만들기, one by one and in bulk', await badged());
-  await L.evaluate(() => { const s = window.__rota.getState(); s.members.find(m => m.name === '하나').joinedAt = Date.now() - 8 * 864e5; delete s.members.find(m => m.name === '두리').joinedAt; });
+  await L.evaluate(() => { const s = window.__rota.getState(); s.members.find(m => m.name === '하나').joinedAt = Date.now() - 40 * 864e5; delete s.members.find(m => m.name === '두리').joinedAt; });
   await nav(L, '설정'); await nav(L, '팀 관리'); if (await L.locator('.tcard').count()) await L.locator('.tcard').first().click();
-  ok((await badged()).length === 5 && !(await badged()).some(n => n === '하나' || n === '두리'), 'badge ends after 7 days; no backfill', await badged());
+  ok((await badged()).length === 5 && !(await badged()).some(n => n === '하나' || n === '두리'), 'badge ends when the month changes; no backfill', await badged());
 
   // 팀 삭제 토스트
   await fk(L, 'teamdel').click();

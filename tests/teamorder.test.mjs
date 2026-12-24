@@ -15,8 +15,10 @@ const center = async loc => { const r = await loc.boundingBox(); return { x: r.x
 async function setup(opts) {
   const d = await device(browser, makeStore(), opts), p = d.page;
   await p.goto(base); await p.waitForSelector('.tsw');
-  await createTeam(p, { name: '가팀', members: ['하나'] });
-  for (const n of ['나팀', '다팀', '라팀']) await createTeam(p, { name: n, reset: false });
+  // 새 팀은 고정 안 한 팀 맨 위에 들어가요: 라→다→나→가 순서로 만들면 가·나·다·라가 돼요
+  await createTeam(p, { name: '라팀' });
+  for (const n of ['다팀', '나팀']) await createTeam(p, { name: n, reset: false });
+  await createTeam(p, { name: '가팀', members: ['하나'], reset: false });
   await nav(p, 2); if (await p.locator('button[data-fk=pback]').count()) await p.locator('button[data-fk=pback]').click();
   return d;
 }
@@ -24,7 +26,7 @@ async function setup(opts) {
 // 마우스, 버튼, 고정
 {
   const d = await setup({ w: 360, h: 800 }), p = d.page;
-  await is(p, '가팀,나팀,다팀,라팀', 'start order, new teams at end');
+  await is(p, '가팀,나팀,다팀,라팀', 'start order, new teams on top of the unpinned ones');
   await p.locator('button[data-fk=reorder]').click();
   ok(await p.locator('.tord').count() === 4 && await p.locator('button[data-fk=teamadd]').count() === 0 && await p.locator('button[data-fk=orderdone]').count() === 1, 'edit mode: 완료 replaces 팀 추가');
   ok(await card(p, '가팀').locator('button[aria-label="위로"]').isDisabled() && await card(p, '라팀').locator('button[aria-label="아래로"]').isDisabled(), 'ends disabled');
@@ -97,9 +99,14 @@ async function setup(opts) {
     ok(await p.locator('.tsw .pinmark').count() === 1, 'picker button shows pin, tab ' + tab);
   }
 
-  // 새 팀은 끝에, 삭제해도 나머지 순서는 그대로
+  // 새 팀은 고정한 팀 바로 아래에, 삭제해도 나머지 순서는 그대로
   await createTeam(p, { name: '마팀', reset: false });
-  ok((await names(p)).join() === '라팀,가팀,다팀,나팀,마팀', 'new team at end', await names(p));
+  ok((await names(p)).join() === '라팀,마팀,가팀,다팀,나팀', 'new team right under the pinned ones', await names(p));
+  if (await p.locator('button[data-fk=pback]').count()) await p.locator('button[data-fk=pback]').click();
+  ok(await p.locator('.tcard.newteam', { hasText: '마팀' }).count() === 1 && await p.locator('.tcard.newteam').count() >= 1 && (await p.locator('.tcard.newteam', { hasText: '마팀' }).evaluate(e => getComputedStyle(e, '::after').content)) === '"N"', 'new team card shows the red N');
+  await p.evaluate(() => { const R = window.__rota, r = JSON.parse(R.serRoot()); r.teams.forEach(t => { if (t.createdAt) t.createdAt -= 3 * 864e5 + 1000; }); R.setRoot(r); });
+  ok(await p.locator('.tcard.newteam').count() === 0, 'N goes away after 3 days');
+  await p.locator('.tcard', { hasText: '마팀' }).click();
   await p.locator('button[data-fk=teamdel]').click(); await p.locator('dialog[open] .btn.fill').click();
   await p.locator('.tcard', { hasText: '가팀' }).click(); await p.locator('button[data-fk=teamdel]').click(); await p.locator('dialog[open] .btn.fill').click();
   ok((await names(p)).join() === '라팀,다팀,나팀', 'delete keeps order', await names(p));
@@ -132,14 +139,14 @@ for (const [w, scheme] of [[360, 'light'], [320, 'dark']]) {
   await nav(p, 2); await nav(p, 2);
   await p.locator('button[data-fk=reorder]').click();
   await p.locator('.fscroll').evaluate(e => e.scrollTop = 0);
-  const g = await center(card(p, '나팀').locator('.tgrip')), box = await p.locator('.fscroll').boundingBox();
+  const g = await center(card(p, '아팀').locator('.tgrip')), box = await p.locator('.fscroll').boundingBox();   // 새 팀은 위에 쌓여서 맨 위 카드는 아팀
   await touch('touchStart', g.x, g.y);
   await touch('touchMove', g.x, g.y + 40);
   await touch('touchMove', g.x, box.y + box.height - 4);
   await p.waitForFunction(() => { const s = document.querySelector('.fscroll'); return s.scrollTop >= s.scrollHeight - s.clientHeight - 1; }, null, { timeout: 5000 }).catch(() => {});
   ok(await p.locator('.fscroll').evaluate(e => e.scrollTop > 100), w + ' auto-scrolls near the edge');
   await touch('touchEnd');
-  ok((await names(p)).at(-1) === '나팀', w + ' dropped at the end after auto-scroll', await names(p));
+  ok((await names(p)).at(-1) === '아팀', w + ' dropped at the end after auto-scroll', await names(p));
   ok(p.errs.length === 0, 'no errors', p.errs);
   await d.ctx.close();
 }
