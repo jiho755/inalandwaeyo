@@ -84,7 +84,7 @@ class StartCover(private val cover: View, private val minMs: Long, private val o
 
     companion object {
         /** 로딩 화면을 보여 주는 시간. 웹의 SPLASH_MS 와 같아요. */
-        const val SHOW_MS = 2500L
+        const val SHOW_MS = 1500L
 
         /** 인터넷이 아주 느려도 여기까지만 덮어요. */
         const val MAX_MS = 20_000L
