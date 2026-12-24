@@ -2074,7 +2074,7 @@ function viewOff() {
 
   // 직접 고치기, 날짜별로 못 하는 사람: 누르면 아래에서 올라와요
   const ansN = st.members.filter(m => isAnswered(st, m.id, st.month)).length, offN = st.members.filter(m => offCount(st, m.id, st.month)).length;
-  root.append(h('section', { class: 'sec', style: 'margin-top:calc(1.75rem + 8px)' }, h('h2', { text: T('받은 답 확인') }), h('div', { class: 'slist offlist' },
+  root.append(h('section', { class: 'sec', style: 'margin-top:calc(1.75rem + 6px)' }, h('h2', { text: T('받은 답 확인') }), h('div', { class: 'slist offlist' },
     srow(T('팀장이 직접 고치기'), T('{n}/{total}명 답함', { n: ansN, total: st.members.length }), { fk: 'hand', pop: true, onclick: openHand }),
     dates.length ? srow(T('날짜별로 못 하는 사람'), offN ? ppl(offN) : T('없음'), { fk: 'offdays', pop: true, onclick: openOffDays }) : null)));
   return root;
