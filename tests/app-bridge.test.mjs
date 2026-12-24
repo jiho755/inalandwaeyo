@@ -229,5 +229,7 @@ for (const [ua, web] of [['Mozilla/5.0 MateunjariApp/1.3.4', true], ['Mozilla/5.
 {
   const { p } = await dev({}); const last = () => p.evaluate(() => window.__nlog.filter(x => x.op === 'theme').pop()); let l = await last(); ok(l.bg === '#fffdfc' && l.lang === 'ko', 'app gets the page colour and language', l);
   await p.evaluate(() => { window.__rota.setPref('color', 'ivory'); }); ok((await last()).bg === '#f6f1eb', 'ivory theme: bars follow', await last()); await p.evaluate(() => { window.__rota.setPref('theme', 'dark'); window.__rota.setLang('en'); }); l = await last(); ok(l.bg === '#1b1815' && l.mode === 'dark' && l.lang === 'en', 'dark + English', l);
+  // 오래된 웹뷰는 바탕색을 투명으로 읽어요. 검정으로 알리면 앱 화면이 까맣게 돼요
+  await p.addStyleTag({ content: 'body{background:transparent!important}' }); await p.evaluate(() => { window.__rota.setPref('color', 'plum'); }); ok((await last()).bg === '', 'unknown page colour is not sent as black', await last());
 }
 await browser.close(); srv.close(); process.exit(summary() ? 1 : 0);
