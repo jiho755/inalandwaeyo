@@ -4,7 +4,7 @@
   class FirebaseError extends Error { constructor(code) { super(code); this.code = code; } }
   class Timestamp { constructor(ms) { this.ms = ms; } toMillis() { return this.ms; } static fromMillis(ms) { return new Timestamp(ms); } }
   const SERVER = { __server: true };
-  const enc = v => v instanceof Timestamp ? { $ts: v.ms } : v && v.__server ? { $st: 1 } : Array.isArray(v) ? v.map(enc) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) : v;
+  const enc = v => v instanceof Timestamp ? { $ts: v.ms } : v instanceof Date ? { $ts: v.getTime() } : v && v.__server ? { $st: 1 } : Array.isArray(v) ? v.map(enc) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) : v;
   const dec = v => v && typeof v === 'object' && '$ts' in v ? new Timestamp(v.$ts) : Array.isArray(v) ? v.map(dec) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dec(x)])) : v;
   const users = [];
   let current = null;
@@ -75,9 +75,10 @@
     async signOut() { current = null; try { localStorage.removeItem('__fbUser'); } catch (e) { /* */ } notify(); },
     async getDoc(ref) { const v = await rpc('get', { path: ref.path }); return snapOf(ref.path, v); },
     async setDoc(ref, data) { await rpc('write', { ops: [{ op: 'set', path: ref.path, data: enc(data) }] }); },
+    async updateDoc(ref, data) { await rpc('write', { ops: [{ op: 'update', path: ref.path, data: enc(data) }] }); },
     async deleteDoc(ref) { await rpc('write', { ops: [{ op: 'delete', path: ref.path }] }); },
     async getDocs(col) { const l = await rpc(col.where ? 'query' : 'list', { path: col.path, where: col.where }); return { docs: l.map(d => snapOf(d.path, { data: d.data })) }; },
-    writeBatch() { const ops = []; return { delete(ref) { ops.push({ op: 'delete', path: ref.path }); }, set(ref, d) { ops.push({ op: 'set', path: ref.path, data: enc(d) }); }, commit: () => rpc('write', { ops }) }; },
+    writeBatch() { const ops = []; return { delete(ref) { ops.push({ op: 'delete', path: ref.path }); }, set(ref, d) { ops.push({ op: 'set', path: ref.path, data: enc(d) }); }, update(ref, d) { ops.push({ op: 'update', path: ref.path, data: enc(d) }); }, commit: () => rpc('write', { ops }) }; },
     async runTransaction(db, fn) {
       for (let i = 0; i < 5; i++) {
         const reads = [], writes = [];

@@ -14,10 +14,17 @@ object UrlPolicy {
     enum class Decision { STAY, EXTERNAL, IGNORE }
 
     /** 알림이 열어 달라고 할 수 있는 탭. 그 밖의 값은 무시해요. */
-    fun noticeTab(tab: String?): String? = if (tab == "off") tab else null
+    fun noticeTab(tab: String?): String? = if (tab == "off" || tab == "plan") tab else null
+
+    /** 알림이 가리키는 링크 번호. 영문·숫자 20~40자가 아니면 무시해요. */
+    fun noticePoll(pollId: String?): String? = pollId?.takeIf { it.matches(Regex("[A-Za-z0-9]{20,40}")) }
 
     /** 처음 열 주소. 알림으로 열었으면 웹이 그 탭을 열도록 알려 줘요. */
-    fun startUrl(tab: String?): String = noticeTab(tab)?.let { "$START_URL#tab=$it" } ?: START_URL
+    fun startUrl(tab: String?, pollId: String? = null): String {
+        val t = noticeTab(tab) ?: return START_URL
+        val poll = if (t == "plan") noticePoll(pollId) else null
+        return "$START_URL#tab=$t" + (poll?.let { "&poll=$it" } ?: "")
+    }
 
     private val externalSchemes = setOf("http", "https", "mailto", "tel")
 

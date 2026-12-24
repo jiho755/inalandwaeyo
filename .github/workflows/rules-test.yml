@@ -1,0 +1,39 @@
+name: Firestore 규칙 시험
+
+# 에뮬레이터에서만 돌려요. 배포하지 않고 비밀값도 쓰지 않아요
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'firestore.rules'
+      - 'rules-test/**'
+      - '.github/workflows/rules-test.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-java@v4.7.1
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: 시험 의존성 설치
+        run: npm ci
+        working-directory: rules-test
+
+      # 루트 firebase.json 의 firestore.rules 를 읽어요. demo- 프로젝트라 로그인이 필요 없어요
+      - name: 에뮬레이터에서 규칙 시험
+        run: npx -y firebase-tools@14 emulators:exec --only firestore --project demo-inalandwaeyo "cd rules-test && npm test"

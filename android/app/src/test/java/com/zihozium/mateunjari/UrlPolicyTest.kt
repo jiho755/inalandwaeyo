@@ -82,5 +82,11 @@ class UrlPolicyTest {
         assertEquals(UrlPolicy.START_URL, UrlPolicy.startUrl(null))
         assertEquals(UrlPolicy.START_URL, UrlPolicy.startUrl("x\"><"))
         assertEquals(UrlPolicy.Decision.STAY, UrlPolicy.decide(UrlPolicy.startUrl("off")))
+        val poll = "Abcdefghij0123456789"
+        assertEquals(UrlPolicy.START_URL + "#tab=plan", UrlPolicy.startUrl("plan"))
+        assertEquals(UrlPolicy.START_URL + "#tab=plan&poll=$poll", UrlPolicy.startUrl("plan", poll))
+        assertEquals(UrlPolicy.START_URL + "#tab=plan", UrlPolicy.startUrl("plan", "x');alert(1)//"))
+        assertEquals(UrlPolicy.START_URL + "#tab=off", UrlPolicy.startUrl("off", poll))
+        assertEquals(UrlPolicy.Decision.STAY, UrlPolicy.decide(UrlPolicy.startUrl("plan", poll)))
     }
 }

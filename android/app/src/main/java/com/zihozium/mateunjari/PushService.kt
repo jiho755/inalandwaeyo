@@ -25,10 +25,11 @@ class PushService : FirebaseMessagingService() {
         ) return
         Push.createChannel(this)
         val open = Intent(this, MainActivity::class.java)
-            .putExtra(Push.EXTRA_TAB, "off")
+            .putExtra(Push.EXTRA_TAB, message.data["tab"] ?: "off")
+            .putExtra(Push.EXTRA_POLL, message.data["pollId"])
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending = PendingIntent.getActivity(
-            this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            this, (notice.tag ?: "").hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val built = NotificationCompat.Builder(this, Push.CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_notify)
@@ -39,6 +40,6 @@ class PushService : FirebaseMessagingService() {
             .setAutoCancel(true)
             .build()
         // 같은 링크의 알림은 꺼져 있을 때 온 것과 똑같이 하나로 겹쳐요
-        NotificationManagerCompat.from(this).notify(message.data["pollId"] ?: Push.CHANNEL, 0, built)
+        NotificationManagerCompat.from(this).notify(notice.tag ?: message.data["pollId"] ?: Push.CHANNEL, 0, built)
     }
 }

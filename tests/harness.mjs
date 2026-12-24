@@ -35,22 +35,75 @@ export function makeStore() {
   const hasOnly = (o, keys) => Object.keys(o).every(k => keys.includes(k));
   const hasAll = (o, keys) => keys.every(k => k in o);
   const POLL_KEYS = ['owner', 'team', 'month', 'dates', 'deadline', 'closesAt', 'members', 'status', 'assignments', 'time', 'place', 'updatedAt'];
+  const PUB_KEYS = ['pool', 'wait'];   // 배정이 확정된 링크에만 있어요
   function strictPoll(d, uid, tag) {      // 규칙보다 엄격한, 우리 코드가 실제로 보내야 하는 모양
     const bad = [];
-    if (JSON.stringify(Object.keys(d).sort()) !== JSON.stringify([...POLL_KEYS].sort())) bad.push('keys');
+    const want = d.status === 'confirmed' ? POLL_KEYS.concat(PUB_KEYS) : POLL_KEYS;
+    if (JSON.stringify(Object.keys(d).sort()) !== JSON.stringify([...want].sort())) bad.push('keys');
+    if (d.pool && !Object.values(d.pool).every(r => Object.values(r).every(l => Array.isArray(l) && l.every(id => id in d.members)))) bad.push('pool');
+    if (d.wait && !d.wait.every(id => id in d.members)) bad.push('wait');
     if (!(d.deadline === null || /^\d{4}-\d{2}-\d{2}(T([01]\d|2[0-3]):[0-5]\d)?$/.test(d.deadline))) bad.push('deadline');
     if (!isMap(d.assignments)) bad.push('assignments');
     if (!(d.time === null || (isMap(d.time) && /^\d{2}:\d{2}$/.test(d.time.start) && /^\d{2}:\d{2}$/.test(d.time.end)))) bad.push('time');
     if (typeof d.place !== 'string' || d.place.length > 60) bad.push('place');
     if (!Object.values(d.members).every(n => typeof n === 'string' && n.length >= 1 && n.length <= 20)) bad.push('member names');
     if (!d.dates.every(x => /^\d{4}-\d{2}-\d{2}$/.test(x) && x.startsWith(d.month))) bad.push('dates');
-    if (d.closesAt !== null) { const p = d.deadline.slice(0, 10).split('-').map(Number), t = d.deadline.length > 10 ? d.deadline.slice(11).split(':').map(Number) : null; const want = (t ? Date.UTC(p[0], p[1] - 1, p[2], t[0], t[1]) : Date.UTC(p[0], p[1] - 1, p[2] + 1)) - 9 * 3600e3; if (d.closesAt.$ts !== want) bad.push('closesAt kst'); }
+    if (d.closesAt !== null) { const p = d.deadline.slice(0, 10).split('-').map(Number), t = d.deadline.length > 10 ? d.deadline.slice(11).split(':').map(Number) : null; const wantMs = (t ? Date.UTC(p[0], p[1] - 1, p[2], t[0], t[1]) : Date.UTC(p[0], p[1] - 1, p[2] + 1)) - 9 * 3600e3; if (d.closesAt.$ts !== wantMs) bad.push('closesAt kst'); }
     Object.values(d.assignments).forEach(l => l.forEach(a => { if (!(hasOnly(a, ['role', 'memberId', 'name']) && typeof a.role === 'string' && a.memberId in d.members)) bad.push('assignment shape'); }));
     if (bad.length) store.violations.push(tag + ': ' + bad.join(','));
   }
   function pollOf(id) { const p = docs.get('polls/' + id); return p ? p.data : null; }
-  function check(kind, p, auth, data) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const affected = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => !same(a[k], b[k]));
+  const within = (list, keys) => list.every(k => keys.includes(k));
+  // swaps / swapKeys 규칙. after 는 이번 쓰기가 끝난 뒤의 모습 (getAfter)
+  function checkSwap(kind, p, auth, data, after) {
     const seg = p.split('/'), leader = !!auth && auth.provider === 'google.com';
+    const pd = pollOf(seg[1]), sid = seg[3], owner = !!(leader && pd && pd.owner === auth.uid);
+    const swapPath = 'polls/' + seg[1] + '/swaps/' + sid, keyPath = 'polls/' + seg[1] + '/swapKeys/' + sid;
+    const at = t => isTs(t) && t.$ts === now();
+    if (seg[2] === 'swapKeys') {
+      if (kind === 'get' || kind === 'list') return false;
+      if (kind === 'delete') return owner;
+      const ok0 = same(Object.keys(data).sort(), ['at', 'key']) && typeof data.key === 'string' && /^[A-Za-z0-9]{20,40}$/.test(data.key) && at(data.at);
+      if (kind === 'create') return ok0 && /^[0-9]{8}_[A-Za-z0-9_-]{1,40}_[^/]{1,20}$/.test(sid) && !docs.has(swapPath) && after.has(swapPath);
+      if (ok0 && data.key === docs.get(p).data.key) return true;
+      // 끝난 요청을 다시 열 때만 새 열쇠로 바꿀 수 있어요
+      const sw = docs.get(swapPath), sa = after.get(swapPath);
+      const tsMs = t => (isTs(t) ? t.$ts : 0);
+      const held = !!(pd && pd.assignments && (pd.assignments[sw && sw.data.date] || []).some(e => e.role === sw.data.role && e.memberId === sw.data.from && e.name === sw.data.fromName));
+      return ok0 && !!sw && (['cancelled', 'done'].includes(sw.data.status) || now() >= tsMs(sw.data.expiresAt) || !held) && !!sa && sa.data.status === 'open';
+    }
+    if (kind === 'get') return true;
+    if (kind === 'list' || kind === 'delete') return owner;
+    if (!pd) return false;
+    const d = data, old = kind === 'update' ? docs.get(p).data : null;
+    const proved = () => !!after.get(keyPath) && at(after.get(keyPath).data.at);
+    const slotHeld = s => (pd.assignments?.[s.date] || []).some(a => Object.keys(a).length === 3 && a.role === s.role && a.memberId === s.from && a.name === s.fromName);
+    const KEYS = ['date', 'role', 'from', 'fromName', 'reason', 'status', 'createdAt', 'expiresAt'];
+    const validRequest = () => pd.status === 'confirmed' && same(Object.keys(d).sort(), [...KEYS].sort()) && d.status === 'open'
+      && /^\d{4}-\d{2}-\d{2}$/.test(d.date) && pd.dates.includes(d.date)
+      && typeof d.role === 'string' && d.role.length >= 1 && d.role.length <= 20
+      && /^[A-Za-z0-9_-]{1,40}$/.test(d.from) && typeof d.fromName === 'string' && d.fromName.length >= 1 && d.fromName.length <= 20
+      && sid === d.date.split('-').join('') + '_' + d.from + '_' + d.role.split('/').join('-')
+      && typeof d.reason === 'string' && d.reason.length <= 60 && at(d.createdAt)
+      && isTs(d.expiresAt) && d.expiresAt.$ts > now() && d.expiresAt.$ts <= Date.UTC(+d.date.slice(0, 4), +d.date.slice(5, 7) - 1, +d.date.slice(8)) + 39 * 3600e3
+      && slotHeld(d);
+    if (kind === 'create') return validRequest() && proved();
+    const ch = affected(old, d);
+    const accept = () => old.status === 'open' && d.status === 'pending' && within(ch, ['status', 'to', 'toName', 'acceptedAt'])
+      && typeof d.to === 'string' && d.to !== old.from && pd.status === 'confirmed' && !!pd.pool?.[old.date]?.[old.role]?.includes(d.to)
+      && d.to in pd.members && d.toName === pd.members[d.to] && at(d.acceptedAt) && now() < old.expiresAt.$ts && slotHeld(old);
+    const cancel = () => ['open', 'pending'].includes(old.status) && d.status === 'cancelled' && within(ch, ['status', 'decidedAt']) && at(d.decidedAt) && proved();
+    const decide = () => at(d.decidedAt) && ((old.status === 'pending' && d.status === 'done' && within(ch, ['status', 'decidedAt']))
+      || (old.status === 'pending' && d.status === 'open' && !('to' in d) && !('toName' in d) && within(ch, ['status', 'to', 'toName', 'acceptedAt', 'decidedAt']))
+      || (['open', 'pending'].includes(old.status) && d.status === 'cancelled' && within(ch, ['status', 'decidedAt'])));
+    const reopen = () => (['cancelled', 'done'].includes(old.status) || now() >= old.expiresAt.$ts || !slotHeld(old)) && validRequest() && proved();
+    return accept() || cancel() || (owner && decide()) || reopen();
+  }
+  function check(kind, p, auth, data, after = docs) {
+    const seg = p.split('/'), leader = !!auth && auth.provider === 'google.com';
+    if (seg[0] === 'polls' && (seg[2] === 'swaps' || seg[2] === 'swapKeys') && seg.length === 4) return checkSwap(kind, p, auth, data, after);
     if (seg[0] === 'leaders' && seg.length === 2) {
       const own = leader && auth.uid === seg[1];
       if (kind === 'get' || kind === 'delete') return own;
@@ -69,7 +122,8 @@ export function makeStore() {
       if (kind === 'list') return !!mine;
       if (kind === 'delete') return !!mine;
       const d = data;
-      const valid = leader && d.owner === auth.uid && hasOnly(d, POLL_KEYS) && hasAll(d, ['owner', 'team', 'month', 'dates', 'closesAt', 'members', 'status', 'updatedAt'])
+      const valid = leader && d.owner === auth.uid && hasOnly(d, POLL_KEYS.concat(PUB_KEYS))
+        && (!('pool' in d) || (isMap(d.pool) && Object.keys(d.pool).length <= 31)) && (!('wait' in d) || (Array.isArray(d.wait) && d.wait.length <= 200)) && hasAll(d, ['owner', 'team', 'month', 'dates', 'closesAt', 'members', 'status', 'updatedAt'])
         && typeof d.team === 'string' && d.team.length <= 40 && typeof d.month === 'string' && /^[0-9]{4}-[0-9]{2}$/.test(d.month)
         && Array.isArray(d.dates) && d.dates.length >= 1 && d.dates.length <= 31 && (d.closesAt === null || isTs(d.closesAt))
         && isMap(d.members) && Object.keys(d.members).length <= 200 && ['open', 'confirmed'].includes(d.status) && isTs(d.updatedAt) && d.updatedAt.$ts === now();
@@ -92,23 +146,31 @@ export function makeStore() {
   function apply0(ops, auth) {
     // 문서 규칙마다 poll()을 읽으므로 한 요청에서 10개를 넘기면 거절 (규칙 get() 호출 한도 보수적으로)
     if (ops.filter(o => o.path.includes('/responses/')).length > 10) return { error: 'resource-exhausted' };
+    // 규칙처럼: 모든 쓰기를 적용한 모습(after)을 먼저 만들고 하나씩 검사해요
+    const after = new Map(docs), full = new Map();
     for (const o of ops) {
       const ex = docs.get(o.path);
-      const data = o.op === 'set' ? resolve(o.data) : null;
+      if (o.op === 'delete') { after.delete(o.path); continue; }
+      if (o.op === 'update' && !ex) return { error: 'not-found' };
+      const data = o.op === 'update' ? { ...ex.data, ...resolve(o.data) } : resolve(o.data);
+      full.set(o, data); after.set(o.path, { data });
+    }
+    for (const o of ops) {
+      const ex = docs.get(o.path);
       const kind = o.op === 'delete' ? 'delete' : ex ? 'update' : 'create';
-      if (!check(kind, o.path, auth, data)) return { error: 'permission-denied' };
+      if (!check(kind, o.path, auth, full.get(o) || null, after)) return { error: 'permission-denied' };
     }
     for (const o of ops) {
       const ex = docs.get(o.path);
       if (o.op === 'delete') docs.delete(o.path);
       else {
-        const data = resolve(o.data);
+        const data = full.get(o);
         if (o.path.startsWith('polls/') && o.path.split('/').length === 2) strictPoll(data, auth.uid, 'write ' + o.path);
         if (o.path.startsWith('leaders/')) { if (Object.keys(data).sort().join() !== 'json,rev,updatedAt') store.violations.push('leader keys'); try { JSON.parse(data.json); } catch (e) { store.violations.push('leader json'); } }
         if (o.path.includes('/responses/') && Object.keys(data).sort().join() !== 'at,name,off') store.violations.push('response keys');
         docs.set(o.path, { data, version: (ex ? ex.version : 0) + 1 });
       }
-      store.writes.push({ op: o.op, path: o.path, uid: auth && auth.uid, data: o.op === 'set' ? resolve(o.data) : null });
+      store.writes.push({ op: o.op, path: o.path, uid: auth && auth.uid, data: full.get(o) || null });
     }
     notify(ops.map(o => o.path));
     return {};

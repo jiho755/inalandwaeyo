@@ -65,10 +65,43 @@ async function handleResponseWrite(deps, pollId) {
   return true;
 }
 
+/* ---------- 대타 요청 알림 ---------- */
+const millis = t => (t && typeof t.toMillis === 'function' ? t.toMillis() : String(t));
+// 알릴 일: 새 요청(다시 연 것 포함) 'request', 누가 수락 'accept', 그 밖(팀장이 한 일, 취소, 삭제)은 null
+function swapEvent(before, after) {
+  if (!after) return null;
+  if (after.status === 'open' && (!before || millis(before.createdAt) !== millis(after.createdAt))) return 'request';
+  if (before && before.status === 'open' && after.status === 'pending') return 'accept';
+  return null;
+}
+const eulReul = w => { const c = w.charCodeAt(w.length - 1); return c >= 0xAC00 && c <= 0xD7A3 ? w + ((c - 0xAC00) % 28 ? '을' : '를') : w + '을(를)'; };
+function buildSwapMessage(pollId, sid, poll, swap, kind) {
+  const date = String(swap.date || ''), md = `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`;
+  const team = `[${poll.team || ''}]`, role = String(swap.role || '');
+  const body = kind === 'accept'
+    ? `${team} ${swap.toName} 님이 ${md} ${eulReul(role)} 대신하겠다고 했어요. 승인해 주세요.`
+    : `${team} ${swap.fromName} 님이 ${md} ${role} 대타를 요청했어요.`;
+  return {
+    notification: { title: TITLE, body },
+    android: { priority: 'high', notification: { channelId: 'answers', tag: `${pollId}_${sid}` } },
+    data: { tab: 'plan', pollId, month: String(poll.month || '') }
+  };
+}
+// 바뀌기 전과 후만 보고 정해요 (따로 기억해 두지 않아요)
+async function handleSwapWrite(deps, pollId, sid, before, after) {
+  const kind = swapEvent(before, after);
+  if (!kind) return false;
+  const snap = await deps.db.doc(`polls/${pollId}`).get();
+  if (!snap.exists) return false;
+  const poll = snap.data();
+  await send(deps, poll.owner, buildSwapMessage(pollId, sid, poll, after, kind));
+  return true;
+}
+
 // 계정을 지우면 그 계정의 모든 기기 토큰을 지워요
 async function dropTokens({ db }, uid) {
   const snap = await db.collection(`pushTokens/${uid}/tokens`).get();
   await Promise.all(snap.docs.map(d => d.ref.delete()));
 }
 
-module.exports = { handleResponseWrite, dropTokens, buildMessage };
+module.exports = { handleResponseWrite, handleSwapWrite, dropTokens, buildMessage, buildSwapMessage, swapEvent };

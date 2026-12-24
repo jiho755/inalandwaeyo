@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { handleResponseWrite, dropTokens } = require('../notify');
+const { handleResponseWrite, handleSwapWrite, dropTokens, buildSwapMessage, swapEvent } = require('../notify');
 
 // 메모리에서 도는 가짜 admin. 트랜잭션은 한 번에 하나씩 처리해요.
 function fake({ fail = {}, throwSend = false } = {}) {
@@ -160,4 +160,38 @@ test('계정을 지우면 그 계정의 토큰만 지워요', async () => {
   f.docs.set('pushTokens/u2/tokens/t3', { token: 'tok-3' });
   await dropTokens(f, 'u1');
   assert.deepEqual([...f.docs.keys()].filter(k => k.startsWith('pushTokens/')), ['pushTokens/u2/tokens/t3']);
+});
+
+/* ---------- 대타 요청 ---------- */
+const at = ms => ({ toMillis: () => ms });
+const sw = (over = {}) => ({ date: '2027-01-10', role: '음향', from: 'a', fromName: '민수', status: 'open', createdAt: at(1), ...over });
+
+test('대타 알림은 새 요청과 수락에만 보내요', () => {
+  assert.equal(swapEvent(null, sw()), 'request');
+  assert.equal(swapEvent(sw({ status: 'cancelled' }), sw({ createdAt: at(2) })), 'request');
+  assert.equal(swapEvent(sw(), sw({ status: 'pending', to: 'b', toName: '지영' })), 'accept');
+  assert.equal(swapEvent(sw({ status: 'pending' }), sw()), null, '팀장 거절');
+  assert.equal(swapEvent(sw({ status: 'pending' }), sw({ status: 'done' })), null, '팀장 승인');
+  assert.equal(swapEvent(sw(), sw({ status: 'cancelled' })), null);
+  assert.equal(swapEvent(sw({ status: 'pending' }), sw({ status: 'pending' })), null);
+  assert.equal(swapEvent(sw(), null), null, '삭제');
+});
+
+test('대타 알림 문구와 데이터', () => {
+  const p = poll({ status: 'confirmed' });
+  const m = buildSwapMessage('p1', 's1', p, sw(), 'request');
+  assert.equal(m.notification.body, '[미디어팀] 민수 님이 1월 10일 음향 대타를 요청했어요.');
+  assert.deepEqual(m.data, { tab: 'plan', pollId: 'p1', month: '2027-01' });
+  assert.deepEqual(m.android.notification, { channelId: 'answers', tag: 'p1_s1' });
+  assert.equal(buildSwapMessage('p1', 's1', p, sw({ toName: '지영' }), 'accept').notification.body, '[미디어팀] 지영 님이 1월 10일 음향을 대신하겠다고 했어요. 승인해 주세요.');
+  assert.ok(buildSwapMessage('p1', 's1', p, sw({ role: '안내', toName: '지영' }), 'accept').notification.body.includes('안내를 대신'));
+});
+
+test('대타 알림은 팀장 토큰으로 가요', async () => {
+  const f = setup({}, { status: 'confirmed' });
+  assert.equal(await handleSwapWrite(f, 'p1', 's1', null, sw()), true);
+  assert.deepEqual(f.sent[0].tokens, ['tok-1']);
+  assert.equal(await handleSwapWrite(f, 'p1', 's1', sw({ status: 'pending' }), sw()), false);
+  assert.equal(await handleSwapWrite(f, 'nope', 's1', null, sw()), false);
+  assert.equal(f.sent.length, 1);
 });

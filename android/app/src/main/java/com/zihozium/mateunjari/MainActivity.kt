@@ -74,7 +74,7 @@ class MainActivity : AppCompatActivity() {
         Push.createChannel(this)
         // 새로 열 때만 알림의 탭을 따라요. 화면을 되살리거나 최근 앱에서 다시 열 때는 따르지 않아요.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
-            startUrl = UrlPolicy.startUrl(intent.getStringExtra(Push.EXTRA_TAB))
+            startUrl = UrlPolicy.startUrl(intent.getStringExtra(Push.EXTRA_TAB), intent.getStringExtra(Push.EXTRA_POLL))
         }
 
         val root = findViewById<View>(R.id.root)
@@ -128,13 +128,14 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val tab = UrlPolicy.noticeTab(intent.getStringExtra(Push.EXTRA_TAB)) ?: return
+        val poll = UrlPolicy.noticePoll(intent.getStringExtra(Push.EXTRA_POLL))
         val w = webView ?: return
         if (pageLoaded && UrlPolicy.isAppPage(w.url)) {
-            w.evaluateJavascript("(function(){return window.__openTab?window.__openTab('$tab')===true:false})()") { result ->
-                if (result != "true") webView?.loadUrl(UrlPolicy.startUrl(tab))
+            w.evaluateJavascript("(function(){return window.__openTab?window.__openTab('$tab','${poll.orEmpty()}')===true:false})()") { result ->
+                if (result != "true") webView?.loadUrl(UrlPolicy.startUrl(tab, poll))
             }
         } else {
-            startUrl = UrlPolicy.startUrl(tab)
+            startUrl = UrlPolicy.startUrl(tab, poll)
             w.loadUrl(startUrl)
         }
     }

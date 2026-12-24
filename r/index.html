@@ -121,6 +121,20 @@ button.day.mine[aria-pressed=true], button.day.other[aria-pressed=true]{ border:
   .btn,.day,.nm{ transition:background-color .15s, border-color .15s, color .15s; }
 }
 @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
+/* 대타 요청 */
+.swap{ margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+.swap > p{ margin-top:6px; }
+.swap h3{ font-size:16px; font-weight:600; }
+.swap label{ display:block; font-size:14px; color:var(--muted); margin-top:10px; }
+.swap input[type=text]{ margin-top:4px; }
+.swap .row .btn[data-act=kakao]{ flex-basis:100%; }
+.nm[aria-pressed=true]{ background:var(--plum-fill); color:var(--on-plum); border-color:transparent; }
+.nm small{ font-size:13px; font-weight:500; color:var(--acc-ink); }
+.nm[aria-pressed=true] small{ color:var(--on-plum); }
+.info{ margin:8px 0 0; display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:15px; }
+.info dt{ color:var(--muted); } .info dd{ margin:0; }
+.toast{ position:fixed; left:50%; bottom:calc(88px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:max-content; max-width:calc(100% - 32px); background:var(--text); color:var(--bg); padding:10px 16px; border-radius:12px; font-size:14px; z-index:10; }
+.toast:empty{ display:none; }
 body{ word-break:keep-all; overflow-wrap:anywhere; }
 </style>
 </head>
@@ -129,12 +143,18 @@ body{ word-break:keep-all; overflow-wrap:anywhere; }
   <main id="main" tabindex="-1"></main>
   <div class="bar" id="bar"></div>
 </div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="../vendor/firebase-member.js"></script>
 <script>
 (() => {
 'use strict';
 const FIREBASE_CONFIG = { apiKey: 'AIzaSyB35CvsePk3-lMS9IXX_bRMWxJjHOnkh54', authDomain: 'service-rota-f45ef.firebaseapp.com', projectId: 'service-rota-f45ef', storageBucket: 'service-rota-f45ef.firebasestorage.app', messagingSenderId: '544560953810', appId: '1:544560953810:web:858a02f22e0b4adb1af00b' };
 const KEY = 'rotaMember.v1';
+// 카카오톡 공유: JavaScript 키는 공개해도 되는 값이에요 (등록한 도메인에서만 동작해요)
+const KAKAO_KEY = 'a5878fcc3306b315611d834ea74c7cb6';
+const KAKAO_SRC = 'https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js';
+const KAKAO_SRI = 'sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj';   // 2.8.5 의 integrity 값. 버전을 바꾸면 함께 바꿔요 (비어 있으면 검사하지 않아요)
+const KAKAO_IMAGE = 'https://inalandwaeyo.zihozium.com/icon-512.png';
 const EN = /^en/i.test(navigator.language || '');
 if (EN) { document.documentElement.lang = 'en'; document.title = "Can't Make It - Tell us your off days"; }
 const EN_DICT = window.__MEMBER_EN = {};
@@ -214,6 +234,61 @@ Object.assign(EN_DICT, {
   "보내는 중이에요": "Sending",
   "새로 생긴 날": "new date",
   "새로 생긴 날이 있어요: {days}. 안 되는 날이면 눌러서 다시 보내 주세요.": "There are new dates: {days}. If you can't make one, tap it and send again.",
+  "이날 못 하게 됐어요": "I can't make this day",
+  "대타 요청": "Substitute request",
+  "{role} 대타 요청": "Substitute request: {role}",
+  "어느 역할인가요?": "Which role?",
+  "역할: {role}": "Role: {role}",
+  "이유 (안 적어도 돼요)": "Reason (optional)",
+  "대타 요청 만들기": "Create request",
+  "그만두기": "Never mind",
+  "요청을 만드는 중이에요": "Creating the request",
+  "요청을 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.": "Couldn't create the request. Check your connection and tap again.",
+  "요청을 만들지 못했어요. 배정이 바뀌었을 수 있어요. 화면을 다시 확인해 주세요.": "Couldn't create the request. The schedule may have changed. Please check again.",
+  "모집 중이에요": "Looking for a substitute",
+  "승인 대기": "Waiting for approval",
+  "{name} 님이 수락했어요.": "{name} accepted.",
+  "카카오톡으로 보내기": "Send with KakaoTalk",
+  "링크 복사": "Copy link",
+  "공유하기": "Share",
+  "팀장이 승인해야 배정이 바뀌어요.": "The schedule changes only after the leader approves.",
+  "요청 취소": "Cancel request",
+  "요청을 취소할까요?": "Cancel this request?",
+  "취소하지 못했어요. 잠시 뒤에 다시 눌러 주세요.": "Couldn't cancel. Try again in a moment.",
+  "다른 폰에서 다시 만든 요청이라 이 폰에서는 취소할 수 없어요.": "This request was made again on another phone, so it can't be canceled here.",
+  "링크를 복사했어요. 단톡방에 붙여 넣어 주세요.": "Link copied. Paste it into your group chat.",
+  "카카오톡을 열지 못해서 링크를 복사했어요. 단톡방에 붙여 넣어 주세요.": "Couldn't open KakaoTalk, so the link was copied. Paste it into your group chat.",
+  "카카오톡을 열지 못했어요. 다른 방법으로 보내 주세요.": "Couldn't open KakaoTalk. Send it another way.",
+  "링크를 길게 눌러 복사해 주세요.": "Long-press the link to copy it.",
+  "{md} {role} 대타를 구해요": p => p.md + ': looking for a ' + p.role + ' substitute',
+  "{name} 님 대신 맡아 줄 분을 찾아요. 팀장이 승인하면 확정돼요.": "Looking for someone to fill in for {name}. It's final once the leader approves.",
+  "확인하기": "View",
+  "캘린더에 저장했다면 일정을 직접 바꿔 주세요.": "If you saved it to your calendar, please update the event yourself.",
+  "{name} 님이 맡게 됐어요.": "{name} is taking it.",
+  "요청이 취소됐어요.": "The request was cancelled.",
+  "날짜가 지나서 끝난 요청이에요.": "This request ended because the date passed.",
+  "배정이 바뀌어서 끝난 요청이에요.": "This request ended because the schedule changed.",
+  "팀장 승인을 기다리고 있어요.": "Waiting for the leader's approval.",
+  "{name} 님이 수락해서 팀장 승인을 기다리고 있어요.": "{name} accepted. Waiting for the leader's approval.",
+  "지금 맡을 수 있는 팀원이 없어요. 팀장에게 알려 주세요.": "No member can take this right now. Please tell your leader.",
+  "맡아 줄 수 있으면 이름을 골라 주세요.": "If you can take it, pick your name.",
+  "미응답": "No answer",
+  "제가 할게요": "I'll take it",
+  "방금 명단이 바뀌었어요. 다시 골라 주세요.": "The list just changed. Please pick again.",
+  "보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.": "Couldn't send. Try again in a moment.",
+  "요청을 찾을 수 없어요": "Request not found",
+  "지워졌거나 주소가 다를 수 있어요. 링크를 다시 받아 주세요.": "It may have been deleted, or the address is wrong. Ask for the link again.",
+  "역할": "Role",
+  "요청한 사람": "Requested by",
+  "이유": "Reason",
+  "시간·장소": "Time · place",
+  "상태": "Status",
+  "모집 중": "Open",
+  "완료": "Done",
+  "취소": "Cancelled",
+  "만료": "Expired",
+  "종료": "Closed",
+  "배정 결과 보기": "View the schedule",
 });
 const IN_KAKAO = /KAKAOTALK/i.test(navigator.userAgent || '');
 const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (/Macintosh/.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
@@ -259,7 +334,37 @@ const backend = (() => {
     const code = /permission-denied/.test(c) ? 'permission-denied' : /unavailable|network|deadline|cancelled|failed-precondition|aborted/.test(c) || (e && (e.message === 'timeout' || /Failed to fetch|NetworkError|Load failed|network/i.test(String(e.message)))) ? 'network' : c === 'sdk' ? 'sdk' : 'error';
     return Object.assign(new Error(code), { code });
   };
+  const ms = t => (t && typeof t.toMillis === 'function' ? t.toMillis() : null);
+  const call = async fn => { try { init(); return await withTimeout(fn()); } catch (e) { throw norm(e); } };
+  const swapRef = (pid, sid) => F.doc(db, 'polls', pid, 'swaps', sid);
+  const keyRef = (pid, sid) => F.doc(db, 'polls', pid, 'swapKeys', sid);
   return {
+    async swapGet(pid, sid) {
+      return call(async () => {
+        const s = await F.getDoc(swapRef(pid, sid));
+        if (!s.exists()) return null;
+        const d = s.data();
+        return { id: sid, date: d.date, role: d.role, from: d.from, fromName: d.fromName, reason: d.reason || '', status: d.status, to: d.to || null, toName: d.toName || '', expiresAt: ms(d.expiresAt) };
+      });
+    },
+    // 새 요청(또는 다시 열기): 요청 문서와 비밀 열쇠를 한 번에 써요
+    swapCreate(pid, sid, req, key) {
+      return call(() => {
+        const b = F.writeBatch(db);
+        b.set(swapRef(pid, sid), { date: req.date, role: req.role, from: req.from, fromName: req.fromName, reason: req.reason, status: 'open', createdAt: F.serverTimestamp(), expiresAt: F.Timestamp.fromMillis(req.expiresAt) });
+        b.set(keyRef(pid, sid), { key, at: F.serverTimestamp() });
+        return b.commit();
+      });
+    },
+    swapAccept(pid, sid, to, toName) { return call(() => F.updateDoc(swapRef(pid, sid), { status: 'pending', to, toName, acceptedAt: F.serverTimestamp() })); },
+    swapCancel(pid, sid, key) {
+      return call(() => {
+        const b = F.writeBatch(db);
+        b.update(swapRef(pid, sid), { status: 'cancelled', decidedAt: F.serverTimestamp() });
+        b.set(keyRef(pid, sid), { key, at: F.serverTimestamp() });
+        return b.commit();
+      });
+    },
     async pollGet(id) {
       try {
         init();
@@ -270,7 +375,7 @@ const backend = (() => {
           team: String(d.team || ''), month: d.month, dates: (d.dates || []).slice().sort(), deadline: d.deadline || null,
           closesAtMs: d.closesAt && typeof d.closesAt.toMillis === 'function' ? d.closesAt.toMillis() : null,
           members: Object.keys(d.members || {}).map(k => ({ id: k, name: d.members[k] })), status: d.status === 'confirmed' ? 'confirmed' : 'open',
-          assignments: d.assignments || {}, time: d.time || null, place: d.place || ''
+          assignments: d.assignments || {}, time: d.time || null, place: d.place || '', pool: d.pool || null, wait: d.wait || []
         };
       } catch (e) { throw norm(e); }
     },
@@ -290,6 +395,17 @@ const mineFor = pid => (readMine().polls[pid] || { last: null, answers: {} });
 function rememberAnswer(pid, rid, name, off, dates) {
   const o = readMine(); const p = o.polls[pid] || { last: null, answers: {} };
   p.answers[rid] = { name, off, dates, at: Date.now() }; p.last = rid; o.polls[pid] = p; writeMine(o);
+}
+// 이 폰에서 만들거나 수락한 대타 요청 (열쇠는 만든 폰에만 있어요), 캘린더에 저장한 날
+function pollMem(pid, fn) { const o = readMine(); const p = o.polls[pid] || { last: null, answers: {} }; p.swaps = p.swaps || {}; p.ics = p.ics || {}; fn(p); o.polls[pid] = p; writeMine(o); }
+const memKeys = {};   // 저장이 막힌 브라우저에서도 화면을 닫기 전까지는 취소할 수 있게
+const swapKey = (pid, sid) => memKeys[pid + '/' + sid] || ((mineFor(pid).swaps || {})[sid] || {}).key || null;
+function rememberSwap(pid, sid, key) { if (key) memKeys[pid + '/' + sid] = key; pollMem(pid, p => { p.swaps[sid] = Object.assign({}, p.swaps[sid], key ? { key } : {}); }); }
+function forgetKey(pid, sid) { delete memKeys[pid + '/' + sid]; pollMem(pid, p => { delete p.swaps[sid]; }); }
+const dutyMap = list => Object.fromEntries(list.map(x => [x.date, x.role]));
+function calendarStale() {
+  const saved = (mineFor(app.pollId).ics || {})[app.meId];
+  return !!saved && JSON.stringify(saved) !== JSON.stringify(dutyMap(myDuties()));
 }
 function rememberLast(pid, rid) { const o = readMine(); const p = o.polls[pid] || { last: null, answers: {} }; p.last = rid; o.polls[pid] = p; writeMine(o); }
 
@@ -345,7 +461,9 @@ function saveFile(name, text, mime) {
 }
 
 /* ---------- app state ---------- */
-const app = { pollId: null, data: null, screen: 'loading', meId: null, day: '', off: new Set(), sending: false, failed: false, error: '', search: '', askRemember: true, saveErr: '' };
+const app = { pollId: null, data: null, screen: 'loading', meId: null, day: '', off: new Set(), sending: false, failed: false, error: '', search: '', askRemember: true, saveErr: '',
+  // 대타 요청
+  swaps: {}, swapForm: null, swapBusy: false, swapErr: '', cancelAsk: '', swapOff: false, kakaoFail: false, manual: '', subId: null, pick: '' };
 
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids) {
@@ -409,18 +527,23 @@ function route() {
   else {
     app.off = new Set(); app.screen = 'pick';
   }
-  app.error = ''; app.failed = false; app.saveErr = '';
+  app.error = ''; app.failed = false; app.saveErr = ''; app.swapForm = null; app.swapErr = ''; app.manual = '';
   render(); window.scrollTo(0, 0);
+  if (app.screen === 'mine') loadSwaps();
 }
 function choose(id) { app.meId = id; rememberLast(app.pollId, id); route(); }
 function toWho() { app.screen = 'who'; app.meId = null; app.day = ''; app.askRemember = false; app.search = ''; render(); window.scrollTo(0, 0); }
 
-// #링크번호, 카톡에서 브라우저로 넘어올 때만 #링크번호.팀원id
-function fromHash() { const m = /^#([A-Za-z0-9]{20,40})(?:\.([A-Za-z0-9_-]{1,40}))?$/.exec(location.hash || ''); return m ? { pid: m[1], mid: m[2] || null } : { pid: null, mid: null }; }
+// #링크번호, 카톡에서 브라우저로 넘어올 때만 #링크번호.팀원id, 대타 요청 링크는 #링크번호/s/요청id
+function fromHash() {
+  const s = /^#([A-Za-z0-9]{20,40})\/s\/([^/]{1,300})$/.exec(location.hash || '');
+  if (s) { let sid = ''; try { sid = decodeURIComponent(s[2]); } catch (e) { /* 잘린 주소 */ } return /^\d{8}_[^/]{1,70}$/.test(sid) ? { pid: s[1], mid: null, sid } : { pid: null, mid: null }; }
+  const m = /^#([A-Za-z0-9]{20,40})(?:\.([A-Za-z0-9_-]{1,40}))?$/.exec(location.hash || ''); return m ? { pid: m[1], mid: m[2] || null } : { pid: null, mid: null }; }
 const externalUrl = () => 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href.split('#')[0] + '#' + app.pollId + '.' + app.meId);
 async function boot() {
   const hs = fromHash();
   app.pollId = hs.pid; app.data = null; app.meId = null; app.day = '';
+  app.swaps = {}; app.swapForm = null; app.swapBusy = false; app.swapErr = ''; app.swapOff = false; app.manual = ''; app.subId = hs.sid || null; app.pick = '';
   if (!app.pollId) { app.screen = 'invalid'; render(); return; }
   app.screen = 'loading'; render();
   const pid = app.pollId;
@@ -429,6 +552,12 @@ async function boot() {
     if (pid !== app.pollId) return;
     if (!d) { app.screen = 'gone'; render(); return; }
     app.data = d; armClose();
+    if (app.subId) {
+      const s = await backend.swapGet(pid, app.subId);
+      if (pid !== app.pollId) return;
+      if (s) app.swaps[s.id] = s;
+      app.screen = 'sub'; render(); return;
+    }
   } catch (e) { if (pid === app.pollId) { app.screen = e.code === 'network' ? 'offline' : 'loadfail'; render(); } return; }
   if (hs.mid) { try { history.replaceState(null, '', '#' + pid); } catch (e) { /* ignore */ } }   // 주소를 다시 공유해도 내 이름이 따라가지 않게 해요
   if (hs.mid && app.data.status === 'confirmed' && member(hs.mid)) { choose(hs.mid); return; }
@@ -456,7 +585,7 @@ async function recheck(sentName) {
   try { d = await backend.pollGet(pid); } catch (e) { return 'network'; }
   if (!d) { app.screen = 'gone'; render(); return 'gone'; }
   const before = app.data; app.data = d; armClose();
-  if (d.status === 'confirmed') { app.screen = 'mine'; render(); return 'confirmed'; }
+  if (d.status === 'confirmed') { app.screen = 'mine'; render(); loadSwaps(); return 'confirmed'; }
   if (d.closesAtMs && Date.now() >= d.closesAtMs) { app.screen = 'closed'; render(); return 'closed'; }
   const set = new Set(d.dates);
   app.off = new Set([...app.off].filter(x => set.has(x)));
@@ -611,12 +740,231 @@ function viewClosed() {
     h('button', { class: 'btn link', style: 'margin-top:12px', text: t('다른 사람 이름으로 보기'), onclick: toWho }));
 }
 
+/* ---------- 대타(교체) 요청 ---------- */
+// 만료: 시작 시간이 있으면 그날 그 시각, 없으면 그날이 끝날 때 (한국 시간)
+function expiryMs(date) {
+  const p = parseD(date), tm = app.data.time && app.data.time.start;
+  return (tm ? Date.UTC(p.y, p.m - 1, p.d, +tm.slice(0, 2), +tm.slice(3, 5)) : Date.UTC(p.y, p.m - 1, p.d + 1)) - 9 * 3600e3;
+}
+// 요청 id: 날짜_요청자_역할 (규칙이 같은 모양인지 검사해요)
+const swapId = (date, mid, role) => date.split('-').join('') + '_' + mid + '_' + role.split('/').join('-');
+const slotHeld = s => (app.data.assignments[s.date] || []).some(a => a.role === s.role && a.memberId === s.from && a.name === s.fromName);
+function swapState(s) {
+  if (s.status === 'done' || s.status === 'cancelled') return s.status;
+  if (Date.now() >= s.expiresAt) return 'expired';
+  return slotHeld(s) ? s.status : 'stale';
+}
+const swapUrl = sid => location.href.split('#')[0] + '#' + app.pollId + '/s/' + encodeURIComponent(sid);
+const calNote = () => h('p', { class: 'err calnote', role: 'status', text: t('캘린더에 저장했다면 일정을 직접 바꿔 주세요.') });
+
+async function loadSwaps() {
+  const pid = app.pollId, me = app.meId;
+  if (!app.data || app.data.status !== 'confirmed' || !me) return;
+  const ids = new Set(Object.keys(mineFor(pid).swaps || {}));
+  Object.keys(app.data.assignments || {}).forEach(d => (app.data.assignments[d] || []).forEach(a => { if (a.memberId === me) ids.add(swapId(d, me, a.role)); }));
+  try {
+    const list = await Promise.all([...ids].map(id => backend.swapGet(pid, id).then(s => [id, s])));
+    if (pid !== app.pollId) return;
+    list.forEach(([id, s]) => { if (s) app.swaps[id] = s; else delete app.swaps[id]; });
+    app.swapOff = false;
+  } catch (e) { app.swapOff = e.code === 'permission-denied'; }
+  if (app.screen === 'mine') render();
+}
+async function reloadSwap(sid) {
+  const pid = app.pollId;
+  const [d, s] = await Promise.all([backend.pollGet(pid), backend.swapGet(pid, sid)]);
+  if (pid !== app.pollId) return;
+  if (d) app.data = d;
+  if (s) app.swaps[sid] = s; else delete app.swaps[sid];
+}
+function randomKey() {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  return Array.from(crypto.getRandomValues(new Uint8Array(28)), b => A[b % 62]).join('');
+}
+async function createSwap() {
+  const f = app.swapForm, pid = app.pollId;
+  if (!f || app.swapBusy) return;
+  const sid = swapId(f.date, app.meId, f.role), prev = app.swaps[sid], ended = prev && !['open', 'pending'].includes(swapState(prev)), had = ended ? null : swapKey(pid, sid), key = had || randomKey();   // 끝난 요청을 다시 열 때는 새 열쇠를 써요
+  app.swapBusy = true; app.swapErr = ''; render();
+  rememberSwap(pid, sid, key);   // 연결이 끊겨 결과를 못 받아도 취소할 수 있게 먼저 적어 둬요
+  try {
+    await backend.swapCreate(pid, sid, { date: f.date, role: f.role, from: app.meId, fromName: meName(), reason: f.reason.trim().slice(0, 60), expiresAt: expiryMs(f.date) }, key);
+    await reloadSwap(sid);
+    app.swapForm = null;
+  } catch (e) {
+    if (e.code === 'permission-denied') { if (!had) forgetKey(pid, sid); try { await reloadSwap(sid); } catch (x) { /* 아래 안내 */ } }
+    app.swapErr = e.code === 'network' ? t('요청을 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.') : t('요청을 만들지 못했어요. 배정이 바뀌었을 수 있어요. 화면을 다시 확인해 주세요.');
+  }
+  app.swapBusy = false; render();
+}
+async function cancelSwap(sid) {
+  const key = swapKey(app.pollId, sid);
+  if (!key || app.swapBusy) return;
+  app.cancelAsk = ''; app.swapBusy = true; app.swapErr = ''; render();
+  let failed = '';
+  try { await backend.swapCancel(app.pollId, sid, key); } catch (e) { failed = e.code || 'x'; }
+  try { await reloadSwap(sid); } catch (e) { /* 다음에 다시 읽어요 */ }
+  const s = app.swaps[sid];
+  // 다른 폰에서 다시 만든 요청이면 이 폰의 열쇠는 더 이상 맞지 않아요
+  if (failed === 'permission-denied' && s && ['open', 'pending'].includes(swapState(s))) { forgetKey(app.pollId, sid); app.swapErr = t('다른 폰에서 다시 만든 요청이라 이 폰에서는 취소할 수 없어요.'); }
+  else if (failed) app.swapErr = t('취소하지 못했어요. 잠시 뒤에 다시 눌러 주세요.');
+  app.swapBusy = false; render();
+}
+
+/* ---- 보내기 ---- */
+let toastTimer = 0;
+function toast(msg) { const el = $('toast'); clearTimeout(toastTimer); el.textContent = msg; toastTimer = setTimeout(() => { el.textContent = ''; }, 3500); }
+async function copyLink(url, okMsg) {
+  try { await navigator.clipboard.writeText(url); app.manual = ''; toast(okMsg || t('링크를 복사했어요. 단톡방에 붙여 넣어 주세요.')); }
+  catch (e) { app.manual = url; render(); }
+}
+let kakaoLoading = null;
+function loadKakao() {
+  if (window.Kakao) return Promise.resolve();
+  if (!kakaoLoading) kakaoLoading = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    const fail = () => { clearTimeout(timer); s.remove(); kakaoLoading = null; rej(new Error('kakao')); };
+    const timer = setTimeout(fail, 8000);
+    s.src = KAKAO_SRC; s.crossOrigin = 'anonymous';
+    if (KAKAO_SRI) s.integrity = KAKAO_SRI;
+    s.onload = () => { clearTimeout(timer); if (window.Kakao) res(); else fail(); };
+    s.onerror = fail;
+    document.head.append(s);
+  });
+  return kakaoLoading;
+}
+function shareText(s) {
+  const p = parseD(s.date);
+  const md = EN ? MON_EN[p.m - 1] + ' ' + p.d + ' (' + DOWS[dowOf(s.date)] + ')' : mdText(p.m, p.d) + ' [' + DOWS[dowOf(s.date)] + ']';
+  return { title: t('{md} {role} 대타를 구해요', { md, role: s.role }), text: t('{name} 님 대신 맡아 줄 분을 찾아요. 팀장이 승인하면 확정돼요.', { name: s.fromName }) };
+}
+async function kakaoShare(s) {
+  const url = swapUrl(s.id), x = shareText(s), link = { mobileWebUrl: url, webUrl: url };
+  try {
+    await loadKakao();
+    if (!window.Kakao.isInitialized()) window.Kakao.init(KAKAO_KEY);
+    window.Kakao.Share.sendDefault({ objectType: 'feed', content: { title: x.title, description: x.text, imageUrl: KAKAO_IMAGE, link }, buttons: [{ title: t('확인하기'), link }] });
+  } catch (e) {
+    app.kakaoFail = true; render();
+    if (navigator.share) {
+      toast(t('카카오톡을 열지 못했어요. 다른 방법으로 보내 주세요.'));
+      try { await navigator.share({ title: x.title, text: x.text, url }); return; }
+      catch (err) { if (err && err.name === 'AbortError') return; }
+    }
+    await copyLink(url, t('카카오톡을 열지 못해서 링크를 복사했어요. 단톡방에 붙여 넣어 주세요.'));
+  }
+}
+function webShare(s) { const x = shareText(s); navigator.share({ title: x.title, text: x.text, url: swapUrl(s.id) }).catch(() => {}); }
+
+/* ---- 내 배정 날짜 상세 안의 대타 요청 ---- */
+function swapBlock(s) {
+  const st = swapState(s), box = h('div', { class: 'swap', 'data-swap': s.id },
+    h('h3', { text: t('{role} 대타 요청', { role: s.role }) }),
+    h('p', { class: 'swstate', text: st === 'pending' ? t('승인 대기') + ' · ' + t('{name} 님이 수락했어요.', { name: s.toName }) : t('모집 중이에요') }));
+  box.append(h('div', { class: 'row' }, h('button', { class: 'btn fill', 'data-act': 'kakao', text: t('카카오톡으로 보내기'), onclick: () => kakaoShare(s) }),
+    h('button', { class: 'btn', 'data-act': 'copy', text: t('링크 복사'), onclick: () => copyLink(swapUrl(s.id)) }),
+    app.kakaoFail && navigator.share ? h('button', { class: 'btn', 'data-act': 'share', text: t('공유하기'), onclick: () => webShare(s) }) : null));
+  if (app.manual === swapUrl(s.id)) box.append(h('p', { class: 'hint', text: t('링크를 길게 눌러 복사해 주세요.') }), h('input', { type: 'text', readonly: true, value: app.manual, 'aria-label': t('링크 복사') }));
+  box.append(h('p', { class: 'hint', text: t('팀장이 승인해야 배정이 바뀌어요.') }));
+  if (swapKey(app.pollId, s.id)) {
+    if (app.cancelAsk === s.id) box.append(h('p', { text: t('요청을 취소할까요?') }), h('div', { class: 'row' },
+      h('button', { class: 'btn fill', 'data-act': 'cancelyes', disabled: app.swapBusy, text: t('요청 취소'), onclick: () => cancelSwap(s.id) }),
+      h('button', { class: 'btn', text: t('그만두기'), onclick: () => { app.cancelAsk = ''; render(); } })));
+    else box.append(h('button', { class: 'btn link', style: 'margin-left:-8px', 'data-act': 'cancel', disabled: app.swapBusy, text: t('요청 취소'), onclick: () => { app.cancelAsk = s.id; render(); } }));
+  }
+  return box;
+}
+function swapArea(box, date) {
+  if (app.swapOff) return;
+  const me = app.meId, roles = [...new Set((app.data.assignments[date] || []).filter(a => a.memberId === me).map(a => a.role))];
+  const open = [], can = [];
+  roles.forEach(role => {
+    const sid = swapId(date, me, role), s = app.swaps[sid], st = s ? swapState(s) : '';
+    if (st === 'open' || st === 'pending') { open.push(s); return; }
+    if (!app.data.pool || Date.now() >= expiryMs(date)) return;   // 팀장 앱이 아직 새 정보를 안 올렸거나, 지난 날
+    can.push(role);
+  });
+  const mine = Object.values(app.swaps).filter(s => s.date === date && s.status === 'done' && (s.from === me || s.to === me));
+  mine.forEach(s => box.append(h('p', { class: 'swdone', text: s.role + ' · ' + t('{name} 님이 맡게 됐어요.', { name: s.toName }) })));
+  if (mine.length) box.append(calNote());
+  open.forEach(s => box.append(swapBlock(s)));
+  const f = app.swapForm && app.swapForm.date === date ? app.swapForm : null;
+  if (f && can.includes(f.role)) {
+    const inp = h('input', { type: 'text', id: 'reason', maxlength: 60, autocomplete: 'off', value: f.reason });
+    inp.addEventListener('input', () => { f.reason = inp.value; });
+    box.append(h('div', { class: 'swap' }, h('h3', { text: t('대타 요청') }),
+      can.length > 1 ? [h('p', { class: 'hint', text: t('어느 역할인가요?') }), h('div', { class: 'names' }, can.map(r => h('button', { type: 'button', class: 'nm', 'data-role': r, 'aria-pressed': r === f.role ? 'true' : 'false', text: r, onclick: () => { f.role = r; render(); } })))]
+        : h('p', { text: t('역할: {role}', { role: f.role }) }),
+      h('label', { for: 'reason', text: t('이유 (안 적어도 돼요)') }), inp,
+      h('div', { class: 'row' }, h('button', { class: 'btn fill', id: 'mkswap', disabled: app.swapBusy, text: app.swapBusy ? t('요청을 만드는 중이에요') : t('대타 요청 만들기'), onclick: createSwap }),
+        h('button', { class: 'btn', disabled: app.swapBusy, text: t('그만두기'), onclick: () => { app.swapForm = null; app.swapErr = ''; render(); } }))));
+  } else if (can.length) box.append(h('button', { class: 'btn wide', id: 'cantbtn', style: 'margin-top:12px', text: t('이날 못 하게 됐어요'), onclick: () => { app.swapForm = { date, role: can[0], reason: '' }; app.swapErr = ''; render(); } }));
+  if (app.swapErr) box.append(h('p', { class: 'err', role: 'alert', text: app.swapErr }));
+}
+
+/* ---- 대타 요청 링크 ---- */
+function eligibleIds(s) {
+  const l = app.data.pool && app.data.pool[s.date] && app.data.pool[s.date][s.role];
+  return (l || []).filter(id => id !== s.from && member(id));
+}
+function viewSub() {
+  const d = app.data, s = app.swaps[app.subId], root = h('div');
+  const resultLink = () => h('a', { class: 'btn link', style: 'margin:12px 0 0 -8px', href: '#' + app.pollId, text: t('배정 결과 보기') });
+  if (!s) { root.append(msgScreen(t('요청을 찾을 수 없어요'), t('지워졌거나 주소가 다를 수 있어요. 링크를 다시 받아 주세요.')), resultLink()); return root; }
+  const st = swapState(s), meta = [d.time ? d.time.start + '–' + d.time.end : '', d.place].filter(Boolean).join(' · ');
+  const label = { open: t('모집 중'), pending: t('승인 대기'), done: t('완료'), cancelled: t('취소'), expired: t('만료'), stale: t('종료') }[st];
+  const row = (k, v, cls) => v ? [h('dt', { text: k }), h('dd', { class: cls, text: v })] : null;
+  root.append(h('header', {}, h('h1', { text: t('대타 요청') }), h('p', { class: 'sub', text: d.team })),
+    h('section', { class: 'card' }, h('h2', {}, dateEl(s.date)),
+      h('dl', { class: 'info' }, row(t('시간·장소'), meta), row(t('역할'), s.role), row(t('요청한 사람'), s.fromName), row(t('이유'), s.reason), row(t('상태'), label, 'swlabel'))));
+  const msg = text => root.append(h('p', { class: 'err swmsg', role: 'status', style: 'margin-top:16px', text }));
+  if (st === 'done') msg(t('{name} 님이 맡게 됐어요.', { name: s.toName }));
+  else if (st === 'cancelled') msg(t('요청이 취소됐어요.'));
+  else if (st === 'expired') msg(t('날짜가 지나서 끝난 요청이에요.'));
+  else if (st === 'stale') msg(t('배정이 바뀌어서 끝난 요청이에요.'));
+  else if (st === 'pending') msg((mineFor(app.pollId).swaps || {})[s.id] && (mineFor(app.pollId).swaps[s.id].accepted === s.to) ? t('팀장 승인을 기다리고 있어요.') : t('{name} 님이 수락해서 팀장 승인을 기다리고 있어요.', { name: s.toName }));
+  else {
+    const ids = eligibleIds(s).sort((a, b) => member(a).name.localeCompare(member(b).name, 'ko'));
+    if (!ids.includes(app.pick)) app.pick = '';
+    if (!ids.length) msg(t('지금 맡을 수 있는 팀원이 없어요. 팀장에게 알려 주세요.'));
+    else root.append(h('p', { class: 'lead', text: t('맡아 줄 수 있으면 이름을 골라 주세요.') }),
+      h('div', { class: 'names' }, ids.map(id => h('button', { type: 'button', class: 'nm', 'data-id': id, 'aria-pressed': id === app.pick ? 'true' : 'false', onclick: () => { app.pick = id; app.swapErr = ''; render(); } },
+        h('span', { text: member(id).name }), (d.wait || []).includes(id) ? h('small', { text: t('미응답') }) : null))),
+      h('p', { class: 'hint', style: 'margin-top:12px', text: t('팀장이 승인해야 배정이 바뀌어요.') }));
+  }
+  if (app.swapErr) root.append(h('p', { class: 'err', role: 'alert', text: app.swapErr }));
+  root.append(resultLink());
+  return root;
+}
+async function acceptSwap() {
+  const s = app.swaps[app.subId], to = app.pick, pid = app.pollId;
+  if (!s || !to || app.swapBusy || !member(to)) return;
+  app.swapBusy = true; app.swapErr = ''; render();
+  try {
+    await backend.swapAccept(pid, s.id, to, member(to).name);
+    pollMem(pid, p => { p.swaps[s.id] = Object.assign({}, p.swaps[s.id], { accepted: to }); });
+    await reloadSwap(s.id);
+  } catch (e) {
+    try { await reloadSwap(s.id); } catch (x) { /* 안내만 */ }
+    const now = app.swaps[s.id];
+    if (now && swapState(now) === 'open') app.swapErr = e.code === 'permission-denied' && !eligibleIds(now).includes(to) ? t('방금 명단이 바뀌었어요. 다시 골라 주세요.') : t('보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.');
+  }
+  app.swapBusy = false; render();
+}
+// 다른 앱에 다녀오면 상태를 다시 읽어요
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || app.swapBusy) return;
+  if (app.screen === 'mine') loadSwaps();
+  else if (app.screen === 'sub') reloadSwap(app.subId).then(() => { if (app.screen === 'sub') render(); }).catch(() => {});
+});
+
 function dayInfo(date) {
   const box = h('section', { class: 'card', id: 'dayinfo', 'aria-live': 'polite' }, h('h2', {}, dateEl(date)));
   const byRole = new Map();
   (app.data.assignments[date] || []).forEach(a => { if (!byRole.has(a.role)) byRole.set(a.role, []); byRole.get(a.role).push(a); });
   if (!byRole.size) box.append(h('p', { class: 'hint', text: t('이 날은 아직 배정된 사람이 없어요.') }));
   byRole.forEach((list, role) => box.append(h('p', {}, role + ' ', list.map((a, i) => [i ? ', ' : '', h('span', { class: a.memberId === app.meId ? 'me' : '' }, a.name)]))));
+  swapArea(box, date);
   return box;
 }
 function viewMine() {
@@ -632,6 +980,7 @@ function viewMine() {
   root.append(buildCalendar(d.month, { mode: 'mine', svc: new Set(d.dates), mine, assigned: new Set(assigned), selected: app.day,
     onPick: date => { app.day = date; render(); const b = document.querySelector('button[data-date="' + date + '"]'); if (b) b.focus({ preventScroll: true }); } }));
   if (app.day) root.append(dayInfo(app.day));
+  if (calendarStale() && !root.querySelector('.calnote')) root.append(calNote());
   if (!duties.length) root.append(h('p', { class: 'card', text: t('이번 달은 맡은 자리가 없어요.') }));
   else {
     const card = h('section', { class: 'card' }, h('h2', { text: t('내가 맡은 자리 {n}번', { n: duties.length }) }));
@@ -655,6 +1004,8 @@ function saveIcs() {
   try {
     const d = app.data;
     saveFile('inalandwaeyo-' + d.month + '.ics', buildIcs({ team: d.team, memberId: app.meId, duties: myDuties(), time: d.time, place: d.place }), 'text/calendar');
+    pollMem(app.pollId, p => { p.ics[app.meId] = dutyMap(myDuties()); });
+    render();
   } catch (e) { app.saveErr = t('파일을 저장하지 못했어요. Chrome이나 Safari에서 이 링크를 다시 열어 주세요.'); render(); }
 }
 
@@ -669,13 +1020,15 @@ function render() {
   if (S === 'gone') { main.replaceChildren(msgScreen(t('지워진 링크예요'), t('팀장님이 이 링크를 지웠어요. 새 링크가 필요하면 팀장님께 말씀해 주세요.'))); return; }
   if (S === 'offline') { main.replaceChildren(msgScreen(t('인터넷에 연결되어 있지 않아요'), t('연결을 확인하고 다시 불러와 주세요.'), retry)); return; }
   if (S === 'loadfail') { main.replaceChildren(msgScreen(t('불러오지 못했어요'), t('잠시 뒤에 다시 시도해 주세요.'), retry)); return; }
-  const v = S === 'who' ? viewWho() : S === 'pick' ? viewPick() : S === 'done' ? viewDone() : S === 'closed' ? viewClosed() : viewMine();
+  const v = S === 'who' ? viewWho() : S === 'pick' ? viewPick() : S === 'done' ? viewDone() : S === 'closed' ? viewClosed() : S === 'sub' ? viewSub() : viewMine();
   main.replaceChildren(v);
   if (S === 'pick' && app.data.dates.length) {
     const btn = h('button', { type: 'button', class: 'btn fill big', id: 'sendbtn', onclick: send });
     paintBar = () => { btn.disabled = app.sending; btn.textContent = app.sending ? t('보내는 중이에요') : pickLabel(); };
     paintBar(); bar.append(btn);
   }
+  const sw = S === 'sub' && app.swaps[app.subId];
+  if (sw && swapState(sw) === 'open' && eligibleIds(sw).length) bar.append(h('button', { type: 'button', class: 'btn fill big', id: 'takebtn', disabled: !app.pick || app.swapBusy, text: app.swapBusy ? t('보내는 중이에요') : t('제가 할게요'), onclick: acceptSwap }));
   window.scrollTo(0, sy);
 }
 

@@ -38,6 +38,7 @@ async function pinned(p, sel, label) {
 /* ===== 2. 팀 12개 ===== */
 for (const scheme of ['light', 'dark']) {
   const p = await dev({ colorScheme: scheme }); await teams12(p); await nav(p, 'people');
+  await p.waitForFunction(() => document.querySelector('.frame').classList.contains('more'), null, { timeout: 2000 }).catch(() => {});
   ok(await p.evaluate(() => document.querySelector('.frame').classList.contains('more')), scheme + ' long list: separator line while more is below');
   await p.screenshot({ path: '/tmp/fixbot-teams-long-' + scheme + '.png' });
   await pinned(p, '[data-fk=teamadd]', scheme + ' 12 teams');

@@ -14,6 +14,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 object Push {
     const val CHANNEL = "answers"
     const val EXTRA_TAB = "tab"
+    const val EXTRA_POLL = "pollId"   // 꺼져 있을 때 온 알림은 data 키가 그대로 extra 이름이 돼요
     private const val PREFS = "push"
     private const val KEY_TOKEN = "token"
 
