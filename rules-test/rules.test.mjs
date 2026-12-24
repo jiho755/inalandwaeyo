@@ -127,6 +127,22 @@ async function stored(ref) {
 }
 const swapData = () => stored(`polls/${PID}/swaps/${SID}`);
 
+/* ---------- 링크의 테마 색상 ---------- */
+describe('polls: 테마 색상', () => {
+  test('정해 둔 색 이름이면 링크를 만들고 고칠 수 있다', async () => {
+    for (const color of ['navy', 'dusty', 'sand', 'ivory', 'white']) await assertSucceeds(setDoc(pollRef(owner), pollDoc({ color })));
+    await assertSucceeds(setDoc(pollRef(owner), pollDoc()));
+    await assertSucceeds(setDoc(pollRef(owner, 'Zbcdefghij1234567890'), pollDoc({ color: 'navy' })));
+  });
+  test('다른 값이면 거절', async () => {
+    for (const color of ['plum', 'red', '', 1, null, ['navy'], { a: 1 }, '#1a2a44']) await assertFails(setDoc(pollRef(owner), pollDoc({ color })));
+  });
+  test('링크 주인이 아니면 색도 못 바꾼다', async () => {
+    await assertFails(setDoc(pollRef(other), pollDoc({ color: 'navy' })));
+    await assertFails(updateDoc(pollRef(anon), { color: 'navy', updatedAt: serverTimestamp() }));
+  });
+});
+
 /* ---------- 명단에 없는 사람의 답 (이름과 역할) ---------- */
 describe('responses: new_ 답의 roles', () => {
   const NEW_RID = 'new_' + 'a'.repeat(20);
