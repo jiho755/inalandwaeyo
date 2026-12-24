@@ -45,11 +45,11 @@ const png = buf => ({ sig: buf.subarray(1, 4).toString(), w: buf.readUInt32BE(16
 /* 웹: 밝은 모드와 어두운 모드 */
 for (const mode of ['light', 'dark']) {
   const p = await open({ colorScheme: mode });
-  ok(await btn(p).innerText() === '한눈에 보기' && await btn(p).evaluate(e => e.classList.contains('ghost')), mode + ': secondary button');
+  ok(await btn(p).innerText() === '전체 일정 보기' && await btn(p).evaluate(e => e.classList.contains('ghost')), mode + ': secondary button');
   await quiet(p);
   await p.screenshot({ path: '/tmp/monthview-tab-' + mode + '.png' });
   await btn(p).click(); await p.waitForSelector('dialog[open]');
-  ok(await p.locator('#dlgTitle').innerText() === '한눈에 보기', mode + ': dialog title');
+  ok(await p.locator('#dlgTitle').innerText() === '전체 일정 보기', mode + ': dialog title');
   const head = await p.locator('.mvtable thead th').allInnerTexts();
   ok(head.join() === ['날짜', ...ROLES].join(), mode + ': header matches roles', head);
   const dates = await p.evaluate(() => { const R = window.__rota, s = R.getState(); return R.monthDates(s, s.month); });
@@ -105,7 +105,7 @@ for (const mode of ['light', 'dark']) {
   await p.evaluate(() => window.__rota.setLang('en'));
   await p.evaluate(() => { const s = window.__rota.getState(); s.team = 'Media'; s.roles.forEach((r, i) => { r.name = 'Role' + i; }); s.members.forEach((m, i) => { m.name = 'Person' + i; }); s.temps[0].name = 'Visitor'; });
   await redraw(p);
-  ok(await btn(p).innerText() === 'Month at a glance', 'en: button');
+  ok(await btn(p).innerText() === 'Full schedule', 'en: button');
   await btn(p).click(); await p.waitForSelector('dialog[open]');
   const text = await p.locator('dialog[open]').innerText();
   ok(!/[가-힣]/.test(text) && text.includes('Save as image') && text.includes('Date'), 'en: no Hangul in dialog', text);

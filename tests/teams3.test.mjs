@@ -120,7 +120,7 @@ ok(p.errs.length === 0 && mp.errs.length === 0, 'no errors (temps)', [p.errs, mp
   // 예전 모양과 v2를 같이 요약
   s2.putLeader('u1', { ...base0(), team: '옛팀', roles: [], members: [{ id: 'z', name: 'z', roleIds: [] }] }, 99);
   await ap.locator('#teamName').fill('운영팀D').catch(() => {});
-  await dlgBtn(ap, '이 폰 자료 쓰기').catch(() => {});
+  if (await ap.locator('[data-fk=choice-local]').count()) { await ap.locator('[data-fk=choice-local]').click(); await ap.locator('[data-fk=choice-ok]').click(); }
   ok(ap.errs.length === 0, 'no errors (conflict)', ap.errs);
 }
 

@@ -33,4 +33,4 @@ ok(ps.length === 2 && ps[0] === '이 달에는 정한 날짜가 없어요.' && p
 ok((await p.locator('button[data-fk=share]').count()) === 0, 'no dates: no share button');
 await p.screenshot({ path: '/home/claude/rota/shots10/plan-empty.png' });
 ok(p.errs ? p.errs.length === 0 : true, 'no errors');
-await browser.close(); srv.close(); summary();
+await browser.close(); srv.close(); process.exit(summary() ? 1 : 0);

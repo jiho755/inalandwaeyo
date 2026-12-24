@@ -181,4 +181,4 @@ async function run(w, scheme, font) {
 }
 
 for (const [w, scheme, font] of [[390, 'light', 'm'], [412, 'dark', 'm'], [390, 'dark', 'x'], [412, 'light', 'x']]) await run(w, scheme, font);
-await browser.close(); srv.close(); summary();
+await browser.close(); srv.close(); process.exit(summary() ? 1 : 0);

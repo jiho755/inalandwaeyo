@@ -9,11 +9,15 @@
     var r = document.documentElement, p = JSON.parse(localStorage.getItem('rota.prefs.v1') || 'null') || {};
     if (p.theme === 'light' || p.theme === 'dark') r.setAttribute('data-theme', p.theme);
     if (p.font === 's' || p.font === 'l' || p.font === 'x') r.setAttribute('data-font', p.font);
+    if (/^(navy|dusty|sand|ivory|white)$/.test(p.color)) r.setAttribute('data-color', p.color);
     var nl = ((navigator.languages && navigator.languages[0]) || navigator.language || '');
     r.setAttribute('lang', p.lang === 'en' || p.lang === 'ko' ? p.lang : /^en/i.test(nl) ? 'en' : 'ko');
     var l = JSON.parse(localStorage.getItem('rota.lock.v1') || 'null');
     if (l && l.hash) r.classList.add('veil');
+    // 로딩 화면은 앱을 새로 켰을 때 한 번만. 약관 화면에서 돌아오거나 새로 고칠 때는 건너뛰어요
+    if (sessionStorage.getItem('rota.splash')) r.classList.add('nosplash'); else sessionStorage.setItem('rota.splash', '1');
   } catch (e) { /* ignore */ }
+  setTimeout(function () { var x = document.getElementById('splash'); if (x) x.remove(); }, 8000);   // 무슨 일이 있어도 로딩 화면에 갇히지 않게
 })();
 </script>
 <title>이날안돼요</title>
@@ -26,7 +30,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" href="vendor/firebase-leader.js" as="script">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{
   color-scheme: light dark;
@@ -46,6 +50,13 @@
   --focus: light-dark(#a56a00, #ffd966);
   --shadow: light-dark(0 1px 2px rgba(60,20,50,.06), none);
 }
+/* 테마 색상: 기본(자두) 말고 다섯 가지 (네이비 #1A2A44, 더스티 블루 #5A728A, 샌드 베이지 #C8B7A6, 아이보리 #F6F1EB, 소프트 화이트 #FFFFFF).
+   밝은 두 색은 버튼으로 쓰면 안 보여서 라이트에서는 바탕색으로, 다크에서는 버튼색으로 써요 */
+:root[data-color=navy]{ --bg:light-dark(#fcfdfe,#0f1521); --surface:light-dark(#ffffff,#172030); --soft:light-dark(#f0f3f8,#202b3e); --line:light-dark(#d8dee9,#34425a); --text:light-dark(#141d2e,#e9eef7); --muted:light-dark(#545f73,#aeb9cc); --plum:light-dark(#1a2a44,#b9c9e6); --plum-fill:light-dark(#1a2a44,#9fb4da); --on-plum:light-dark(#ffffff,#0f1a2e); --plum-soft:light-dark(#e3e8f1,#26364f); }
+:root[data-color=dusty]{ --bg:light-dark(#fbfcfd,#13181d); --surface:light-dark(#ffffff,#1b2229); --soft:light-dark(#f0f3f6,#252e37); --line:light-dark(#d5dde4,#3a4753); --text:light-dark(#1c2732,#e9eef2); --muted:light-dark(#56636f,#b0bbc5); --plum:light-dark(#46607a,#b4c6d7); --plum-fill:light-dark(#5a728a,#8fa7be); --on-plum:light-dark(#ffffff,#13202d); --plum-soft:light-dark(#e2e9ef,#2b3a48); }
+:root[data-color=sand]{ --bg:light-dark(#fefdfb,#1a1613); --surface:light-dark(#ffffff,#24201b); --soft:light-dark(#f8f4ef,#2f2a24); --line:light-dark(#e5dacd,#4b4339); --text:light-dark(#2b231b,#f3ece4); --muted:light-dark(#685b4e,#c3b6a8); --plum:light-dark(#6b5541,#dccdbd); --plum-fill:light-dark(#c8b7a6,#c8b7a6); --on-plum:light-dark(#ffffff,#1a2a44); --plum-soft:light-dark(#f0e8df,#3c342b); }
+:root[data-color=ivory]{ --bg:light-dark(#f6f1eb,#1b1815); --surface:light-dark(#fffdfa,#26221e); --soft:light-dark(#ece4da,#322d27); --line:light-dark(#ddd1c3,#4d463d); --text:light-dark(#1c2433,#f6f1eb); --muted:light-dark(#5c554c,#c6bdb1); --plum:light-dark(#1a2a44,#f6f1eb); --plum-fill:light-dark(#1a2a44,#f6f1eb); --on-plum:light-dark(#f6f1eb,#1a2a44); --plum-soft:light-dark(#e7dccf,#3f3830); }
+:root[data-color=white]{ --bg:light-dark(#ffffff,#121314); --surface:light-dark(#ffffff,#1b1c1e); --soft:light-dark(#f5f5f6,#27292b); --line:light-dark(#dedfe2,#3f4145); --text:light-dark(#1b1d21,#f4f5f6); --muted:light-dark(#5c5f66,#b7babf); --plum:light-dark(#2a2d33,#ffffff); --plum-fill:light-dark(#2a2d33,#ffffff); --on-plum:light-dark(#ffffff,#1b1d21); --plum-soft:light-dark(#ebecee,#303236); }
 :root[data-theme=light]{ color-scheme: light; }
 :root[data-theme=dark]{ color-scheme: dark; }
 *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -66,7 +77,7 @@ button:not(:disabled):active{ background-color:var(--plum-soft); }
 h1,h2,h3,p{ margin:0; }
 .top h1{ font-size:1.5rem; line-height:1.3; font-weight:600; color:var(--plum); }
 .top .sub{ font-size:max(13px,0.875rem); color:var(--muted); margin-top:2px; }
-.mnav{ display:flex; align-items:center; justify-content:space-between; margin:0.875rem 0 1rem; background:var(--soft); border-radius:0.875rem; padding:0.25rem; }
+.mnav{ display:flex; align-items:center; justify-content:space-between; margin:0.875rem 0 1rem; border-radius:0.875rem; padding:0.25rem; }
 .mnav h2{ font-size:1.125rem; font-weight:600; }
 .btn{ text-decoration:none;
   min-height:max(44px,2.75rem); padding:0 1rem; border-radius:0.75rem; border:1px solid var(--line);
@@ -408,7 +419,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
 .tag{ display:inline-block; padding:0 0.375rem; border-radius:0.375rem; background:var(--soft); color:var(--plum); font-size:max(13px,0.8125rem); font-weight:600; }
 .tag.newm{ background:var(--acc-bg); color:var(--acc-ink); white-space:nowrap; }
 .back{ min-height:max(44px,2.75rem); padding:0; }
-.mnav.small{ background:none; padding:0; min-height:max(44px,2.75rem); }
+.mnav.small{ padding:0; min-height:max(44px,2.75rem); }
 .mnav.small h2{ font-size:1.0625rem; }
 .btn.danger{ color:light-dark(#b3261e, #ffb4ab); }
 /* 팀 순서 바꾸기, 상단 고정 */
@@ -448,6 +459,8 @@ html[data-font=s]{ font-size:90%; } html[data-font=l]{ font-size:115%; } html[da
 .slist{ margin-top:0.5rem; border:1px solid var(--line); border-radius:1rem; background:var(--surface); overflow:hidden; box-shadow:var(--shadow); }
 .srow{ display:flex; align-items:center; gap:0.5rem; width:100%; min-height:max(48px,3rem); padding:0.375rem 0.875rem; border:0; border-top:1px solid var(--line); border-radius:0; background:none; color:var(--text); font:inherit; text-align:left; text-decoration:none; cursor:pointer; }
 .slist > .srow:first-child{ border-top:0; }
+.swatch{ display:inline-block; width:1.125rem; height:1.125rem; border-radius:50%; margin-right:0.5rem; vertical-align:-0.1875rem; background:#5b2a4e; box-shadow:inset 0 0 0 1px light-dark(rgba(0,0,0,.22),rgba(255,255,255,.4)); }
+.swatch[data-color=navy]{ background:#1a2a44; } .swatch[data-color=dusty]{ background:#5a728a; } .swatch[data-color=sand]{ background:#c8b7a6; } .swatch[data-color=ivory]{ background:#f6f1eb; } .swatch[data-color=white]{ background:#fff; }
 div.srow{ cursor:default; }
 .srow .sl{ flex:1 1 auto; min-width:0; font-weight:500; }
 .srow .sv{ flex:0 1 auto; max-width:60%; color:var(--muted); font-size:max(13px,0.9375rem); text-align:right; }
@@ -508,10 +521,28 @@ dialog#lockdlg::backdrop{ background:var(--bg); }
 .key.blank{ visibility:hidden; }
 .padmsg{ min-height:1.5rem; font-size:max(13px,0.9375rem); color:var(--acc-ink); }
 .padwrap.shake .dots{ animation:shake .35s; }
+.picks{ display:grid; gap:0.625rem; }
+.pickcard{ display:flex; align-items:flex-start; gap:0.625rem; width:100%; min-height:max(44px,2.75rem); padding:0.75rem; border:1px solid var(--line); border-radius:0.875rem; background:var(--surface); color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.pickcard .rd{ flex:none; width:1.25rem; height:1.25rem; margin-top:0.125rem; border:2px solid var(--muted); border-radius:50%; }
+.pickcard .cc{ flex:1; min-width:0; display:flex; flex-direction:column; gap:0.125rem; }
+.pickcard .ct{ font-weight:600; } .pickcard .cw{ align-self:flex-end; margin-top:0.25rem; text-align:right; font-size:max(13px,0.8125rem); color:var(--muted); }
+.pickcard[aria-checked=true]{ border-color:var(--plum); background:var(--plum-soft); box-shadow:inset 0 0 0 1px var(--plum); }
+.pickcard[aria-checked=true] .rd{ border:0.375rem solid var(--plum); }
 .busy-line{ display:flex; align-items:center; gap:0.625rem; }
 .spinner{ width:1.125rem; height:1.125rem; border-radius:50%; border:2px solid var(--line); border-top-color:var(--plum); animation:spin .8s linear infinite; flex:none; }
 @keyframes spin{ to{ transform:rotate(360deg); } }
 @keyframes shake{ 20%{ transform:translateX(-0.5rem); } 40%{ transform:translateX(0.5rem); } 60%{ transform:translateX(-0.375rem); } 80%{ transform:translateX(0.375rem); } }
+/* 앱을 켤 때 로딩 화면. 바탕색은 안드로이드 시작 화면·앱 아이콘과 같은 하늘색이에요 */
+#splash{ position:fixed; inset:0; z-index:950; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; background:#8fd3ff; color:#1d2a44; transition:opacity .32s ease; }
+#splash.bye{ opacity:0; pointer-events:none; }
+html.nosplash #splash{ display:none; }
+#splash svg{ width:148px; height:auto; overflow:visible; transform-origin:50% 90%; animation:nono 1.6s ease-in-out infinite; }
+#splash b{ font-size:26px; font-weight:600; line-height:1.3; }
+#splash .en-only{ display:none; } html[lang=en] #splash .en-only{ display:inline; } html[lang=en] #splash .ko{ display:none; }
+#splash .dt{ display:flex; gap:8px; } #splash .dt i{ width:8px; height:8px; border-radius:50%; background:#1d2a44; opacity:.25; animation:blink 1.2s ease-in-out infinite; }
+#splash .dt i:nth-child(2){ animation-delay:.2s; } #splash .dt i:nth-child(3){ animation-delay:.4s; }
+@keyframes nono{ 0%,40%,100%{ transform:rotate(0); } 8%,24%{ transform:rotate(-6deg); } 16%,32%{ transform:rotate(6deg); } }
+@keyframes blink{ 0%,60%,100%{ opacity:.25; } 30%{ opacity:1; } }
 html.veil body > .app, html.veil #dlg, html.veil #sheet, html.veil #shdim, html.veil #toast{ visibility:hidden; }
 .ul{ margin:0.25rem 0 0; padding-left:1.25rem; }
 .ul li{ margin-top:0.25rem; }
@@ -539,6 +570,11 @@ html.veil body > .app, html.veil #dlg, html.veil #sheet, html.veil #shdim, html.
 </style>
 </head>
 <body>
+<div id="splash" role="status">
+  <svg viewBox="0 0 240 246" aria-hidden="true"><rect y="24" width="240" height="222" rx="52" fill="#fff"/><path d="M0 88V76a52 52 0 0 1 52-52h136a52 52 0 0 1 52 52v12z" fill="#ff6b57"/><g fill="none" stroke="#1d2a44" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><path d="M63 10v34M177 10v34"/><path d="M51 122l32 22-32 22M189 122l-32 22 32 22" stroke-width="17"/><path d="M100 198c7-15 17-12 22 0s16 13 22-2" stroke-width="13"/></g></svg>
+  <b><span class="ko">이날안돼요</span><span class="en-only">Can't Make It</span></b>
+  <span class="dt" aria-hidden="true"><i></i><i></i><i></i></span>
+</div>
 <div class="app">
   <main id="main" tabindex="-1"></main>
   <nav class="tabs" id="tabs" aria-label="화면 이동"></nav>
@@ -556,13 +592,13 @@ html.veil body > .app, html.veil #dlg, html.veil #sheet, html.veil #shdim, html.
 const KEY = 'rota.v1';
 
 /* ---------- 이 기기 설정: 화면 모드, 글자 크기, 시작 화면, 언어 (이 폰에만 저장해요) ---------- */
-const PREF_KEY = 'rota.prefs.v1', WEB_VERSION = '2026.12.24';
-const THEMES = ['system', 'light', 'dark'], FONTS = ['s', 'm', 'l', 'x'], STARTS = ['plan', 'off'], LANGS = ['ko', 'en'];
+const PREF_KEY = 'rota.prefs.v1', WEB_VERSION = '2026.12.25';
+const THEMES = ['system', 'light', 'dark'], FONTS = ['s', 'm', 'l', 'x'], STARTS = ['plan', 'off'], LANGS = ['ko', 'en'], COLORS = ['plum', 'navy', 'dusty', 'sand', 'ivory', 'white'];
 function readPrefs() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(PREF_KEY) || 'null'); } catch (e) { /* ignore */ }
   o = o && typeof o === 'object' && !Array.isArray(o) ? o : {};
-  return { theme: THEMES.includes(o.theme) ? o.theme : 'system', font: FONTS.includes(o.font) ? o.font : 'm', start: STARTS.includes(o.start) ? o.start : 'plan', lang: LANGS.includes(o.lang) ? o.lang : null };
+  return { theme: THEMES.includes(o.theme) ? o.theme : 'system', color: COLORS.includes(o.color) ? o.color : 'plum', font: FONTS.includes(o.font) ? o.font : 'm', start: STARTS.includes(o.start) ? o.start : 'plan', lang: LANGS.includes(o.lang) ? o.lang : null };
 }
 const prefs = readPrefs();
 function writePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) { /* ignore */ } }
@@ -1270,9 +1306,10 @@ if (window.visualViewport) window.visualViewport.addEventListener('resize', () =
 
 /* ---------- dialog ---------- */
 const dlg = $('dlg');
-let dlgFk = null;
+let dlgFk = null, mustDlg = null;   // mustDlg: 답하지 않으면 닫을 수 없는 팝업. 닫으려 할 때 대신 부를 일이에요
+const holdDlg = () => { if (!mustDlg) return false; mustDlg(); return true; };
 function openDlg(title, body, acts, cls) {
-  ferr.id = null; ferr.text = ''; dlg.className = cls || ''; dlg.removeAttribute('style');
+  mustDlg = null; ferr.id = null; ferr.text = ''; dlg.className = cls || ''; dlg.removeAttribute('style');
   const ae = document.activeElement;
   if (!dlg.open) dlgFk = ae && ae.dataset ? ae.dataset.fk : null;
   // 팝업을 열 때 입력칸에 바로 포커스를 주지 않아요(키보드가 저절로 올라오지 않게). 제목에 포커스를 둬요
@@ -1293,7 +1330,7 @@ function pinFont() {
   if (!on) window.scrollTo(0, pinY);
 }
 function closeDlg() {
-  if (!dlg.open || del.busy) return;
+  if (!dlg.open || del.busy || holdDlg()) return;
   dlg.close(); pinFont();
 }
 /* ---------- 아래에서 올라오는 시트 ----------
@@ -1413,7 +1450,9 @@ window.addEventListener('resize', fitSheet);
 if (window.visualViewport) ['resize', 'scroll'].forEach(t => window.visualViewport.addEventListener(t, fitSheet));
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitSheet());
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
+dlg.addEventListener('cancel', e => { if (mustDlg) { e.preventDefault(); holdDlg(); } });
 dlg.addEventListener('close', () => {
+  if (mustDlg && !dlg.open) { dlg.showModal(); holdDlg(); return; }   // Esc를 거듭 눌러 브라우저가 닫아 버려도 다시 열어요
   pinFont();
   requestAnimationFrame(() => {
     if (dlgFk && (!document.activeElement || document.activeElement === document.body)) {
@@ -1459,7 +1498,7 @@ function confirmDlg(title, msg, yesLabel, onYes, danger) {
   openDlg(title, h('p', { text: msg }), [
     h('button', { class: 'btn ghost', text: T('취소'), onclick: closeDlg }),
     // 지우는 버튼(삭제·지우기)은 모두 빨간색
-    h('button', { class: 'btn fill' + (danger || /삭제|지우기|Delete|Clear/.test(yesLabel) ? ' red' : ''), text: yesLabel, onclick: () => { closeDlg(); onYes(); } })
+    h('button', { class: 'btn fill' + (danger || /삭제|지우기|Delete|Clear/.test(yesLabel) ? ' red' : ''), text: yesLabel, onclick: () => { mustDlg = null; closeDlg(); onYes(); } })
   ]);
 }
 
@@ -1808,7 +1847,7 @@ function openMonthView() {
     h('tbody', {}, t.rows.map(row => h('tr', {}, h('th', { scope: 'row' }, dateEl(row.d)),
       row.cells.map(c => h('td', { class: !c.names.length ? 'dash' : null }, c.names.map(x => h('span', { class: 'mvc' }, x.name, x.tmp ? h('span', { class: 'tag', text: T('임시') }) : null)),
         c.names.length || c.off ? null : h('span', { class: 'none', text: '–' })))))));
-  openDlg(T('한눈에 보기'), h('div', { class: 'mvbox' }, t.meta ? h('p', { class: 'hint mvmeta', text: t.meta }) : null, h('div', { class: 'mvwrap' }, table)), [
+  openDlg(T('전체 일정 보기'), h('div', { class: 'mvbox' }, t.meta ? h('p', { class: 'hint mvmeta', text: t.meta }) : null, h('div', { class: 'mvwrap' }, table)), [
     h('button', { class: 'btn ghost', text: T('닫기'), onclick: closeDlg }),
     h('button', { class: 'btn fill', fk: 'mvsave', text: T('이미지로 저장'), onclick: e => saveMonthImage(t, e.currentTarget) })]);
   dlg.querySelector('.dlg-scroll').classList.add('mv');   // 표 칸 하나가 위아래·옆을 모두 넘겨요
@@ -1975,7 +2014,7 @@ function viewPlan() {
       return h('button', { class: calCls(d) + (sw ? ' swap' : ''), fk: 'cal:' + d, 'aria-pressed': d === sel ? 'true' : 'false', 'aria-haspopup': 'dialog', 'aria-label': lab + (sw ? T(', 대타 요청 있음') : ''), onclick: () => openDay(d) },
         h('span', { class: 'n', text: n }), h('span', { class: 's' + (bad ? ' vac' : '') }, txt, k.total && k.con ? h('span', { class: 'x', text: '!' }) : null));
     }));
-    if (dates.length) mid.append(h('div', { class: 'mvrow' }, h('button', { class: 'btn ghost sm', fk: 'monthview', text: T('한눈에 보기'), onclick: openMonthView })));
+    if (dates.length) mid.append(h('div', { class: 'mvrow' }, h('button', { class: 'btn ghost sm', fk: 'monthview', text: T('전체 일정 보기'), onclick: openMonthView })));
     mid.append(planNote());
     if (!dates.length) mid.append(h('div', { class: 'empty-mid' }, h('p', { text: T('이 달에는 정한 날짜가 없어요.') }), h('p', { text: T('일정 취합 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해 주세요.') })));
   }
@@ -2040,7 +2079,7 @@ function viewOff() {
 
   // 직접 고치기, 날짜별로 못 하는 사람: 누르면 아래에서 올라와요
   const ansN = st.members.filter(m => isAnswered(st, m.id, st.month)).length, offN = st.members.filter(m => offCount(st, m.id, st.month)).length;
-  root.append(h('section', { class: 'sec' }, h('h2', { text: T('받은 답 확인') }), h('div', { class: 'slist offlist' },
+  root.append(h('section', { class: 'sec', style: 'margin-top:calc(1.75rem + 8px)' }, h('h2', { text: T('받은 답 확인') }), h('div', { class: 'slist offlist' },
     srow(T('팀장이 직접 고치기'), T('{n}/{total}명 답함', { n: ansN, total: st.members.length }), { fk: 'hand', pop: true, onclick: openHand }),
     dates.length ? srow(T('날짜별로 못 하는 사람'), offN ? ppl(offN) : T('없음'), { fk: 'offdays', pop: true, onclick: openOffDays }) : null)));
   return root;
@@ -2099,11 +2138,13 @@ function viewSettings() {
   root.append(accountSection());
   refreshBio();
   const themeLabel = v => ({ system: T('시스템 설정 따르기'), light: T('라이트'), dark: T('다크') })[v];
+  const colorLabel = v => ({ plum: T('자두 (기본)'), navy: T('네이비'), dusty: T('더스티 블루'), sand: T('샌드 베이지'), ivory: T('아이보리'), white: T('소프트 화이트') })[v], swatch = v => h('i', { class: 'swatch', 'data-color': v, 'aria-hidden': 'true' });
   const fontLabel = v => ({ s: T('작게'), m: T('보통'), l: T('크게'), x: T('아주 크게') })[v];
   const startLabel = v => v === 'off' ? T('일정 취합') : T('배정표');
   const langLabel = v => v === 'en' ? 'English' : '한국어';
   root.append(settingsGroup(T('화면'), [
     srow(T('화면 모드'), themeLabel(prefs.theme), { fk: 's-theme', pop: true, onclick: () => openChoose(T('화면 모드'), THEMES.map(v => ({ v, label: themeLabel(v) })), prefs.theme, v => setPref('theme', v), 'opt:') }),
+    srow(T('테마 색상'), [swatch(prefs.color), colorLabel(prefs.color)], { fk: 's-color', pop: true, onclick: () => openChoose(T('테마 색상'), COLORS.map(v => ({ v, label: colorLabel(v), pre: swatch(v) })), prefs.color, v => setPref('color', v), 'opt:') }),
     srow(T('글자 크기'), fontLabel(prefs.font), { fk: 's-font', pop: true, onclick: () => openChoose(T('글자 크기'), FONTS.map(v => ({ v, label: fontLabel(v), note: { s: '90%', m: '100%', l: '115%', x: '130%' }[v] })), prefs.font, v => setPref('font', v), 'opt:') })]));
   root.append(settingsGroup(T('일반'), [
     srow(T('시작 화면'), startLabel(prefs.start), { fk: 's-start', pop: true, onclick: () => openChoose(T('시작 화면'), STARTS.map(v => ({ v, label: startLabel(v) })), prefs.start, v => setPref('start', v), 'opt:') }),
@@ -2132,13 +2173,15 @@ function openChoose(title, opts, cur, onPick, fkPrefix) {
   openSheet({ key: 'choose', title: () => title, body: () => {
     const body = h('div', { class: 'dlg-list' });
     opts.forEach(o => body.append(h('button', { class: 'cand', fk: fkPrefix + o.v, 'aria-pressed': o.v === cur ? 'true' : 'false', onclick: () => { closeSheet(); onPick(o.v); } },
-      h('span', { class: 'nm', text: o.label }), o.note ? h('span', { class: 'c', text: o.note }) : null)));
+      h('span', { class: 'nm' }, o.pre || null, o.label), o.note ? h('span', { class: 'c', text: o.note }) : null)));
     return body;
   } });
 }
 function applyPrefs() {
   const r = document.documentElement;
   if (prefs.theme === 'system') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', prefs.theme);
+  if (prefs.color === 'plum') r.removeAttribute('data-color'); else r.setAttribute('data-color', prefs.color);
+  const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = { plum: '#5b2a4e', navy: '#1a2a44', dusty: '#5a728a', sand: '#c8b7a6', ivory: '#f6f1eb', white: '#ffffff' }[prefs.color];
   if (prefs.font === 'm') r.removeAttribute('data-font'); else r.setAttribute('data-font', prefs.font);
   r.setAttribute('lang', LANG);
   document.title = T('이날안돼요');
@@ -2579,7 +2622,7 @@ function tourAuto() {
   const tick = () => {
     if (tourDone() || tourEl) return;
     if (sync.user || R.teams.some(t => !t.sample)) { tourMark(); return; }
-    if (locked || dlg.open || sheetOn() || document.hidden || ui.nt || document.documentElement.classList.contains('veil')) { if (++tries < 400) setTimeout(tick, 300); return; }
+    if (locked || dlg.open || sheetOn() || $('splash') || document.hidden || ui.nt || document.documentElement.classList.contains('veil')) { if (++tries < 400) setTimeout(tick, 300); return; }
     if (ui.tab !== 'plan') go('plan');
     tourOpen();
   };
@@ -2744,16 +2787,51 @@ async function openChoice(kind, cloudIn) {
   if (!cloud) { try { cloud = await backend.leaderGet(sync.user.uid); } catch (e) { sync.note = errText(e); setStatus('offline'); return; } }
   sync.status = 'conflict'; sync.ready = false;
   const teamsOf = o => { if (!o || typeof o !== 'object') return []; const l = Array.isArray(o.teams) ? o.teams : [o]; return l.filter(t => t && typeof t === 'object').map(t => ({ name: String(t.team || '').trim() || T('이름 없는 팀'), n: Array.isArray(t.members) ? t.members.length : 0 })); };
-  const sum = (list, t) => h('div', { class: 'card', style: 'margin-top:0' }, ...(list.length ? list : [{ name: T('비어 있어요'), n: 0 }]).map(x => h('h3', { text: x.name + (list.length ? ' · ' + T('팀원 {n}명', { n: x.n }) : '') })), h('p', { class: 'hint', text: T('마지막으로 바꾼 때 {time}', { time: clockText(t) }) }));
   let cs = null; try { cs = cloud ? JSON.parse(cloud.json) : null; } catch (e) { cs = null; }
-  const body = h('div', { style: 'display:grid;gap:10px' },
-    h('p', { class: 'hint', text: kind === 'other' ? T('다른 기기에서 먼저 저장한 자료가 있어요. 한쪽만 남아요.') : T('이 폰의 자료와 계정에 저장된 자료가 달라요. 한쪽만 남아요.') }),
-    h('div', {}, h('p', { class: 'fld', text: T('이 폰 자료') }), sum(teamsOf(JSON.parse(serRoot())), meta.changedAt)),
-    h('div', {}, h('p', { class: 'fld', text: T('저장된 자료') }), sum(teamsOf(cs), cloud && cloud.updatedAtMs)));
-  openDlg(T('어느 자료를 쓸까요?'), body, [
-    h('button', { class: 'btn ghost', fk: 'choice-cloud', text: T('저장된 자료 쓰기'), onclick: () => { closeDlg(); backupLocal('local'); try { adopt(cloud); sync.ready = true; setStatus('saved'); render(); const f = sync.after; sync.after = null; if (f) f(); } catch (e) { sync.note = T('불러오지 못했어요.'); setStatus('error'); } } }),
-    h('button', { class: 'btn fill', fk: 'choice-local', text: T('이 폰 자료 쓰기'), onclick: async () => { closeDlg(); meta.uid = sync.user.uid; meta.rev = cloud ? cloud.rev : 0; sync.ready = true; sync.status = 'saving'; await flush(); ensureWatchers(); render(); const f = sync.after; sync.after = null; if (f) f(); } })]);
+  const list = l => (l.length ? l : [{ name: T('비어 있어요'), n: null }]).map(x => h('span', { class: 'ct', text: x.name + (x.n == null ? '' : ' · ' + T('팀원 {n}명', { n: x.n })) }));
+  const when = t => h('span', { class: 'cw', text: T('마지막 저장 일시 : {time}', { time: clockText(t) }) });
+  const done = () => { const f = sync.after; sync.after = null; if (f) f(); };
+  // 카드를 고른 다음 확인을 눌러요. 고르기 전에는 어느 쪽도 눈에 띄지 않고, 고르지 않으면 닫을 수 없어요
+  const opts = [
+    ['local', T('이 폰 자료'), [...list(teamsOf(JSON.parse(serRoot()))), when(meta.changedAt)]],
+    ['cloud', T('계정에 저장된 자료'), [...list(teamsOf(cs)), when(cloud && cloud.updatedAtMs)]],
+    ['reset', T('자료 초기화'), [h('span', { class: 'cx', text: T('저장된 자료가 모두 지워지고 초기 상태로 돌아갑니다.') })]]];
+  const run = {
+    cloud: () => { mustDlg = null; closeDlg(); backupLocal('local'); try { adopt(cloud); sync.ready = true; setStatus('saved'); render(); done(); } catch (e) { sync.note = T('불러오지 못했어요.'); setStatus('error'); } },
+    local: async () => { mustDlg = null; closeDlg(); meta.uid = sync.user.uid; meta.rev = cloud ? cloud.rev : 0; sync.ready = true; sync.status = 'saving'; await flush(); ensureWatchers(); render(); done(); },
+    // 두 곳의 자료를 다 지우는 일이라 한 번 더 물어봐요
+    reset: () => { confirmDlg(T('자료 초기화'), T('이 폰과 계정에 저장된 팀, 배정표, 보낸 링크와 받은 답이 모두 지워져요.') + ' ' + T('되돌릴 수 없어요.') + ' ' + T('초기화할까요?'), T('초기화'), () => resetAll(cloud, err => show('reset', err), done), true); mustDlg = () => show('reset'); }
+  };
+  const show = (pick, err) => {
+    const ok = h('button', { class: 'btn fill', fk: 'choice-ok', disabled: pick ? null : true, text: T('확인'), onclick: () => run[pick]() });
+    const cards = opts.map(([k, name, kids]) => h('button', { type: 'button', class: 'pickcard', role: 'radio', fk: 'choice-' + k, 'aria-checked': pick === k ? 'true' : 'false', 'aria-label': [name, ...kids.map(x => x.textContent)].join(', '), onclick: () => { pick = k; ok.disabled = false; cards.forEach((c, i) => c.setAttribute('aria-checked', opts[i][0] === k ? 'true' : 'false')); } }, h('span', { class: 'rd', 'aria-hidden': 'true' }), h('span', { class: 'cc' }, kids)));
+    openDlg(T('어느 자료를 쓸까요?'), h('div', { class: 'picks' },
+      h('p', { class: 'hint' }, T('구글 계정에 먼저 저장한 자료가 있어요.'), h('br'), T('원하는 자료 또는 초기 상태 옵션을 선택한 다음 확인 버튼을 눌러 주세요.')),
+      err ? h('p', { class: 'err', role: 'alert', style: 'margin:0', text: err }) : null,
+      h('div', { class: 'picks', role: 'radiogroup', 'aria-label': T('어느 자료를 쓸까요?') }, opts.map(([, name], i) => h('div', {}, h('p', { class: 'fld', 'aria-hidden': 'true', text: name }), cards[i])))), [ok]);
+    mustDlg = () => {};
+  };
+  show(null);
   render();
+}
+// 자료 초기화: 계정에 있는 링크와 받은 답을 지우고, 이 폰과 계정의 자료를 처음 설치했을 때의 상태(예시 팀)로 되돌려요
+async function resetAll(cloud, back, done) {
+  const user = sync.user; if (!user) return;
+  openDlg(T('자료 초기화'), h('p', { class: 'busy-line', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), T('자료를 지우는 중이에요…')), null); mustDlg = () => {};
+  Object.keys(live.timers).forEach(k => clearTimeout(live.timers[k])); Object.keys(live.unsub).forEach(stopWatch);
+  try {
+    for (const id of await backend.pollsOwned(user.uid)) await backend.pollDelete(id);
+    if (!sync.user || sync.user.uid !== user.uid) return;
+    const fresh = applyDev(seedRoot()), rev = await backend.leaderSave(user.uid, cloud ? cloud.rev : 0, serRoot(fresh));
+    setRoot(fresh); meta = { uid: user.uid, rev, syncedHash: hash(serRoot()), changedAt: Date.now() }; lastHash = meta.syncedHash;
+    try { Object.keys(localStorage).forEach(k => { if (k === PRE_KEY || k === 'rota.backup.local' || k === 'rota.backup.' + user.uid) localStorage.removeItem(k); }); } catch (e) { /* ignore */ }
+    writeMeta(); save(); sync.note = ''; sync.ready = true;
+    ui.note = ''; ui.onote = ''; ui.tnote = ''; ui.sel = null; ui.pday = null; ui.peopleTeam = null; ui.reorder = false; ui.nt = null;
+    mustDlg = null; closeDlg(); setStatus('saved'); render(); toast(T('초기 상태로 되돌렸어요')); done();
+  } catch (e) {
+    if (e.code === 'conflict') { mustDlg = null; openChoice('other'); return; }
+    back(T('다 지우지 못했어요.') + ' ' + errText(e));
+  }
 }
 dlg.addEventListener('close', () => { if (sync.status === 'conflict') render(); });
 
@@ -3843,11 +3921,11 @@ function linkSection() {
   sec.append(h('div', {}, h('div', { class: 'fldrow' }, h('label', { class: 'fld', style: 'font-weight:700', id: 'deadlineLbl', for: 'deadline', text: T('답장 마감 (선택)') }), rs), pk.el, errBox('deadline')));
   if (dli) sec.append(h('p', { class: 'hint' + (dli.left <= 0 ? ' attn' : ''), id: 'dlstatus', style: 'margin:6px 0 0' }, dateEl(dlDate(st.deadline[month])), (dlTime(st.deadline[month]) ? ' ' + timeKo(dlTime(st.deadline[month])) : '') + ' · ' + dli.label));
   const done = st.members.filter(m => isAnswered(st, m.id, month)), un = st.members.filter(m => !isAnswered(st, m.id, month));
-  const countLines = () => !st.members.length ? [h('p', { class: 'hint', style: 'margin-top:8px', text: T('아직 들어온 팀원이 없어요. 팀원이 링크에서 이름을 적고 답하면 여기에 나타나요.') })] : [h('p', { style: 'margin-top:8px', text: T('{total}명 중 {n}명 답했어요', { total: st.members.length, n: done.length }) }), un.length ? h('p', { class: 'hint attn', text: T('아직 안 한 사람: {names}', { names: un.map(m => m.name).join(', ') }) }) : h('p', { class: 'hint', text: T('모두 답했어요.') + ' ' + T('배정표 메뉴로 이동해서 역할에 맞는 팀원을 설정해 주세요.') })];
+  const countLines = () => !st.members.length ? [h('p', { class: 'hint', style: 'margin-top:10px', text: T('아직 들어온 팀원이 없어요. 팀원이 링크에서 이름을 적고 답하면 여기에 나타나요.') })] : [h('p', { style: 'margin-top:10px', text: T('{total}명 중 {n}명 답했어요', { total: st.members.length, n: done.length }) }), un.length ? h('p', { class: 'hint attn', text: T('아직 안 한 사람: {names}', { names: un.map(m => m.name).join(', ') }) }) : h('p', { class: 'hint', text: T('모두 답했어요.') + ' ' + T('배정표 메뉴로 이동해서 역할에 맞는 팀원을 설정해 주세요.') })];
   if (!p) {
     if (done.length) sec.append(...countLines());
-    // 안내 문구와 링크 만들기 버튼은 한 묶음으로 붙이고(4px), 위 내용과는 32px 띄워요
-    sec.append(h('p', { class: 'hint', style: 'margin-top:32px', text: T('링크를 단톡방에 보내면 팀원이 달력에서 안 되는 날을 눌러 답해요.') }));
+    // 안내 문구와 링크 만들기 버튼은 한 묶음으로 붙이고(4px), 위 내용과는 36px 띄워요
+    sec.append(h('p', { class: 'hint', style: 'margin-top:36px', text: T('링크를 단톡방에 보내면 팀원이 달력에서 안 되는 날을 눌러 답해요.') }));
     if (st.sample) sec.append(h('p', { class: 'hint attn', style: 'margin-top:6px', text: T('예시 팀에서는 링크를 만들 수 없어요. 새로 시작해서 우리 팀을 만든 뒤에 눌러 주세요.') }));
     sec.append(h('button', { class: 'btn fill wide', style: 'margin-top:4px', fk: 'mklink', disabled: st.sample || live.busy ? true : null, text: live.busy ? T('만드는 중이에요') : T('링크 만들기'), onclick: createPoll }));
     return sec;
@@ -3862,10 +3940,10 @@ function linkSection() {
   if (n == null && live.err[p.id]) sec.append(h('p', { class: 'hint', text: T('답을 불러오지 못했어요. 인터넷을 확인해 주세요.') }));
   if (live.err[p.id]) sec.append(h('p', { class: 'hint attn', text: live.err[p.id] === 'permission-denied' ? T('답을 읽을 권한이 없어요. 로그아웃했다가 다시 로그인해 보세요.') : T('실시간 답을 받지 못하고 있어요. 인터넷이 돌아오면 이어서 받아요.') }));
   if (live.msg[lk(st.id, month)]) sec.append(h('p', { class: 'hint attn', text: live.msg[lk(st.id, month)] }));
-  // 링크를 만들거나 복사한 뒤 날짜·팀원이 바뀐 때만 안내해요. 위 문구 → 16px → 안내 → 8px → 링크 칸. 안내가 없으면 링크 칸이 16px 띄워요
+  // 링크를 만들거나 복사한 뒤 날짜·팀원이 바뀐 때만 안내해요. 안내가 없을 때도 그 자리는 비워 둬서, 링크를 보내 안내가 사라져도 링크 칸은 제자리에 있어요
   const redo = pollChangeLines(st, month).length > 0;
-  if (redo) sec.append(h('p', { class: 'hint attn', id: 'redohint', role: 'status', style: 'margin-top:16px', text: T('수정된 정보가 있어요. 아래 링크를 복사한 뒤 단톡방에 다시 공유해 주세요.') }));
-  sec.append(h('button', { class: 'linkrow', id: 'linkbox', fk: 'linkrow', style: redo ? null : 'margin-top:16px', 'aria-label': T('링크와 문구 복사'), onclick: () => copyLink(month, '', 'off') }, h('span', { class: 'lt', text: pollLink(p.id) }), icon('copy', 'sm')));
+  sec.append(h('p', { class: 'hint attn', id: redo ? 'redohint' : null, role: redo ? 'status' : null, 'aria-hidden': redo ? null : 'true', style: 'margin-top:16px' + (redo ? '' : ';visibility:hidden'), text: T('수정된 정보가 있어요. 아래 링크를 복사한 뒤 단톡방에 다시 공유해 주세요.') }));
+  sec.append(h('button', { class: 'linkrow', id: 'linkbox', fk: 'linkrow', style: 'margin-top:4px', 'aria-label': T('링크와 문구 복사'), onclick: () => copyLink(month, '', 'off') }, h('span', { class: 'lt', text: pollLink(p.id) }), icon('copy', 'sm')));
   sec.append(h('div', { class: 'stack' },
     open && un.length ? h('button', { class: 'btn ghost wide', fk: 'nudge', onclick: () => copyOut(nudgeText(st, month), T('안 한 사람에게 보낼 글을 복사했어요.'), 'off') }, icon('copy'), T('안 한 사람에게 보낼 문구 복사')) : null,
     h('button', { class: 'btn link danger', style: 'justify-self:center', fk: 'dellink', disabled: live.busy ? true : null, text: T('링크 삭제'), onclick: askDeletePoll })));
@@ -4581,6 +4659,20 @@ function render() {
   if (renderAgain) { renderAgain = false; render(); }
 }
 
+/* 로딩 화면은 글꼴이 준비되고 로그인한 사람은 계정 자료까지 맞춘 뒤에 걷어요. 아무리 늦어도 2.5초, 너무 빨라도 0.7초는 보여요 (번쩍이지 않게) */
+function hideSplash() {
+  const el = $('splash'); if (!el) return;
+  if (document.documentElement.classList.contains('nosplash')) { el.remove(); return; }
+  const t0 = performance.now(), css = document.querySelector('link[rel=stylesheet]');
+  let fonts = false; const f = () => document.fonts && document.fonts.ready ? document.fonts.ready.then(() => { fonts = true; }) : (fonts = true);
+  if (css && css.media === 'print') { css.addEventListener('load', f); css.addEventListener('error', () => { fonts = true; }); } else f();
+  const tick = () => {
+    const ms = performance.now(), ready = fonts && (!backend.available || sync.known) && !(sync.user && sync.status === 'checking');
+    if (ms - t0 < 2500 && !(ready && ms > 700)) { setTimeout(tick, 60); return; }
+    el.classList.add('bye'); setTimeout(() => el.remove(), calm() ? 0 : 340);
+  };
+  tick();
+}
 window.__rota = {
   prefs, setLang, setPref, missingKeys, T, WEB_VERSION, showLock: () => showLock(), lockInfo: () => ({ on: lockOn(), locked, rec: lockRec ? { it: lockRec.it, bio: lockRec.bio, fails: lockRec.fails, until: lockRec.until } : null }), del,
   runAuto, runDayAuto, centerDelta, centerField, openSlot, openNeed, addDate, ferr, toast,
@@ -4596,6 +4688,7 @@ window.__rota = {
 applyPrefs();
 render();
 startLockAtLoad();
+hideSplash();
 // 마감 시각이 지나는 것을 화면에 반영해요 (입력 중이거나 창이 열려 있으면 건드리지 않아요)
 let dlSig = '';
 const dlSigNow = () => { const st = state, m = st.month, i = deadlineInfo(st, m); return i ? i.label + '|' + pollOpenNow(m, st) : ''; };

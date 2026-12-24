@@ -56,4 +56,4 @@ for (const [fk, label] of [['s-contact', '문의하기'], ['s-lock', '앱 잠금
 await check(row('delacct'), '계정 삭제', '계정을 삭제할까요?'); await close();
 
 ok(!d.page.errs.filter(e => !/403|Failed to load/.test(e)).length, 'no errors', d.page.errs);
-summary(); await browser.close(); srv.close();
+const bad = summary(); await browser.close(); srv.close(); process.exit(bad ? 1 : 0);

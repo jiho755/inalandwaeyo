@@ -312,17 +312,18 @@ for (const [w, locale] of [[320, 'ko-KR'], [360, 'ko-KR'], [320, 'en-US']]) {
   ok(!(await main(p)).includes('다시 해 주세요. 다시'), 'no repetition');
   await ctx.close();
 }
-/* 14. 고르는 창을 Esc로 닫아도 화면에서 다시 열 수 있어요 */
+/* 14. 고르는 창은 고르기 전에는 닫을 수 없어요 */
 {
   const { p, ctx, store } = await dev({ user: U });
   await createTeam(p, { name: '충돌팀', roles: ['접수'], members: ['가나'] });
   await until(() => (store.get('leaders/u1') || { json: '' }).json.includes('충돌팀'));
   store.putLeader('u1', { v: 2, teams: [{ id: 't1', team: '다른기기', roles: [], members: [] }], people: [] }, 99);
   await toTeam(p); await p.locator('#newMember').fill('부딪힘'); await fk(p, 'addmember').click();
-  await p.waitForSelector('[data-fk=choice-cloud]'); await p.keyboard.press('Escape');
-  for (const t of ['배정표', '일정 취합', '팀 관리']) { await tab(p, t); ok((await fk(p, 'choosemain').count()) === 1, t + ': 자료 고르기 button'); }
-  await fk(p, 'choosemain').click(); await fk(p, 'choice-cloud').click();
-  ok(await until(async () => (await gs(p)).team === '다른기기' && !(await fk(p, 'choosemain').count())), 'choosing works and button leaves');
+  await p.waitForSelector('[data-fk=choice-cloud]'); const shown = () => fk(p, 'choice-ok').count();
+  ok(await fk(p, 'choice-ok').isDisabled() && (await p.locator('[role=radio][aria-checked=true]').count()) === 0, 'nothing chosen at first, 확인 is off');
+  for (let i = 0; i < 4; i++) await p.keyboard.press('Escape'); await p.waitForTimeout(100); const esc = await shown(); await p.mouse.click(5, 5); const out = await shown(); await p.evaluate(() => window.__appBack()); ok(esc === 1 && out === 1 && (await shown()) === 1, 'Escape, outside and back key do not close it', [esc, out, await shown()]);
+  await fk(p, 'choice-cloud').click(); await fk(p, 'choice-ok').click();
+  ok(await until(async () => (await gs(p)).team === '다른기기' && !(await fk(p, 'choosemain').count()) && (await p.locator('dialog[open]').count()) === 0), 'choosing works and button leaves');
   await ctx.close();
 }
 /* 16. 가장 큰 글자 + 320px + 역할 10개 */

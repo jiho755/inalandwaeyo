@@ -55,4 +55,4 @@ for (const [w, scheme, font] of [[390, 'light', 'm'], [412, 'dark', 'x']]) {
   ok((await L.locator('dialog[open]').innerText()).includes('음향'), `${tag}: removed role still listed in 인원 조정`);
   await d.ctx.close();
 }
-await browser.close(); srv.close(); summary();
+await browser.close(); srv.close(); process.exit(summary() ? 1 : 0);

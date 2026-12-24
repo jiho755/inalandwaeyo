@@ -92,6 +92,7 @@ node tests/offtab.test.mjs         # 일정 취합 탭: 링크로만 받기, 재
 node tests/sheets.test.mjs         # 아래에서 올라오는 시트(날짜 상세·모이는 날·직접 고치기·설정)와 움직임
 node tests/offsheet.test.mjs       # 날짜별로 못 하는 사람 시트: 끌어서 펼치기·닫기, 공유한 뒤 수정하면 안내 숨기기
 node tests/fixes-1225.test.mjs     # 배정표 아래쪽 배치, 모이는 요일 기본값, 초기화 버튼, 뱃지, 팀 추가, 비밀번호 화면
+node tests/choice-splash.test.mjs  # 어느 자료를 쓸까요(고르고 확인·초기화), 로딩 화면, 테마 색상, 링크 칸 자리
 node tests/teamscreen-share.test.mjs # 팀 추가 화면, 역할, 모든 날에 적용, 링크 창/줄, 배정결과 공유
 node tests/app-bridge.test.mjs      # 안드로이드 앱 연결(가짜 MateunjariNative): 로그인, 복사, 공유, 뒤로 가기, 브라우저는 그대로
 (cd functions && npm ci && npm test)  # 알림 함수 (가짜 Firestore, 네트워크 없음)

@@ -36,4 +36,4 @@ ok((await q.locator('.tour').count()) === 0, 'existing users (own teams) do not 
 const d3 = await device(browser, makeStore(), { w: 360, h: 800, tour: true, locale: 'en-US' }), e = d3.page;
 await e.goto(base + '?lang=en'); await e.waitForSelector('.tour-b');
 ok(!/[가-힣]/.test(await e.locator('.tour-b').innerText()), 'guide in English has no Korean', await e.locator('.tour-b').innerText());
-summary(); await browser.close(); srv.close();
+const bad = summary(); await browser.close(); srv.close(); process.exit(bad ? 1 : 0);

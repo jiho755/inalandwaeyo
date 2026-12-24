@@ -122,4 +122,4 @@ for (const [w, h, font, tag] of [[320, 640, 'x', '320x'], [1280, 800, 'm', 'wide
   await nav(p, 'people'); await p.locator('.tcard').first().click(); await p.screenshot({ path: '/tmp/fixbot-' + tag + '-team.png' });
 }
 ok(errs.every(e => !e.length), 'no errors', errs.flat());
-summary(); await browser.close(); srv.close();
+const bad = summary(); await browser.close(); srv.close(); process.exit(bad ? 1 : 0);

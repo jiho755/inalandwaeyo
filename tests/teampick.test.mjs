@@ -41,4 +41,4 @@ for (const [w, scheme] of [[360, 'light'], [320, 'dark']]) {
   await p.screenshot({ path: '/home/claude/rota/shots7/pick-' + w + '-temp.png' });
   ok(d.page.errs ? d.page.errs.length === 0 : true, 'no errors');
 }
-await browser.close(); srv.close(); summary();
+await browser.close(); srv.close(); process.exit(summary() ? 1 : 0);

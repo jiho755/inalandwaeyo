@@ -1,10 +1,10 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
-import { answerOne, openDay, openSheet, closeSheet } from './harness.mjs';
+import { answerOne, openDay, openSheet, closeSheet, startServer } from './harness.mjs';
 const require = createRequire('/opt/npm-tools/node_modules/');
 const { chromium } = require('playwright');
 
-const FILE = new URL('../index.html', import.meta.url).href;
+const { base: FILE } = await startServer();   // file://로 열면 크롬이 새로 고침 때 가끔 localStorage를 잃어버려요
 let pass = 0, fail = 0;
 const ok = (c, name, extra) => { if (c) { pass++; console.log('PASS', name); } else { fail++; console.log('FAIL', name, extra ?? ''); } };
 
@@ -12,7 +12,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 async function newPage(w = 390, h = 844, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale: 'ko-KR', ...opts });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
-  await ctx.addInitScript(() => { try { if (location.pathname.indexOf('/r/') < 0) localStorage.setItem('rota.tour.v1', '1'); } catch (e) {} }); 
+  await ctx.addInitScript(() => { try { if (location.pathname.indexOf('/r/') < 0) localStorage.setItem('rota.tour.v1', '1'); sessionStorage.setItem('rota.splash', '1'); } catch (e) {} }); 
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push('pageerror: ' + e.message));

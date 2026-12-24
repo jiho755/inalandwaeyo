@@ -30,4 +30,4 @@ ok(on.op > 0.9 && off.op === 0, 'page bar shows while scrolling and fades after'
 const nativeW = await p.evaluate(() => window.innerWidth - document.documentElement.clientWidth);
 ok(nativeW === 0, 'no native page scrollbar', nativeW);
 await p.mouse.wheel(0, 300); await p.waitForTimeout(150); await p.screenshot({ path: '/home/claude/rota/shots12/pagebar.png' });
-summary(); await browser.close(); srv.close();
+const bad = summary(); await browser.close(); srv.close(); process.exit(bad ? 1 : 0);

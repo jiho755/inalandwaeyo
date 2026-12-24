@@ -138,17 +138,17 @@ await p.keyboard.press('Escape');
   const HINT = '수정된 정보가 있어요. 아래 링크를 복사한 뒤 단톡방에 다시 공유해 주세요.';
   const stub = () => q.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); });
   const hint = () => q.locator('#redohint').count();
-  const top16 = () => q.locator('#linkbox').evaluate(e => e.getBoundingClientRect().top - e.previousElementSibling.getBoundingClientRect().bottom);
   const bline = () => q.evaluate(() => { const s = window.__rota.getState(); return s.polls[s.month].base; });
   const copyRow = async () => { await stub(); await q.locator('#linkbox').click(); await q.waitForFunction(() => window.__copied); return q.evaluate(() => window.__copied); };
   const change = fn => q.evaluate(fn).then(async () => { await nav(q, '배정표'); await nav(q, '일정 취합'); });
-  ok(!(await hint()) && Math.abs(await top16() - 16) <= 0.5 && (await bline()).dates.length > 0, 'no hint right after making the link, link field keeps 16px');
+  const slot = () => q.locator('#linkbox').evaluate(e => { const h = e.previousElementSibling; return getComputedStyle(h).visibility === 'hidden' && h.getAttribute('aria-hidden') === 'true' && Math.abs(e.getBoundingClientRect().top - h.getBoundingClientRect().bottom - 4) <= 0.5; });   // 안내 자리는 비워 둔 채 남아요
+  ok(!(await hint()) && await slot() && (await bline()).dates.length > 0, 'no hint right after making the link, its place stays empty');
   ok(!(await body()).includes('답을 불러오는 중'), 'no loading text');
   const extra = await q.evaluate(() => { const s = window.__rota.getState(); return s.month + '-' + ['04', '05'].find(d => new Date(s.month + '-' + d).getDay() !== 0); });
   await change(`(() => { const s = window.__rota.getState(); s.extra[s.month] = ['${extra}']; })()`);
   ok(await hint() === 1 && (await q.locator('#redohint').innerText()) === HINT && await q.locator('#redohint').evaluate(e => e.className === 'hint attn'), 'added date: hint shows');
   const hg = await q.evaluate(() => { const h = document.querySelector('#redohint').getBoundingClientRect(), a = document.querySelector('#redohint').previousElementSibling.getBoundingClientRect(), l = document.querySelector('#linkbox').getBoundingClientRect(); return [h.top - a.bottom, l.top - h.bottom]; });
-  ok(Math.abs(hg[0] - 16) <= 0.5 && Math.abs(hg[1] - 8) <= 0.5, 'hint: 16px above, 8px to the link field', hg);
+  ok(Math.abs(hg[0] - 16) <= 0.5 && Math.abs(hg[1] - 4) <= 0.5, 'hint: 16px above, 4px to the link field', hg);
   await q.locator('#redohint').evaluate(e => e.scrollIntoView({ block: 'center' })); await q.waitForTimeout(3200); await q.screenshot({ path: SHOT + 'off-link-hint.png' });
   const c1 = await copyRow(), day = +extra.slice(8);
   ok(new RegExp('\n수정된 정보가 있어요\.\n추가된 날: \\d+/' + day + '\\(.\\)\nhttp').test(c1) && !c1.includes('새 팀원'), 'copied text lists the added date', c1);
@@ -171,7 +171,7 @@ await p.keyboard.press('Escape');
   ok(!(await q.locator('button[data-fk=plansendlink], button[data-fk=planmklink], #linknote').count()) && !(await q.locator('button[data-fk=share]').count()), '배정표: no answer-link button, no share before any answer');
   // 공유를 마친 달에는 없어요
   const share = await q.evaluate(() => { const R = window.__rota, s = R.getState(); s.polls[s.month].status = 'confirmed'; return R.pollShareText(s.month); });
-  await nav(q, '일정 취합'); ok(!(await q.locator('#redohint').count()) && await q.locator('#linkbox').evaluate(e => getComputedStyle(e).marginTop) === '16px', 'confirmed: no hint, link field keeps 16px');
+  await nav(q, '일정 취합'); ok(!(await q.locator('#redohint').count()) && await slot(), 'confirmed: no hint, link field stays in place');
   await nav(q, '배정표'); ok(!(await q.locator('button[data-fk=plansendlink], button[data-fk=planmklink]').count()), 'confirmed month: no link button');
   ok(share.includes('배정이 나왔어요.\n링크에서 내 배정 날짜를 확인 후 캘린더 앱에 저장해 주세요.'), 'confirmed link share text', share);
   await nav(q, '팀 관리'); if (!(await q.locator('button[data-fk=teamdel]').count())) await q.locator('.tcard', { hasText: '안내팀' }).click();
@@ -199,4 +199,4 @@ await nav(p, '배정표');
   if (d) { await openDay(p, d); await p.locator('button[data-fk="rm:' + d + '"]').click(); await p.waitForTimeout(200);
     ok((await p.locator('dialog[open]').count()) === 1 && (await p.locator('dialog[open]').innerText()).includes('배정도 빠져요. 삭제할까요?'), '✕ on a date with people asks first');
     await p.locator('dialog[open] .btn.ghost').click(); } }
-summary(); await browser.close(); srv.close();
+const bad = summary(); await browser.close(); srv.close(); process.exit(bad ? 1 : 0);

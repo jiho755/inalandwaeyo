@@ -221,7 +221,7 @@ export function makeStore() {
 
 /* ---------- 기기(브라우저 컨텍스트) 하나 ---------- */
 const FAKE = fs.readFileSync(new URL('./fakesdk.js', import.meta.url), 'utf8');
-export async function device(browser, store, { w = 360, h = 800, date = new Date(2026, 11, 17, 12), user = null, sdk = true, ua, colorScheme, tz, clock = false, locale = 'ko-KR', touch = false, tour = false, motion = false } = {}) {
+export async function device(browser, store, { w = 360, h = 800, date = new Date(2026, 11, 17, 12), user = null, sdk = true, ua, colorScheme, tz, clock = false, locale = 'ko-KR', touch = false, tour = false, motion = false, splash = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale, timezoneId: tz, acceptDownloads: true, userAgent: ua, colorScheme, hasTouch: touch, isMobile: touch, permissions: [], reducedMotion: motion ? 'no-preference' : 'reduce' });   // 움직임은 그것을 보는 시험(motion: true)에서만 켜요
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   if (sdk) {
@@ -231,6 +231,7 @@ export async function device(browser, store, { w = 360, h = 800, date = new Date
   }
   // 첫 실행 가이드는 기본으로 끄고, 가이드를 보는 검사에서만 켜요
   if (!tour) await ctx.addInitScript(() => { try { if (location.pathname.indexOf('/r/') < 0) localStorage.setItem('rota.tour.v1', '1'); } catch (e) { /* ignore */ } });
+  if (!splash) await ctx.addInitScript(() => { try { sessionStorage.setItem('rota.splash', '1'); } catch (e) { /* ignore */ } });   // 로딩 화면은 그것을 보는 시험에서만 켜요
   const page = await ctx.newPage();
   page.errs = [];
   page.on('pageerror', e => page.errs.push('pageerror: ' + e.message));
