@@ -40,7 +40,7 @@ async function run(w, scheme, font) {
   await fk(L, 'share').click(); await L.waitForSelector('dialog[open] #shareNote');
   const ta = await rect(L.locator('#shareNote')), box = await rect(L.locator('#shareKeep')), row = await rect(L.locator('label.chk')), btn = await rect(L.locator('dialog[open] .dlg-acts'));
   ok(box.y - ta.bottom >= 4 && box.y - ta.bottom <= 10 && Math.abs(box.x - ta.x) <= 1 && row.h >= 44 && btn.y - row.bottom >= 8, `${tag}: checkbox right under the textarea`, { gap: box.y - ta.bottom, dx: box.x - ta.x, row: row.h, below: btn.y - row.bottom });
-  await L.locator('#shareNote').fill('10분 일찍 와 주세요'); ok(await fk(L, 'noteclear').isVisible(), `${tag}: clear-all shows with text`); await shot(L, 'share-note');
+  await L.locator('#shareNote').fill('10분 일찍 와 주세요'); ok(await fk(L, 'noteclear').isVisible(), `${tag}: clear-all shows with text`); await shot(L, 'share-note'); { const g = await L.evaluate(() => { const ta = document.querySelector('#shareNote').getBoundingClientRect(), lb = document.querySelector('label[for=shareNote]').getBoundingClientRect(), cb = document.querySelector('[data-fk=noteclear]').getBoundingClientRect(); return { lab: ta.top - lb.bottom, clr: ta.top - cb.bottom, ch: cb.height }; }); console.log('GAP', JSON.stringify(g)); ok(g.lab <= 5 && g.clr <= 5, `${tag}: note label sits close to the field`, g); }
   await fk(L, 'noteclear').click(); ok((await L.locator('#shareNote').inputValue()) === '' && !(await fk(L, 'noteclear').isVisible()), `${tag}: clear-all empties the note`);
   await shot(L, 'share');
   await L.keyboard.press('Escape'); await until(async () => !(await L.locator('dialog[open]').count()));
