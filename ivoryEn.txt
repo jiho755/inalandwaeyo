@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.zihozium.mateunjari.test/com.zihozium.mateunjari.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.zihozium.mateunjari.test/com.zihozium.mateunjari.MainActivity
+TotalTime: 1304
+WaitTime: 1306
+Complete
