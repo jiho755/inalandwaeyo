@@ -152,7 +152,7 @@ for (const scheme of ['light', 'dark']) {
   const D = await device(browser, makeStore(), { w: 390, h: 844, colorScheme: scheme }); const sp = D.page; await sp.goto(base); await sp.waitForSelector('h1');
   await sp.evaluate(() => { const t = window.__rota.getRoot().teams[0]; t.temps.push({ id: 'tmp_s1', name: '박하늘', month: '2027-01', dates: ['2027-01-10'], roleIds: ['r2'] }); Object.keys(t.plan).forEach(d => delete t.plan[d]); Object.assign(t.plan, window.__rota.autoAssign(t, '2027-01')); });
   await tab(sp, '배정표'); await bad(sp, 'plan ' + scheme); await sp.screenshot({ path: SHOT + 's1-plan-switcher' + sf + '.png' });
-  await sp.locator('button[data-fk=tsw]').first().click(); await sp.screenshot({ path: SHOT + 's2-team-menu' + sf + '.png' }); await dlgBtn(sp, '닫기');
+  await sp.locator('button[data-fk=tsw]').first().click(); await sp.screenshot({ path: SHOT + 's2-team-menu' + sf + '.png' }); await sp.keyboard.press('Escape');
   await plist(sp); await bad(sp, 'people list ' + scheme); await sp.screenshot({ path: SHOT + 's3-people-list' + sf + '.png' });
   await sp.locator('button[data-fk="tcard:t_media"]').click(); await bad(sp, 'team detail ' + scheme); await sp.screenshot({ path: SHOT + 's4-team-detail' + sf + '.png' });
   await sp.evaluate(() => window.scrollTo(0, document.body.scrollHeight - 1400)); await sp.screenshot({ path: SHOT + 's5-temps' + sf + '.png' });

@@ -173,6 +173,8 @@ async function hangulScan(p, where, allowed = []) {
   await tab(p, '설정');
   ok((await p.locator('[data-fk=s-bio]').count()) === 0, 'no biometric row in a plain browser');
   await fk(p, 's-lock').click(); await p.waitForSelector('dialog[open] .padwrap');
+  { const r = await p.evaluate(() => { const b = document.querySelector('dialog[open]').getBoundingClientRect(); return [b.left, b.top, innerWidth - b.right, innerHeight - b.bottom, document.querySelector('dialog[open] .dlg-scroll').scrollHeight - document.querySelector('dialog[open] .dlg-scroll').clientHeight]; });
+    ok(r.every(v => Math.abs(v) < 1), 'PIN screen fills the whole screen', r); await p.screenshot({ path: '/tmp/pinfull.png' }); }
   await pins(p, '1234'); ok((await dlgText(p)).includes('한 번 더'), 'asks to enter it again');
   await pins(p, '1111'); ok((await dlgText(p)).includes('서로 달라요'), 'mismatch restarts');
   await pins(p, '1234'); await pins(p, '1234');

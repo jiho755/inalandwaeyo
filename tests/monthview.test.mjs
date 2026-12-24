@@ -69,6 +69,28 @@ for (const mode of ['light', 'dark']) {
   ok(p.errs.length === 0, mode + ': no errors', p.errs);
 }
 
+/* 배정표에서 역할을 삭제하면 한눈에 보기와 이미지에도 반영돼요 */
+{
+  const p = await open();
+  const d0 = await p.evaluate(() => { const R = window.__rota, s = R.getState(); return R.monthDates(s, s.month)[0]; });
+  const cell = async i => (await p.locator('.mvtable tbody tr').first().locator('td').nth(i).innerText()).trim();
+  await p.locator('button[data-fk="cal:' + d0 + '"]').click();
+  // 음향은 빈자리라 바로, 촬영은 최민준이 있어 물어보고 삭제돼요
+  const rid = i => p.evaluate(i => window.__rota.getState().roles[i].id, i);
+  await p.locator('button[data-fk="rrm:' + d0 + ':' + (await rid(4)) + '"]').click();
+  await p.locator('button[data-fk="rrm:' + d0 + ':' + (await rid(2)) + '"]').click(); await p.locator('dialog[open] button.red').click();
+  await btn(p).click(); await p.waitForSelector('dialog[open] .mvtable');
+  ok(await cell(2) === '' && await cell(4) === '' && await cell(0) === LONG, 'deleted roles are blank that day', [await cell(2), await cell(4)]);
+  ok(await p.locator('.mvtable thead th').count() === 6, 'columns stay while other dates use the role');
+  await p.screenshot({ path: '/tmp/monthview-off.png' });
+  const [dl] = await Promise.all([p.waitForEvent('download'), save(p).click()]); await dl.saveAs('/tmp/monthview-off-image.png');
+  // 이 달 내내 쓰지 않는 역할은 칸째 빠져요
+  await p.evaluate(() => { const R = window.__rota, s = R.getState(); R.monthDates(s, s.month).forEach(d => { s.needBy[d] = Object.assign({}, s.needBy[d], { [s.roles[4].id]: 0 }); }); });
+  await redraw(p); await btn(p).click(); await p.waitForSelector('dialog[open] .mvtable');
+  ok((await p.locator('.mvtable thead th').allInnerTexts()).join() === ['날짜', ...ROLES.slice(0, 4)].join(), 'a role unused all month loses its column');
+  ok(p.errs.length === 0, 'role off: no errors', p.errs);
+}
+
 /* 날짜가 없으면 버튼이 없어요 */
 {
   const p = await open();

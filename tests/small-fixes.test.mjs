@@ -28,7 +28,9 @@ ok(await weight('#deadlineLbl') === '700', 'deadline label bold');
 await p.locator('button[data-fk=hand]').click();
 ok(!(await main()).includes('일이에요') && !(await p.locator('button[data-fk=nextun]').count()), 'no count sentence / next-person button');
 const red = 'rgb(179, 38, 30)';
+await p.locator('button[data-fk=offdays]').click(); await p.waitForSelector('dialog[open] .sumrow');
 ok(await color(p.locator('.sumrow .d .sun')) === red && await color(p.locator('.dbtn[aria-pressed=false] .a .sun')) === red, 'Sunday dates red in 일정 취합');
+await p.locator('button[data-fk=shclose]').click(); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
 // 배정표: 팀원 넣기, 인원 조정 위·아래 간격
 await nav(p, '배정표');
 const g = await p.evaluate(() => { const c = document.querySelector('#daycard'), b = c.querySelector('[data-fk^="need:"]').getBoundingClientRect(); return [b.top - c.getBoundingClientRect().top - 1, c.querySelector('.role').getBoundingClientRect().top - b.bottom]; });
@@ -192,6 +194,6 @@ if (await p.locator('#daycard [data-fk^="need:"]').count()) {
 await nav(p, '배정표');
 { const d = await p.evaluate(() => { const st = window.__rota.getState(); return Object.keys(st.plan).find(k => Object.values(st.plan[k]).some(a => a.some(x => x && x.m != null)) && k.startsWith(st.month)); });
   if (d) { await p.locator('button[data-fk="cal:' + d + '"]').click(); await p.locator('button[data-fk="rm:' + d + '"]').click(); await p.waitForTimeout(200);
-    ok((await p.locator('dialog[open]').count()) === 1 && (await p.locator('dialog[open]').innerText()).includes('되돌릴 수 없어요'), '✕ on a date with people asks first');
+    ok((await p.locator('dialog[open]').count()) === 1 && (await p.locator('dialog[open]').innerText()).includes('배정도 빠져요. 삭제할까요?'), '✕ on a date with people asks first');
     await p.locator('dialog[open] .btn.ghost').click(); } }
 summary(); await browser.close(); srv.close();

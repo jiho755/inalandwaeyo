@@ -65,7 +65,7 @@ ok(byName(rt, '운영팀').answerInfo['2027-01'].m3 && byName(rt, '운영팀').s
 await sleep(2500);
 const w0 = store.writes.length;
 await lp.locator('button[data-fk=tsw]').first().click().catch(() => {});
-await tab(lp, '배정표'); await lp.locator('button[data-fk=tsw]').first().click(); await lp.locator('dialog[open] .cand', { hasText: '운영팀' }).click();
+await tab(lp, '배정표'); await lp.locator('button[data-fk=tsw]').first().click(); await lp.locator('.topt', { hasText: '운영팀' }).click();
 await lp.locator('button[data-fk=mnext]').click(); await lp.locator('button[data-fk=mprev]').click(); await lp.locator('button[data-fk=mprev]').click();
 await sleep(3500);
 ok(store.writes.length === w0, 'switching team or month causes no cloud write', store.writes.slice(w0).map(x => x.path));

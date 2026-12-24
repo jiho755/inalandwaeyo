@@ -268,7 +268,7 @@ nav.tabs{
 .tab[aria-current=page] svg{ stroke-width:2.4; }
 #toast{
   position:fixed; left:50%; bottom:calc(4.5rem + env(safe-area-inset-bottom) + var(--fbot-h, 0px)); transform:translateX(-50%); z-index:7; max-width:calc(100vw - 2rem);
-  padding:0.625rem 1.125rem; border-radius:62.4375rem; background:var(--plum-fill); color:var(--on-plum); font-size:0.9375rem; font-weight:600; pointer-events:none; opacity:0; white-space:nowrap;
+  padding:0.625rem 1.125rem; border-radius:1.375rem; background:var(--plum-fill); color:var(--on-plum); font-size:0.9375rem; font-weight:600; pointer-events:none; opacity:0; width:max-content; text-align:center; word-break:keep-all; overflow-wrap:anywhere; text-wrap:balance;
 }
 #toast:empty{ display:none; }
 #toast.on{ opacity:1; }
@@ -366,6 +366,14 @@ html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
 .top .err{ margin-top:0.5rem; }
 .err{ background:var(--acc-bg); color:var(--acc-ink); border-radius:0.625rem; padding:0.5rem 0.75rem; font-size:max(13px,0.875rem); margin-top:0.625rem; }
 .tsw{ width:100%; min-height:max(44px,3rem); padding:0 0.875rem; border:1px solid var(--line); border-radius:0.75rem; background:var(--surface); display:flex; align-items:center; gap:0.5rem; cursor:pointer; text-align:left; margin-top:0.5rem; }
+.tbox{ position:relative; }
+.tsw[aria-expanded=true]{ border-color:var(--plum-fill); } .tsw[aria-expanded=true] > svg:last-child{ transform:rotate(180deg); }
+.tdim{ position:fixed; inset:0; z-index:9; }
+.tdrop{ position:absolute; left:0; right:0; top:calc(100% + 0.25rem); z-index:10; max-height:min(50vh,22rem); overflow-y:auto; overscroll-behavior:contain; padding:0.25rem; border:1px solid var(--line); border-radius:0.75rem; background:var(--surface); box-shadow:0 0.5rem 1.5rem rgba(30,10,25,.22); }
+.topt{ width:100%; min-height:max(44px,2.75rem); padding:0.375rem 0.625rem; border:0; border-radius:0.5rem; background:none; color:inherit; display:flex; align-items:center; gap:0.5rem; text-align:left; cursor:pointer; }
+.topt .nm{ flex:1; min-width:0; overflow-wrap:anywhere; font-weight:500; } .topt .nm .pinmark{ margin-left:0.25rem; }
+.topt .c{ flex:none; font-size:max(13px,0.875rem); color:var(--muted); }
+.topt[aria-selected=true]{ background:var(--plum-soft); } .topt[aria-selected=true] .nm{ font-weight:600; color:var(--plum); }
 .tsw:disabled{ cursor:default; opacity:1; color:inherit; }
 .tsw .nm{ flex:1; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .tsw .c{ font-size:max(13px,0.875rem); color:var(--muted); }
 .tsw svg{ width:1.125rem; height:1.125rem; flex:none; }
@@ -429,6 +437,28 @@ div.srow{ cursor:default; }
 .srow.danger .sl{ color:light-dark(#b3261e,#ffb4ab); }
 .srow:disabled{ opacity:.5; cursor:default; }
 .srow:not(:disabled):active{ background-color:var(--plum-soft); }
+/* 아래에서 올라오는 시트 */
+dialog.sheet{ position:fixed; inset:auto 0 0; width:100%; max-width:35rem; height:50vh; max-height:none; margin:0 auto; border:0; border-radius:1.75rem 1.75rem 0 0; box-shadow:0 -0.5rem 2rem rgba(30,10,25,.18); transition:height .25s cubic-bezier(.2,.8,.2,1), transform .25s cubic-bezier(.2,.8,.2,1); animation:sheetin .28s cubic-bezier(.2,.8,.2,1); }
+dialog.sheet.drag{ transition:none; }
+dialog.sheet::backdrop{ animation:dimin .28s ease; transition:opacity .2s ease; }
+dialog.sheet.closing{ transform:translateY(100%) !important; transition:transform .2s ease-in; } dialog.sheet.closing::backdrop{ opacity:0; }
+@keyframes sheetin{ from{ transform:translateY(100%); } } @keyframes dimin{ from{ opacity:0; } }
+dialog.sheet .dlg-in{ height:100%; max-height:none; padding:0; gap:0; }
+.sh-head{ flex:none; position:relative; display:flex; align-items:center; justify-content:center; min-height:max(44px,2.75rem); padding:1.125rem 3.75rem 0.375rem; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; }
+.sh-grab{ position:absolute; top:0.5rem; left:50%; width:2.5rem; height:0.25rem; margin-left:-1.25rem; border-radius:1rem; background:var(--line); }
+.sh-head > .icon-btn{ position:absolute; left:0.5rem; top:calc(50% + 0.375rem); transform:translateY(-50%); }
+.sh-head > h2{ font-size:1.0625rem; font-weight:600; color:var(--plum); text-align:center; outline:none; }
+dialog.sheet .dlg-scroll{ padding:0.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); }
+.offbtn .lt{ font-weight:600; font-size:1rem; color:var(--text); white-space:normal; }
+
+/* 앱 잠금 비밀번호를 정하거나 확인하는 화면은 팝업이 아니라 화면 전체로 보여요 */
+dialog.full{ position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; max-width:none; max-height:none; margin:0; border:0; border-radius:0; background:var(--bg); box-shadow:none; }
+dialog.full::backdrop{ background:var(--bg); }
+dialog.full .dlg-in{ height:100%; max-height:none; max-width:26rem; margin:0 auto; padding:calc(1.25rem + env(safe-area-inset-top)) 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); }
+dialog.full .dlg-in > h2{ font-size:1.375rem; text-align:center; }
+dialog.full .dlg-scroll{ display:flex; flex-direction:column; } dialog.full .dlg-scroll > .padwrap{ margin:auto 0; }
+dialog.full .dlg-acts .btn{ flex:1; }
+dialog.full svg.big{ width:2.5rem; height:2.5rem; color:var(--plum); }
 dialog#lockdlg{ position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; max-width:none; max-height:none; margin:0; border:0; border-radius:0; background:var(--bg); box-shadow:none; overflow-y:auto; }
 dialog#lockdlg::backdrop{ background:var(--bg); }
 .lock-in{ max-width:22rem; min-height:100%; margin:0 auto; padding:1.5rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.5rem; text-align:center; }
@@ -469,7 +499,7 @@ html.veil body > .app, html.veil #dlg, html.veil #toast{ visibility:hidden; }
 .mvtable .mvc .tag{ margin-left:0.25rem; }
 .mvtable .none{ color:var(--muted); }
 .mvtable .mvc.none{ white-space:nowrap; }
-.mvtable td.dash{ text-align:center; }   /* 그날 필요 없는 역할(–)은 가운데 */
+.mvtable td.dash{ text-align:center; }   /* 빈자리(–)는 가운데 */
 .mvtable tbody th .dlab{ display:inline-flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:0.25rem; min-width:min(6.5em, 26vw); max-width:28vw; }
 .mvtable tbody th .dlab > span{ white-space:nowrap; margin:0; }
 </style>
@@ -769,7 +799,7 @@ function sanitizeTeam(raw) {
   // 합친 팀원의 옛 id → 남은 팀원 id. 옛 폰에서 답이 더 와도 남은 사람에게 붙여요. 없으면 칸을 만들지 않아요(저장 해시 유지)
   if (isObj(raw.alias)) { const a = Object.entries(raw.alias).filter(([k, v]) => /^[A-Za-z0-9_-]{1,40}$/.test(k) && typeof v === 'string'); if (a.length) st.alias = Object.fromEntries(a); }
   st.published = {};
-  if (isObj(raw.published)) Object.keys(raw.published).forEach(k => { const v = raw.published[k]; if (isObj(v) && isObj(v.assignments)) st.published[k] = { assignments: v.assignments, at: Number(v.at) || 0 }; });
+  if (isObj(raw.published)) Object.keys(raw.published).forEach(k => { const v = raw.published[k]; if (isObj(v) && isObj(v.assignments)) { st.published[k] = { assignments: v.assignments, at: Number(v.at) || 0 }; if (typeof v.sig === 'string' && v.sig.length <= 20) st.published[k].sig = v.sig; } });
   st.plan = {};
   if (isObj(raw.plan)) Object.keys(raw.plan).forEach(d => { if (isObj(raw.plan[d])) st.plan[d] = raw.plan[d]; });
   st.month = /^\d{4}-\d{2}$/.test(raw.month || '') ? raw.month : nextMonthNow();
@@ -1197,8 +1227,8 @@ if (window.visualViewport) window.visualViewport.addEventListener('resize', () =
 /* ---------- dialog ---------- */
 const dlg = $('dlg');
 let dlgFk = null;
-function openDlg(title, body, acts) {
-  ferr.id = null; ferr.text = '';
+function openDlg(title, body, acts, cls) {
+  ferr.id = null; ferr.text = ''; dlg.className = cls || ''; dlg.removeAttribute('style');
   const ae = document.activeElement;
   if (!dlg.open) dlgFk = ae && ae.dataset ? ae.dataset.fk : null;
   // 팝업을 열 때 입력칸에 바로 포커스를 주지 않아요(키보드가 저절로 올라오지 않게). 제목에 포커스를 둬요
@@ -1209,7 +1239,58 @@ function openDlg(title, body, acts) {
   if (!dlg.open) dlg.showModal();
   sc.scrollTop = keep; paint();
 }
-function closeDlg() { if (dlg.open && !del.busy) dlg.close(); }
+function closeDlg(now) {
+  if (!dlg.open || del.busy) return;
+  if (now !== true && dlg.classList.contains('sheet') && !calm()) { slideOut(); return; }
+  dlg.close();
+}
+/* ---------- 아래에서 올라오는 시트 ----------
+   반쯤 열려요. 위쪽 막대를 끌어 올리면 화면 가득, 내리면 반으로, 더 내리면 닫혀요. 목록이 맨 위일 때는 목록을 끌어 내려도 돼요 */
+const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+function slideOut() {
+  if (dlg.classList.contains('closing')) return;
+  const box = dlg.firstElementChild;
+  dlg.classList.add('closing');
+  setTimeout(() => { if (dlg.open && dlg.firstElementChild === box && dlg.classList.contains('closing')) dlg.close(); }, 200);
+}
+function openSheet(title, body) {
+  openDlg(title, body, null, 'sheet');
+  const inn = dlg.firstElementChild, sc = inn.querySelector('.dlg-scroll'), h2 = inn.querySelector('h2');
+  const head = h('div', { class: 'sh-head' }, h('span', { class: 'sh-grab', 'aria-hidden': 'true' }), h('button', { class: 'icon-btn', 'aria-label': T('닫기'), fk: 'shclose', onclick: () => closeDlg() }, icon('x')));
+  inn.prepend(head); head.append(h2); h2.focus({ preventScroll: true });
+  const half = () => Math.round(innerHeight * 0.5), full = () => Math.round(innerHeight * 0.94);
+  let big = false, g = null;
+  const put = y => { const lo = half(); dlg.style.height = Math.max(lo, y) + 'px'; dlg.style.transform = y < lo ? 'translateY(' + (lo - y) + 'px)' : ''; };
+  const snap = to => { dlg.classList.remove('drag'); big = to; dlg.classList.toggle('big', to); dlg.style.height = (to ? full() : half()) + 'px'; dlg.style.transform = ''; };
+  const start = y => { g = { y, t: performance.now(), h: big ? full() : half(), now: 0, v: 0, ly: y }; dlg.classList.add('drag'); };
+  const move = y => {
+    const t = performance.now(), dt = t - g.t; if (dt > 0) { g.v = 0.6 * (y - g.ly) / dt + 0.4 * g.v; g.t = t; g.ly = y; }
+    g.now = Math.min(full(), Math.max(0, g.h - (y - g.y))); put(g.now);
+  };
+  const end = () => {
+    if (!g) return;
+    const { h: from, now, v } = g, moved = now > 0 && Math.abs(now - from) > 4, stale = performance.now() - g.t > 120, vv = stale ? 0 : v; g = null;
+    if (!moved) { snap(big); return; }
+    if (vv < -0.5) snap(true);
+    else if (vv > 0.5) { if (now > half()) snap(false); else drop(); }
+    else if (now < half() * 0.7) drop();
+    else snap(now > (half() + full()) / 2);
+  };
+  const drop = () => { dlg.classList.remove('drag'); closeDlg(); };
+  head.addEventListener('pointerdown', e => { if (e.button || e.target.closest('button') || g) return; head.setPointerCapture(e.pointerId); start(e.clientY); });
+  head.addEventListener('pointermove', e => { if (g) move(e.clientY); });
+  ['pointerup', 'pointercancel'].forEach(t => head.addEventListener(t, end));
+  // 목록이 맨 위에 있을 때 아래로 끌면 시트가 따라 내려와요
+  let t0 = null;
+  sc.addEventListener('touchstart', e => { t0 = e.touches.length === 1 && sc.scrollTop <= 0 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+  sc.addEventListener('touchmove', e => {
+    const p = e.touches[0];
+    if (t0 && !g) { const dy = p.clientY - t0.y; if (dy > 6 && dy > Math.abs(p.clientX - t0.x) && sc.scrollTop <= 0) start(p.clientY); else if (Math.abs(dy) > 6) t0 = null; }
+    if (t0 && g) { if (e.cancelable) e.preventDefault(); move(p.clientY); }
+  }, { passive: false });
+  ['touchend', 'touchcancel'].forEach(t => sc.addEventListener(t, () => { if (t0 && g) end(); t0 = null; }));
+  snap(false);
+}
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 dlg.addEventListener('close', () => {
   requestAnimationFrame(() => {
@@ -1270,18 +1351,34 @@ function monthNav() {
     h('button', { class: 'icon-btn', 'aria-label': T('다음 달'), fk: 'mnext', onclick: () => go(1) }, icon('right')));
 }
 const pinMark = () => h('span', { class: 'pinmark', role: 'img', 'aria-label': T('상단 고정') }, icon('pin'));
+// 팀 선택은 버튼 바로 아래로 펼쳐지는 목록이에요. 펼친 채 화면을 새로 그려도 그대로 보여요
 function teamPick() {
   if (noTeam()) return document.createDocumentFragment();
-  const many = R.teams.length > 1, nm = teamName();
+  const many = R.teams.length > 1, nm = teamName(), open = many && !!ui.tmenu;
   return h('section', { class: 'sec', style: 'margin-top:16px' }, h('h2', { text: T('팀 선택') }),
-    h('button', { class: 'tsw', fk: 'tsw', disabled: many ? null : true, 'aria-haspopup': many ? 'dialog' : null, 'aria-label': T('팀 선택, 지금 {name}', { name: nm }) + (state.pinned ? ', ' + T('상단 고정') : ''), onclick: openTeamMenu }, h('span', { class: state.pinned ? 'nm p' : 'nm', text: nm }), state.pinned ? pinMark() : null, h('span', { class: 'c', text: ppl(state.members.length) }), many ? icon('chev', 'sm') : null));
+    h('div', { class: 'tbox' }, h('button', { class: 'tsw', fk: 'tsw', disabled: many ? null : true, 'aria-haspopup': many ? 'listbox' : null, 'aria-expanded': many ? String(open) : null, 'aria-controls': open ? 'teamlist' : null, 'aria-label': T('팀 선택, 지금 {name}', { name: nm }) + (state.pinned ? ', ' + T('상단 고정') : ''), onclick: () => open || ui.tmenu ? closeTeamMenu() : openTeamMenu(), onkeydown: e => { if (e.key === 'ArrowDown' && !ui.tmenu) { e.preventDefault(); openTeamMenu(); } } }, h('span', { class: state.pinned ? 'nm p' : 'nm', text: nm }), state.pinned ? pinMark() : null, h('span', { class: 'c', text: ppl(state.members.length) }), many ? icon('chev', 'sm') : null), open ? teamList() : null));
 }
-function openTeamMenu() {
-  const body = h('div', { class: 'dlg-list' });
-  R.teams.forEach(t => body.append(h('button', { class: 'cand', 'aria-pressed': t.id === R.cur ? 'true' : 'false', fk: 'team:' + t.id, onclick: () => { closeDlg(); setCur(t.id); render(); } },
+function teamList() {
+  const pick = t => { ui.tmenu = false; if (t.id !== R.cur) setCur(t.id); render(); focusTsw(); };
+  const list = h('div', { class: 'tdrop', id: 'teamlist', role: 'listbox', 'aria-label': T('팀 선택'), onkeydown: e => {
+    const os = [...list.children], i = os.indexOf(document.activeElement);
+    const to = { ArrowDown: Math.min(i + 1, os.length - 1), ArrowUp: Math.max(i - 1, 0), Home: 0, End: os.length - 1 }[e.key];
+    if (to != null) { e.preventDefault(); os[to].focus(); }
+    else if (e.key === 'Tab') closeTeamMenu();
+  } }, R.teams.map(t => h('button', { type: 'button', class: 'topt', role: 'option', 'aria-selected': t.id === R.cur ? 'true' : 'false', tabindex: t.id === R.cur ? '0' : '-1', fk: 'team:' + t.id, onclick: () => pick(t) },
     h('span', { class: 'nm' }, teamName(t), t.pinned ? pinMark() : null), h('span', { class: 'c', text: ppl(t.members.length) }))));
-  openDlg(T('팀 선택'), body, [h('button', { class: 'btn ghost', text: T('닫기'), onclick: closeDlg })]);
+  // 목록 밖을 누르면 닫기만 해요 (뒤에 있는 버튼이 같이 눌리지 않게)
+  return [h('div', { class: 'tdim', onclick: () => closeTeamMenu() }), list];
 }
+const focusTsw = () => { const b = $('main').querySelector('.tsw'); if (b) b.focus({ preventScroll: true }); };
+function openTeamMenu() {
+  ui.tmenu = true; render();
+  const on = $('main').querySelector('.topt[aria-selected=true]') || $('main').querySelector('.topt');
+  if (!on) return;
+  const box = on.parentNode; box.scrollTop = Math.max(0, on.offsetTop - box.clientHeight / 2 + on.offsetHeight / 2);
+  on.focus({ preventScroll: true });
+}
+function closeTeamMenu() { if (!ui.tmenu) return; ui.tmenu = false; render(); focusTsw(); }
 function header(title, sub) {
   const hd = h('header', { class: 'top' }, h('h1', { text: title }), sub ? h('p', { class: 'sub', text: sub }) : null);
   const t = syncText();
@@ -1318,7 +1415,7 @@ function nudgeText(st, month) {
   const un = st.members.filter(m => !isAnswered(st, m.id, month)).map(m => m.name);
   return [T('[{team}] {mon} 답을 아직 못 받았어요.', { team: teamName(st), mon: monthName(pm.m) })].concat(dlLine, [T('{names}님은 링크에서 안 되는 날을 골라 주세요.', { names: un.join(', ') }), pollLink(p.id)]).join('\n');
 }
-function go(tab) { if (tab === 'people' && ui.tab === 'people') ui.peopleTeam = null; ui.search = ''; ui.rfilter = ''; ui.reorder = false; endDrag(false); if (tab !== ui.tab) { ui.handOpen = false; ui.gatherOpen = null; } if (tab !== ui.tab) ui.pday = null; ferr.id = null; ferr.text = ''; ui.tab = tab; ui.gnote = null; ui.note = ''; ui.onote = ''; ui.tnote = ''; render(); toTop(); }
+function go(tab) { ui.tmenu = false; if (tab === 'people' && ui.tab === 'people') ui.peopleTeam = null; ui.search = ''; ui.rfilter = ''; ui.reorder = false; endDrag(false); if (tab !== ui.tab) { ui.handOpen = false; ui.gatherOpen = null; } if (tab !== ui.tab) ui.pday = null; ferr.id = null; ferr.text = ''; ui.tab = tab; ui.gnote = null; ui.note = ''; ui.onote = ''; ui.tnote = ''; render(); toTop(); }
 
 /* ---------- 배정표 ---------- */
 // 빈자리의 역할을 맡을 수 있는 팀원이 아예 없으면 이유를 덧붙여요
@@ -1541,15 +1638,17 @@ function askDropRole(d, r) {
 }
 /* ---------- 한눈에 보기: 한 달 배정을 표로 보고 이미지로 저장해요 ---------- */
 function monthTable(st, month) {
+  // 그날 역할을 삭제했으면(필요한 인원 0) 빈자리 '–'도 없이 비워 두고, 이 달 내내 쓰지 않는 역할은 칸째 빼요
+  const dates = monthDates(st, month), used = st.roles.filter(r => dates.some(d => needFor(st, d, r) > 0)), roles = used.length ? used : st.roles;
   return {
     title: T('{team} · {month} 배정표', { team: teamName(st), month: labelM(month) }),
     name: monthImageName(teamName(st), month),
     meta: gatherMeta(st),
-    roles: st.roles.map(r => r.name),
-    // open: 그날 필요한 인원(getSlots) 중 비어 있는 자리 수
-    rows: monthDates(st, month).map(d => ({ d, cells: st.roles.map(r => {
+    roles: roles.map(r => r.name),
+    // off: 그날 필요 없는 역할, open: 그날 필요한 인원(getSlots) 중 비어 있는 자리 수
+    rows: dates.map(d => ({ d, cells: roles.map(r => {
       const slots = getSlots(st, d, r), names = slots.filter(x => x.m != null && nameOfId(st, x.m) != null).map(x => ({ name: nameOfId(st, x.m), tmp: isTemp(st, x.m) }));
-      return { names, open: slots.length - names.length };
+      return { names, open: slots.length - names.length, off: !slots.length };
     }) }))
   };
 }
@@ -1563,7 +1662,7 @@ function openMonthView() {
     h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: T('날짜') }), t.roles.map(r => h('th', { scope: 'col' }, h('span', { class: 'mvc', text: r }))))),
     h('tbody', {}, t.rows.map(row => h('tr', {}, h('th', { scope: 'row' }, dateEl(row.d)),
       row.cells.map(c => h('td', { class: !c.names.length ? 'dash' : null }, c.names.map(x => h('span', { class: 'mvc' }, x.name, x.tmp ? h('span', { class: 'tag', text: T('임시') }) : null)),
-        c.names.length ? null : h('span', { class: 'none', text: '–' })))))));
+        c.names.length || c.off ? null : h('span', { class: 'none', text: '–' })))))));
   openDlg(T('한눈에 보기'), h('div', { class: 'mvbox' }, t.meta ? h('p', { class: 'hint mvmeta', text: t.meta }) : null, h('div', { class: 'mvwrap' }, table)), [
     h('button', { class: 'btn ghost', text: T('닫기'), onclick: closeDlg }),
     h('button', { class: 'btn fill', fk: 'mvsave', text: T('이미지로 저장'), onclick: e => saveMonthImage(t, e.currentTarget) })]);
@@ -1599,7 +1698,7 @@ function drawMonthImage(t) {
   const body = t.rows.map(row => row.cells.map(cell => {
     const out = cell.names.flatMap(x => lines(x.tmp ? x.name + ' (' + T('임시') + ')' : x.name, BF)).map(s => ({ s }));
     // 비어 있는 칸은 '빈자리 N' 대신 가운데 '–' 하나로 보여 줘요
-    return out.length ? out : [{ s: '–', muted: true }];
+    return out.length ? out : cell.off ? [] : [{ s: '–', muted: true }];
   }));
   const dateW = row => width(labelD(row.d), DF) + 6 + width(DOW[dowOf(row.d)], SF) + 12;
   const cols = [Math.ceil(Math.max(width(T('날짜'), HF), ...t.rows.map(dateW))) + CX * 2];
@@ -1827,22 +1926,24 @@ function viewOff() {
       h('button', { class: 'btn ghost sm', fk: 'hand', 'aria-expanded': ui.handOpen ? 'true' : 'false', 'aria-label': T('{name} 설정', { name: T('팀장이 직접 고치기') }), onclick: () => { ui.handOpen = !ui.handOpen; render(); } }, h('span', { text: T('설정') }), icon('chev', 'sm'))),
     h('p', { class: 'hint', text: T('링크를 못 여는 분이 있거나 답을 고쳐야 할 때 써요.') }), ui.handOpen ? inner : null));
 
-  // 4. per date
-  if (dates.length) {
-    const box = h('div');
-    dates.forEach(d => {
-      const out = st.members.filter(m => isOff(st, m.id, d));
-      const names = h('div', { class: 'names' });
-      out.forEach(m => {
-        const planned = membersOnDate(st, d).has(m.id);
-        names.append(h('span', { class: 'w' }, m.name, planned ? h('span', { class: 'warn' }, icon('warn', 'sm'), h('span', { text: T('배정표에 들어 있어요') })) : null));
-      });
-      box.append(h('div', { class: 'sumrow' }, h('div', { class: 'd' }, dateEl(d)),
-        out.length ? names : h('div', { class: 'w none', text: T('못 하는 사람이 없어요') })));
-    });
-    root.append(h('section', { class: 'sec' }, h('h2', { text: T('날짜별로 못 하는 사람') }), box));
-  }
+  // 4. per date: 화면에는 이름만 버튼으로 두고, 누르면 아래에서 올라오는 시트로 보여요
+  if (dates.length) root.append(h('section', { class: 'sec' }, h('button', { class: 'linkrow offbtn', fk: 'offdays', 'aria-haspopup': 'dialog', onclick: openOffDays }, h('span', { class: 'lt', text: T('날짜별로 못 하는 사람') }), icon('right', 'sm'))));
   return root;
+}
+function openOffDays() {
+  const st = state, dates = monthDates(st, st.month);
+  const box = h('div');
+  dates.forEach(d => {
+    const out = st.members.filter(m => isOff(st, m.id, d));
+    const names = h('div', { class: 'names' });
+    out.forEach(m => {
+      const planned = membersOnDate(st, d).has(m.id);
+      names.append(h('span', { class: 'w' }, m.name, planned ? h('span', { class: 'warn' }, icon('warn', 'sm'), h('span', { text: T('배정표에 들어 있어요') })) : null));
+    });
+    box.append(h('div', { class: 'sumrow' }, h('div', { class: 'd' }, dateEl(d)),
+      out.length ? names : h('div', { class: 'w none', text: T('못 하는 사람이 없어요') })));
+  });
+  openSheet(T('날짜별로 못 하는 사람'), box);
 }
 
 /* ---------- 팀 ---------- */
@@ -1947,6 +2048,7 @@ window.__appBack = () => {
   if (locked) return true;
   if (tourEl) { const xb = tourEl.querySelector('.tour-x'); if (xb) xb.click(); return true; }
   if (dlg.open) { closeDlg(); return true; }
+  if (ui.tmenu) { closeTeamMenu(); return true; }
   if (drag) { endDrag(false); return true; }
   if (ui.tab === 'people' && ui.reorder) { setReorder(false); return true; }
   if (ui.nt) { leaveNew(() => { render(); window.scrollTo(0, 0); }); return true; }
@@ -2895,6 +2997,14 @@ function changedPeople(month, st) {
   return out;
 }
 const isChanged = (month, st) => { st = st || state; const pub = st.published[month]; return !!pub && JSON.stringify(pub.assignments) !== JSON.stringify(buildAssignments(month, st)); };
+// 공유한 뒤에 고친 게 있는지: 배정은 그대로 견주고, 날짜·팀원·역할·못 하는 날·시간·장소·마감은 공유할 때 적어 둔 값과 견줘요
+function shareSig(st, month) {
+  const dates = monthDates(st, month);
+  return hash(JSON.stringify([dates, st.time, st.place, st.deadline[month] || '',
+    st.roles.map(r => [r.id, r.name, dates.map(d => needFor(st, d, r))]),
+    st.members.map(m => [m.id, m.name, isAnswered(st, m.id, month), dates.filter(d => isOff(st, m.id, d))])]));
+}
+const editedSince = (month, st) => { st = st || state; const pub = st.published[month]; return !!pub && (isChanged(month, st) || (!!pub.sig && pub.sig !== shareSig(st, month))); };
 function conflictCount(month, st) {
   st = st || state;
   let n = 0;
@@ -2933,13 +3043,14 @@ function shareResult() {
     askPublish(doCreateConfirmed); return;
   }
   if (p.status === 'confirmed' && st.published[month] && !isChanged(month)) {
+    const sg = shareSig(st, month); if (st.published[month].sig !== sg) { st.published[month].sig = sg; save(); render(); }   // 다시 공유하면 지금 상태가 새 기준이에요
     shareDialog(T('배정결과 공유'), pubIntro(), publishedText(month, false), undefined, 'result'); return;
   }
   askPublish();
 }
 async function doCreateConfirmed() {
   const st = state, month = st.month, id = randomAlnum(24);
-  st.polls[month] = { id, status: 'confirmed' }; st.published[month] = { assignments: buildAssignments(month), at: Date.now() };
+  st.polls[month] = { id, status: 'confirmed' }; st.published[month] = { assignments: buildAssignments(month), at: Date.now(), sig: shareSig(st, month) };
   const doc = buildPollDoc(month, st);
   live.busy = true; render();
   let made = false;
@@ -2960,7 +3071,7 @@ async function doPublish(again, title) {
   const people = again ? changedPeople(month) : [];
   const assignments = buildAssignments(month);
   const old = { status: p.status, pub: st.published[month] };
-  p.status = 'confirmed'; st.published[month] = { assignments, at: Date.now() };
+  p.status = 'confirmed'; st.published[month] = { assignments, at: Date.now(), sig: shareSig(st, month) };
   const doc = buildPollDoc(month, st);
   live.busy = true; render();
   try {
@@ -3058,12 +3169,13 @@ async function approveSwap(month, s) {
     return;
   }
   const change = t => {
+    const clean = !editedSince(month, t);   // 대타 승인은 '수정'으로 치지 않아요
     const r = t.roles.find(x => x.id === role.id), slots = ensureSlots(t, s.date, r);
     slots[idx] = { m: s.to, lock: true };
     // 못 하게 됐다고 한 사람은 그날 '못 하는 날'로 적어요: 같은 날 다른 대타 후보나 자동 배정에 다시 들어가지 않게
     if (t.members.some(m => m.id === s.from) && !isOff(t, s.from, s.date)) t.off[s.from] = (t.off[s.from] || []).concat(s.date).sort();
     const cur = t.published[month].assignments;
-    t.published[month] = { assignments: Object.assign({}, cur, { [s.date]: cur[s.date].map((a, i) => (i === at ? { role: s.role, memberId: s.to, name } : a)) }), at: Date.now() };
+    t.published[month] = { assignments: Object.assign({}, cur, { [s.date]: cur[s.date].map((a, i) => (i === at ? { role: s.role, memberId: s.to, name } : a)) }), at: Date.now(), sig: clean ? shareSig(t, month) : t.published[month].sig };
   };
   const next = JSON.parse(JSON.stringify(st)); change(next);
   const doc = buildPollDoc(month, next);
@@ -3324,7 +3436,7 @@ function openPinSetup(title, onDone) {
       writeLock(lockRec); closeDlg(); onDone();
     }
   });
-  openDlg(title, h('div', { class: 'padwrap' }, sub, pad.el), [h('button', { class: 'btn ghost', fk: 'pincancel', text: T('취소'), onclick: closeDlg })]);
+  openDlg(title, h('div', { class: 'padwrap' }, icon('lock', 'big'), sub, pad.el), [h('button', { class: 'btn ghost', fk: 'pincancel', text: T('취소'), onclick: closeDlg })], 'full');
   pad.focus();
 }
 // 지금 비밀번호를 확인해요
@@ -3337,7 +3449,7 @@ function askPin(title, subText, onOk) {
       if (r.wait) pad.lockout(r.wait); else pad.msg(wrongText(r));
     }
   });
-  openDlg(title, h('div', { class: 'padwrap' }, h('p', { class: 'hint', text: subText }), pad.el), [h('button', { class: 'btn ghost', fk: 'pincancel', text: T('취소'), onclick: closeDlg })]);
+  openDlg(title, h('div', { class: 'padwrap' }, icon('lock', 'big'), h('p', { class: 'hint', text: subText }), pad.el), [h('button', { class: 'btn ghost', fk: 'pincancel', text: T('취소'), onclick: closeDlg })], 'full');
   if (lockRec.until > Date.now()) pad.lockout(lockRec.until - Date.now());
   pad.focus();
 }
@@ -3386,7 +3498,7 @@ function lockView() {
 let lockPad = null;
 function showLock() {
   if (!lockOn() || locked) return;
-  locked = true; closeDlg();
+  locked = true; closeDlg(true);
   ensureLockDlg().replaceChildren(lockView());
   if (!lockDlg.open) lockDlg.showModal();
   document.documentElement.classList.remove('veil');
@@ -3588,7 +3700,7 @@ function linkSection() {
   const open = pollOpenNow(month), n = live.counts[p.id];
   // 팀원이 모두 답했으면 '답 받는 중이에요.'는 보여 주지 않아요
   const allIn = st.members.length > 0 && st.members.every(m => isAnswered(st, m.id, month));
-  const state1 = p.status === 'confirmed' ? T('배정 결과를 공유했어요. 더 이상 답을 받지 않아요.') : open ? (allIn ? '' : T('답 받는 중이에요.')) : T('마감돼서 더 이상 답을 받지 않아요.');
+  const state1 = p.status === 'confirmed' ? (editedSince(month) ? '' : T('배정 결과를 공유했어요. 더 이상 답을 받지 않아요.')) : open ? (allIn ? '' : T('답 받는 중이에요.')) : T('마감돼서 더 이상 답을 받지 않아요.');
   // DOM append는 null을 글자 'null'로 넣어서, 문구가 없으면 아예 빼고 넣어요
   if (state1) sec.append(h('p', { style: 'margin-top:8px', role: 'status', text: state1 }));
   sec.append(...countLines());
@@ -3611,6 +3723,8 @@ function planPollBar() {
   if (cc) wrap.append(h('p', { class: 'note attn', role: 'status', text: T('못 하는 날과 겹치는 자리가 {n}곳 있어요. 안 되는 사람을 눌러 직접 바꿔 주세요.', { n: cc }) }));
   if (!p || p.status !== 'confirmed') return wrap;
   const ch = isChanged(month);
+  // 공유한 뒤에 고친 게 있으면 '공유했어요'는 보여 주지 않아요
+  if (!ch && editedSince(month)) return wrap;
   wrap.append(h('section', { class: 'card' },
     h('h3', { text: ch ? T('공유한 배정과 달라요') : T('배정 결과를 공유했어요.') }),
     // 바뀐 사람 문구는 예전처럼 제목 바로 아래, 버튼은 그 첫 줄과 가운데를 맞춰요
@@ -3973,7 +4087,8 @@ function endDrag(drop) {
 }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.defaultPrevented || dlg.open || tourEl || locked) return;
-  if (drag) { e.preventDefault(); endDrag(false); }
+  if (ui.tmenu) { e.preventDefault(); closeTeamMenu(); }
+  else if (drag) { e.preventDefault(); endDrag(false); }
   else if (ui.tab === 'people' && ui.reorder) { e.preventDefault(); setReorder(false); }
 });
 // 새 팀원 표시는 들어온 달 동안만 보여요 (달이 바뀌면 사라져요)

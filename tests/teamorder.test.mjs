@@ -94,8 +94,8 @@ async function setup(opts) {
   for (const tab of [0, 1]) {
     await nav(p, tab);
     await p.locator('.tsw').click();
-    ok((await p.locator('dialog[open] .cand .nm').allInnerTexts()).map(x => x.trim()).join() === '라팀,가팀,다팀,나팀' && await p.locator('dialog[open] .cand').first().locator('.pinmark').count() === 1 && await p.locator('dialog[open] .pinmark').count() === 1, 'picker order and pin, tab ' + tab);
-    await p.locator('dialog[open] .cand', { hasText: '라팀' }).click();
+    ok((await p.locator('.topt .nm').allInnerTexts()).map(x => x.trim()).join() === '라팀,가팀,다팀,나팀' && await p.locator('.topt').first().locator('.pinmark').count() === 1 && await p.locator('.tdrop .pinmark').count() === 1, 'picker order and pin, tab ' + tab);
+    await p.locator('.topt', { hasText: '라팀' }).click();
     ok(await p.locator('.tsw .pinmark').count() === 1, 'picker button shows pin, tab ' + tab);
   }
 

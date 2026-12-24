@@ -122,7 +122,7 @@ for (const scheme of ['light', 'dark']) {
   const p = await month({ w: 320, h: 640, colorScheme: scheme }, 'x');
   await fk(p, 'monthview').click(); await p.waitForSelector('dialog[open]');
   const first = await p.locator('.mvtable tbody tr').first().locator('td').allInnerTexts();
-  ok(first[1].split('\n').join() === '이도윤' && first[2] === '–' && first[4] === '–' && !first.join().includes('빈자리'), scheme + ': empty cells show a centred –', first);
+  ok(first[1].split('\n').join() === '이도윤' && first[2] === '–' && first[4] === '' && !first.join().includes('빈자리'), scheme + ': an empty slot shows –, a role not needed that day is blank', first);
   ok(await p.evaluate(() => [...document.querySelectorAll('.mvtable td, .mvtable th')].every(x => getComputedStyle(x).textAlign === 'center' && getComputedStyle(x).verticalAlign === 'middle')), scheme + ': every cell is centred');
   await p.screenshot({ path: '/tmp/fix2-dialog-' + scheme + '.png' });
   const r = await p.evaluate(() => {
