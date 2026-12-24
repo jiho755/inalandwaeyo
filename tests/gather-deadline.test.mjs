@@ -47,8 +47,8 @@ async function leader(opts = {}) {
   ok((await sheetOpen(p)) && (await p.locator('#tStart').count()) === 1, 'stays open while editing');
   await p.locator('button[data-fk="wd:3"]').click();
   ok((await p.locator('#gsum').innerText()).startsWith('매주 일요일, 수요일 · 09:00–12:00'), 'weekday change updates summary');
-  { let r; for (let i = 0; i < 10; i++) { r = await p.locator('button[data-fk=tclear]').evaluate(b => { const a = b.getBoundingClientRect(), q = b.parentElement.getBoundingClientRect(); return { gap: q.right - a.right, narrow: a.width < q.width * 0.8, text: b.textContent }; }); if (r.gap < 2 && r.narrow) break; await p.waitForTimeout(150); }
-    ok(r.gap < 2 && r.narrow && r.text === '시간 초기화', '시간 초기화 is right-aligned'); }
+  { let r; for (let i = 0; i < 10; i++) { r = await p.locator('button[data-fk=tclear]').evaluate(b => { const a = b.firstElementChild.getBoundingClientRect(), e = document.getElementById('tEnd').getBoundingClientRect(); return { gap: Math.abs(e.right - a.right), over: e.top - a.bottom, narrow: a.width < e.width * 0.8, text: b.textContent, tap: b.offsetHeight }; }); if (r.gap < 2 && r.narrow) break; await p.waitForTimeout(150); }
+    ok(r.gap < 2 && r.narrow && r.over >= 0 && r.over < 10 && r.tap >= 44 && r.text === '초기화', '초기화 sits right above the end time, right-aligned', r); }
   await p.locator('button[data-fk="wd:3"]').click(); await p.locator('button[data-fk=tclear]').click();
   await p.locator('#place').fill(''); await p.locator('#place').blur();
   ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 시간과 장소 없음', 'cleared again');

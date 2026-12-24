@@ -201,7 +201,7 @@ await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), rootBeforeAdd);
   await p.locator('#ntRole').fill(''); await p.locator('button[data-fk=ntaddmember]').click();
   ok((await p.locator('#ntMemberErr').innerText()).includes('이름을 먼저') && (await below(p, '#ntMember', '#ntMemberErr')), 'member empty (new team): inline');
   await sleep(1800); await p.screenshot({ path: SHOT + 'inline-error-360-light.png' });
-  await p.fill('#ntName', '시험팀'); await p.locator('button[data-fk=ntcreate]').click(); await p.waitForSelector('#newMember');
+  await p.fill('#ntName', '시험팀'); await p.locator('button[data-fk=ntcreate]').click(); await p.waitForSelector('#newMember'); await p.evaluate(() => window.__rota.useWeekdays([0]));
   // 팀 화면
   await p.locator('button[data-fk=addmember]').click();
   ok((await p.locator('#newMemberErr').innerText()).includes('이름을 먼저') && (await p.locator('#newMember').getAttribute('aria-describedby')) === 'newMemberErr' && (await below(p, '#newMember', '#newMemberErr')), 'member empty (team screen): inline');
@@ -354,11 +354,11 @@ await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), rootBeforeAdd);
   await tab(p, '팀 관리'); await p.locator('button[data-fk=teamadd]').click();
   await p.fill('#ntName', '순서팀'); await p.fill('#ntRole', '진행'); await p.locator('#ntRole').press('Enter'); await p.fill('#ntRole', '건반'); await p.locator('#ntRole').press('Enter');
   const o1 = await p.evaluate(() => { const c = document.querySelector('#ntRoleChips'), i = document.querySelector('#ntRole'); return { chips: c.querySelectorAll('.chip').length, before: !!(c.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING), cy: c.getBoundingClientRect().bottom, iy: i.getBoundingClientRect().top }; });
-  ok(o1.chips === 2 && o1.before && o1.cy <= o1.iy, 'new-team screen: added role chips first, input row below', o1);
+  ok(o1.chips === 2 && !o1.before && o1.cy > o1.iy, 'new-team screen: input row first, added role badges below', o1);
   await p.screenshot({ path: SHOT + 'roles-new-team-360-light.png' });
   await p.locator('button[data-fk=ntcreate]').click(); await p.waitForSelector('#newRole');
   const o2 = await p.evaluate(() => { const c = document.querySelector('.rolechips'), i = document.querySelector('#newRole'); return { chips: c.querySelectorAll('.chip').length, before: !!(c.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING), cy: c.getBoundingClientRect().bottom, iy: i.getBoundingClientRect().top }; });
-  ok(o2.chips === 2 && o2.before && o2.cy <= o2.iy, 'team screen: role chips first, input row below', o2);
+  ok(o2.chips === 2 && !o2.before && o2.cy > o2.iy, 'team screen: input row first, role badges below', o2);
   await sleep(1800); await p.screenshot({ path: SHOT + 'roles-team-360-light.png' });
 }
 await browser.close(); srv.close(); process.exit(summary() ? 1 : 0);

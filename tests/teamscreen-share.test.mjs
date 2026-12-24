@@ -67,10 +67,10 @@ for (const w of [320, 360]) {
   ok((await p.evaluate(() => localStorage.getItem('rota.v1'))) === before && (await root(p)).teams.length === 2, 'nothing saved before 팀 만들기');
   // leaving with content asks once
   await tab(p, '배정표');
-  ok((await dlgText(p)).includes('만들던 팀을 버릴까요?'), 'leaving by tab asks to discard');
+  ok((await dlgText(p)).includes('만들던 팀을 삭제할까요?'), 'leaving by tab asks to discard');
   await p.locator('dialog[open] button[data-fk=nt-keep]').click();
   ok((await p.locator('#ntName').inputValue()) === '신규팀' && (await p.locator('.rolechips:not(#ntRoleChips) .chip').count()) === 3 && (await p.locator('#ntRoleChips .chip').count()) === 2, 'keep writing keeps the draft');
-  await p.locator('button[data-fk=ntback]').click(); ok((await dlgText(p)).includes('만들던 팀을 버릴까요?'), 'back link asks too'); await p.locator('dialog[open] button[data-fk=nt-keep]').click();
+  await p.locator('button[data-fk=ntback]').click(); ok((await dlgText(p)).includes('만들던 팀을 삭제할까요?'), 'back link asks too'); await p.locator('dialog[open] button[data-fk=nt-keep]').click();
   // create
   await p.locator('button[data-fk=ntcreate]').click();
   const r1 = await root(p), nt = r1.teams.find(x => x.team === '신규팀');

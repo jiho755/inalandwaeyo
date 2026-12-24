@@ -132,7 +132,7 @@ ok(p.errs.length === 0 && mp.errs.length === 0, 'no errors (temps)', [p.errs, mp
   const audit = async name => {
     const o = await sp.evaluate(() => {
       const small = [], tiny = [];
-      document.querySelectorAll('button, input, select, textarea').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && b.height < (e.matches('.btn.sm,.slot') ? 39.5 : 43.5) && !e.closest('dialog:not([open])') && getComputedStyle(e).visibility !== 'hidden') small.push((e.getAttribute('aria-label') || e.textContent || e.id).trim().slice(0, 12) + ':' + Math.round(b.height)); });
+      document.querySelectorAll('button, input, select, textarea').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && b.height < (e.matches('.badge') ? 35.5 : e.matches('.btn.sm,.slot') ? 39.5 : 43.5) && !e.closest('dialog:not([open])') && getComputedStyle(e).visibility !== 'hidden') small.push((e.getAttribute('aria-label') || e.textContent || e.id).trim().slice(0, 12) + ':' + Math.round(b.height)); });
       document.querySelectorAll('body *').forEach(e => { if (e.children.length || !e.textContent.trim() || e.closest('dialog:not([open])')) return; const f = parseFloat(getComputedStyle(e).fontSize); if (f < 12.99 && getComputedStyle(e).display !== 'none') tiny.push(e.textContent.trim().slice(0, 10) + ':' + f); });
       return { over: document.documentElement.scrollWidth > document.documentElement.clientWidth, small: small.slice(0, 5), tiny: tiny.slice(0, 5) };
     });

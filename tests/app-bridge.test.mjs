@@ -114,7 +114,7 @@ for (const [code, text] of [['cancelled', '로그인을 취소했어요'], ['no-
   const add = p.locator('button[data-fk=teamadd]').first(); await add.click(); await p.waitForSelector('#ntName');
   ok((await back()) === true && (await p.locator('#ntName').count()) === 0, 'empty draft -> back to team list without asking');
   await add.click(); await p.waitForSelector('#ntName'); await p.fill('#ntName', '새팀');
-  ok((await back()) === true && (await dlgText(p)).includes('만들던 팀을 버릴까요?') && (await p.locator('#ntName').count()) === 1, 'dirty draft -> discard question');
+  ok((await back()) === true && (await dlgText(p)).includes('만들던 팀을 삭제할까요?') && (await p.locator('#ntName').count()) === 1, 'dirty draft -> discard question');
   ok((await back()) === true && (await p.locator('dialog[open]').count()) === 0 && (await p.locator('#ntName').count()) === 1, 'back closes the question, draft stays');
   await add.click().catch(() => {});
   ok(p.errs.length === 0, 'no errors (back)', p.errs);

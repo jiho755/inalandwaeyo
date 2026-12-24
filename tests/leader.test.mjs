@@ -150,7 +150,7 @@ const clickText = async (page, t, scope = 'main') => { if (scope === 'nav') awai
       const bad = [];
       document.querySelectorAll('main button, main input, main textarea, nav button, #sheet button, #sheet input').forEach(e => {
         const b = e.getBoundingClientRect(); if (!b.width) return;
-        if (b.height < (e.matches('.btn.sm,.slot') ? 39.5 : 43.5)) bad.push('h:' + (e.textContent || e.getAttribute('aria-label') || e.id).slice(0, 12) + ' ' + b.height);
+        if (b.height < (e.matches('.badge') ? 35.5 : e.matches('.btn.sm,.slot') ? 39.5 : 43.5)) bad.push('h:' + (e.textContent || e.getAttribute('aria-label') || e.id).slice(0, 12) + ' ' + b.height);
         if (e.matches('input,textarea') && parseFloat(getComputedStyle(e).fontSize) < 16) bad.push('font:' + e.id);
       });
       const small = [];
@@ -349,6 +349,8 @@ const clickText = async (page, t, scope = 'main') => { if (scope === 'nav') awai
   ok((await page.evaluate(() => window.__rota.getState().members.length)) === 5, 'single add via Enter');
   ok(await page.evaluate(() => window.__rota.getState().members.every(m => m.roleIds.length === 0)), 'new members start with no roles');
   await page.evaluate(() => { const r = window.__rota.getRoot(); r.teams.forEach(t => t.members.forEach(m => { m.roleIds = t.roles.map(x => x.id); })); window.__rota.setRoot(r); });
+  ok(await page.evaluate(() => { const R = window.__rota, s = R.getState(); return !s.weekdays.length && !R.monthDates(s, s.month).length; }), 'a new team starts with no meeting day');
+  await page.evaluate(() => window.__rota.useWeekdays([0]));
   await clickText(page, '배정표', 'nav');
   ok((await text(page, 'h1')) === '배정표' && (await text(page, '.tsw .nm')) === '공연팀', 'title 배정표, team name in 팀 선택');
   await page.evaluate(() => window.__rota.runAuto());

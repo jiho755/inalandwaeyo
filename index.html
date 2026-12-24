@@ -223,7 +223,21 @@ textarea{ min-height:6rem; resize:vertical; }
 .item{ padding:0.75rem 0; border-top:1px solid var(--line); }
 .item:first-of-type{ border-top:0; }
 .rolechips{ display:flex; flex-wrap:wrap; gap:0.375rem; margin-top:0.5rem; }
-.empty-state{ padding:1.75rem 0.5rem; text-align:center; color:var(--muted); }
+/* 배정표: 정한 날짜가 없으면 달력 아래 남는 자리 한가운데에 안내를, 공유 상태와 공유 버튼은 화면 맨 아래에 둬요 */
+.empty-mid{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0.5rem; text-align:center; color:var(--muted); }
+.empty-mid p + p{ margin-top:0.625rem; }
+.planbot{ margin-top:auto; padding-top:1rem; }
+.planbot > .btn{ width:100%; margin-top:0.75rem; }
+/* 칸 이름 줄: 오른쪽 끝에 작은 '초기화' 버튼 */
+.fldrow{ display:flex; align-items:flex-end; justify-content:space-between; gap:0.5rem; min-height:max(28px,1.75rem); margin-bottom:0.25rem; }
+.fldrow > .fld{ margin:0; min-width:0; }
+.mini{ flex:none; margin:-8px -6px; padding:8px 6px; border:0; background:none; font:inherit; cursor:pointer; }   /* 보이는 크기는 28px, 누르는 곳은 44px */
+.mini > span{ display:flex; align-items:center; min-height:max(28px,1.75rem); padding:0 0.625rem; border:1px solid var(--line); border-radius:0.5rem; background:var(--surface); color:var(--plum); font-size:max(13px,0.8125rem); font-weight:500; }
+.mini:active > span{ background:var(--plum-soft); }
+.mini.off{ visibility:hidden; }
+/* 역할·이름 뱃지 */
+.chip.sm.badge{ display:inline-flex; align-items:center; gap:0.375rem; min-height:max(36px,2.25rem); line-height:1.2; }
+.chip.sm.badge svg{ flex:none; display:block; margin:0; }
 /* 팀원·역할이 없을 때: 문구는 화면 가운데, 버튼은 아래 */
 .fillv{ display:flex; flex-direction:column; min-height:calc(100dvh - max(44px,3.75rem) - env(safe-area-inset-bottom) - 3rem); }
 .empty-full{ flex:1; display:flex; flex-direction:column; justify-content:flex-end; }
@@ -471,9 +485,13 @@ html.sheeton{ overflow:hidden; }
 dialog.full{ position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; max-width:none; max-height:none; margin:0; border:0; border-radius:0; background:var(--bg); box-shadow:none; }
 dialog.full::backdrop{ background:var(--bg); }
 dialog.full .dlg-in{ height:100%; max-height:none; max-width:26rem; margin:0 auto; padding:calc(1.25rem + env(safe-area-inset-top)) 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); }
-dialog.full .dlg-in > h2{ font-size:1.375rem; text-align:center; }
-dialog.full .dlg-scroll{ display:flex; flex-direction:column; } dialog.full .dlg-scroll > .padwrap{ margin:auto 0; }
+/* 자물쇠 위쪽 남는 자리의 가운데에 제목, 아래쪽 남는 자리의 맨 아래에 취소. 숫자 버튼 셋의 너비는 취소 버튼과 같아요 */
+dialog.full .dlg-in > h2{ flex:1 1 auto; display:flex; align-items:center; justify-content:center; font-size:1.5rem; text-align:center; }
+dialog.full .dlg-mid{ flex:0 1 auto; }
+dialog.full .dlg-in > .dlg-acts{ flex:1 1 auto; align-items:flex-end; align-content:flex-end; margin-top:0; }
 dialog.full .dlg-acts .btn{ flex:1; }
+dialog.full .pad{ max-width:none; }
+html.pin[data-font]{ font-size:100%; }   /* 이 화면은 설정의 글자 크기를 따르지 않아요 */
 dialog.full svg.big{ width:2.5rem; height:2.5rem; color:var(--plum); }
 dialog#lockdlg{ position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; max-width:none; max-height:none; margin:0; border:0; border-radius:0; background:var(--bg); box-shadow:none; overflow-y:auto; }
 dialog#lockdlg::backdrop{ background:var(--bg); }
@@ -500,7 +518,7 @@ html.veil body > .app, html.veil #dlg, html.veil #sheet, html.veil #shdim, html.
 .stepline{ display:flex; gap:0.5rem; align-items:flex-start; padding:0.25rem 0; }
 .stepline .st{ flex:none; width:1.25rem; text-align:center; }
 /* 한눈에 보기: 한 달 배정표. 역할이 많으면 표만 옆으로 넘기고 날짜 칸은 붙어 있어요 */
-.mvrow{ display:flex; justify-content:flex-end; margin-top:-0.25rem; }
+.mvrow{ display:flex; justify-content:flex-end; margin-top:0.5rem; }
 .dlg-scroll.mv{ display:flex; flex-direction:column; overflow:hidden; }
 .mvwrap{ flex:0 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; border:1px solid var(--line); border-radius:0.75rem; }
 .mvtable{ border-collapse:separate; border-spacing:0; min-width:100%; font-size:max(13px,0.875rem); }
@@ -635,6 +653,14 @@ function setWeekdays(st, month, days) {
   const keep = all.filter(e => { const k = e.days.slice().sort().join(); if (k === prev) return false; prev = k; return true; });
   if (keep.length) st.wdFrom = keep; else delete st.wdFrom;
 }
+// 이 달에 그 요일로 모이는지. 그 요일 날짜를 하나하나 다 뺐으면 고르지 않은 것으로 봐요 (요일은 켜져 있는데 달력에는 없는 일이 없게)
+const weekdayOn = (st, month, i) => weekdaysFor(st, month).includes(i) && monthDates(st, month).some(d => dowOf(d) === i);
+function toggleWeekday(st, month, i) {
+  const w = weekdaysFor(st, month);
+  if (weekdayOn(st, month, i)) { setWeekdays(st, month, w.filter(x => x !== i)); return; }
+  if (!w.includes(i)) setWeekdays(st, month, w.concat(i));
+  if (st.removed[month]) st.removed[month] = st.removed[month].filter(d => dowOf(d) !== i);   // 다시 켜면 빼 두었던 날도 돌아와요
+}
 function monthDates(st, month) {
   const p = parseM(month), set = new Set(), wd = weekdaysFor(st, month);
   for (let d = 1; d <= daysIn(p.y, p.m); d++) if (wd.includes(new Date(p.y, p.m - 1, d).getDay())) set.add(ymd(p.y, p.m, d));
@@ -649,7 +675,7 @@ let uidn = 0;
 const uid = p => p + Date.now().toString(36) + (uidn++).toString(36) + Math.floor(Math.random() * 1296).toString(36);
 
 function emptyState() {
-  return { id: '', team: '', roles: [], members: [], gone: [], temps: [], weekdays: [0], extra: {}, removed: {}, off: {}, answered: {}, deadline: {}, needBy: {}, time: null, place: '', gatherSet: false, polls: {}, seen: {}, answerInfo: {}, pending: {}, published: {}, plan: {}, month: nextMonthNow(), sample: false };
+  return { id: '', team: '', roles: [], members: [], gone: [], temps: [], weekdays: [], extra: {}, removed: {}, off: {}, answered: {}, deadline: {}, needBy: {}, time: null, place: '', gatherSet: false, polls: {}, seen: {}, answerInfo: {}, pending: {}, published: {}, plan: {}, month: nextMonthNow(), sample: false };
 }
 function newTeam(name) { const t = emptyState(); t.id = uid('t'); t.team = name || ''; return t; }
 
@@ -1255,11 +1281,20 @@ function openDlg(title, body, acts, cls) {
   const sc = h('div', { class: 'dlg-scroll' }, body), { bar, paint } = fadeBar(sc, body, 'dlg-bar');
   dlg.replaceChildren(h('div', { class: 'dlg-in' }, h('h2', { id: 'dlgTitle', tabindex: '-1', autofocus: true, text: title }), h('div', { class: 'dlg-mid' }, sc, bar), acts ? h('div', { class: 'dlg-acts' }, acts) : null));
   if (!dlg.open) dlg.showModal();
-  sc.scrollTop = keep; paint();
+  pinFont(); sc.scrollTop = keep; paint();
+}
+// 비밀번호 화면(full)이 떠 있는 동안만 글자 크기 설정을 잠시 꺼요. 뒤 화면의 스크롤 자리는 지켜요
+let pinY = 0;
+function pinFont() {
+  const on = dlg.open && dlg.classList.contains('full'), r = document.documentElement;
+  if (on === r.classList.contains('pin')) return;
+  if (on) pinY = window.scrollY;
+  r.classList.toggle('pin', on);
+  if (!on) window.scrollTo(0, pinY);
 }
 function closeDlg() {
   if (!dlg.open || del.busy) return;
-  dlg.close();
+  dlg.close(); pinFont();
 }
 /* ---------- 아래에서 올라오는 시트 ----------
    내용 높이만큼(많으면 max까지) 열려요. 위쪽 막대를 끌어 올리면 화면 가득, 내리면 처음 높이로, 더 내리면 닫혀요.
@@ -1379,6 +1414,7 @@ if (window.visualViewport) ['resize', 'scroll'].forEach(t => window.visualViewpo
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitSheet());
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 dlg.addEventListener('close', () => {
+  pinFont();
   requestAnimationFrame(() => {
     if (dlgFk && (!document.activeElement || document.activeElement === document.body)) {
       const el = byFk(dlgFk);
@@ -1924,8 +1960,6 @@ function viewPlan() {
   if (activeSwaps(st, st.month).length) mid.append(swapCard(st));
   const swaps = activeSwaps(st, st.month).filter(s => slotKept(st, s));
   const sel = sheetOn('day') ? ui.pday : null;   // 지금 아래에 펼쳐 둔 날
-  if (dates.length) mid.append(h('div', { class: 'mvrow' }, h('button', { class: 'btn ghost sm', fk: 'monthview', text: T('한눈에 보기'), onclick: openMonthView })));
-  if (!dates.length) mid.append(h('div', { class: 'empty-state' }, h('p', {}, T('이 달에는 정한 날짜가 없어요.'), h('br'), T('일정 취합 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해 주세요.'))));
   {
     mid.append(calGrid(st.month, d => {
       const n = +d.slice(8);
@@ -1941,13 +1975,17 @@ function viewPlan() {
       return h('button', { class: calCls(d) + (sw ? ' swap' : ''), fk: 'cal:' + d, 'aria-pressed': d === sel ? 'true' : 'false', 'aria-haspopup': 'dialog', 'aria-label': lab + (sw ? T(', 대타 요청 있음') : ''), onclick: () => openDay(d) },
         h('span', { class: 'n', text: n }), h('span', { class: 's' + (bad ? ' vac' : '') }, txt, k.total && k.con ? h('span', { class: 'x', text: '!' }) : null));
     }));
+    if (dates.length) mid.append(h('div', { class: 'mvrow' }, h('button', { class: 'btn ghost sm', fk: 'monthview', text: T('한눈에 보기'), onclick: openMonthView })));
     mid.append(planNote());
+    if (!dates.length) mid.append(h('div', { class: 'empty-mid' }, h('p', { text: T('이 달에는 정한 날짜가 없어요.') }), h('p', { text: T('일정 취합 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해 주세요.') })));
   }
   // 배정결과 공유는 일정 취합에서 답을 하나라도 받았거나 이미 공유한 달에만 보여요
   const canShare = dates.length && (st.members.some(m => isAnswered(st, m.id, st.month)) || st.published[st.month] || (st.polls[st.month] && st.polls[st.month].status === 'confirmed'));
-  if (canShare) bot.push(h('button', { class: 'btn primary', style: 'margin-top:12px', fk: 'share', disabled: live.busy ? true : null, onclick: shareResult }, icon('share'), T('배정결과 공유')));
-  // 배정표는 달력과 날짜 카드를 넓게 쓰려고 화면 전체가 넘어가요. 버튼은 내용 끝에 붙어요
-  root.append(head[head.length - 1], ...mid.childNodes, ...bot, planPollBar());
+  if (canShare) bot.push(h('button', { class: 'btn primary', fk: 'share', disabled: live.busy ? true : null, onclick: shareResult }, icon('share'), T('배정결과 공유')));
+  // 공유 상태와 배정결과 공유 버튼은 화면 맨 아래에 둬요. 내용이 길면 화면 전체가 넘어가고 버튼은 내용 끝에 있어요
+  const bar = planPollBar(); if (bar.childNodes.length) bot.unshift(...bar.childNodes);
+  root.classList.add('fillv');
+  root.append(head[head.length - 1], ...mid.childNodes, ...(bot.length ? [h('div', { class: 'planbot' }, bot)] : []));
   return root;
 }
 
@@ -2002,7 +2040,7 @@ function viewOff() {
 
   // 직접 고치기, 날짜별로 못 하는 사람: 누르면 아래에서 올라와요
   const ansN = st.members.filter(m => isAnswered(st, m.id, st.month)).length, offN = st.members.filter(m => offCount(st, m.id, st.month)).length;
-  root.append(h('section', { class: 'sec' }, h('div', { class: 'slist offlist' },
+  root.append(h('section', { class: 'sec' }, h('h2', { text: T('받은 답 확인') }), h('div', { class: 'slist offlist' },
     srow(T('팀장이 직접 고치기'), T('{n}/{total}명 답함', { n: ansN, total: st.members.length }), { fk: 'hand', pop: true, onclick: openHand }),
     dates.length ? srow(T('날짜별로 못 하는 사람'), offN ? ppl(offN) : T('없음'), { fk: 'offdays', pop: true, onclick: openOffDays }) : null)));
   return root;
@@ -3665,7 +3703,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function gatherParts(st) {
-  const wd = weekdaysFor(st, st.month).slice().sort((x, y) => x - y), a = [];
+  const wd = weekdaysFor(st, st.month).filter(i => weekdayOn(st, st.month, i)).sort((x, y) => x - y), a = [];
   // 이 달에 요일 말고 따로 넣은 날(extra)·뺀 날(cut)도 함께 알려요
   const dates = monthDates(st, st.month), extra = dates.filter(d => !wd.includes(dowOf(d))).length, cut = (st.removed[st.month] || []).filter(d => wd.includes(dowOf(d))).length;
   let days = wd.length ? T('매주 {days}', { days: wd.map(dowLong).join(', ') }) : dates.length ? T('고른 날짜 {n}일', { n: dates.length }) : T('정해진 요일 없음');
@@ -3707,6 +3745,7 @@ function gatherBody() {
   const a = h('input', { type: 'time', id: 'tStart', value: st.time ? st.time.start : '', 'aria-label': T('시작 시간'), fk: 'tStart' });
   const b = h('input', { type: 'time', id: 'tEnd', value: st.time ? st.time.end : '', 'aria-label': T('끝나는 시간'), fk: 'tEnd' });
   const msg = errBox('tEnd');
+  const rs = resetBtn('tclear', T('시간 초기화'), [a, b], () => { clearFieldErr('tEnd'); if (state.time) commit(s => { s.time = null; s.gatherSet = true; }); });
   const upd = () => {
     const x = a.value, y = b.value;
     if (!x && !y) { if (state.time) commit(s => { s.time = null; s.gatherSet = true; }); clearFieldErr('tEnd'); return; }
@@ -3719,11 +3758,10 @@ function gatherBody() {
   const pl = h('input', { type: 'text', id: 'place', value: st.place || '', maxlength: '60', placeholder: T('예: 2층 회의실'), 'aria-label': T('장소'), fk: 'place' });
   pl.addEventListener('change', () => { const v = pl.value.trim().slice(0, 60); if (v !== state.place) commit(s => { s.place = v; s.gatherSet = true; }); });
   const wk = h('div', { class: 'wk', role: 'group', 'aria-label': T('정해진 요일') });
-  DOW.forEach((n, i) => wk.append(h('button', { class: 'chip', 'aria-pressed': weekdaysFor(st, st.month).includes(i) ? 'true' : 'false', fk: 'wd:' + i, text: n, 'aria-label': dowLong(i), onclick: () => commitSlots(s => { const w = weekdaysFor(s, s.month); setWeekdays(s, s.month, w.includes(i) ? w.filter(x => x !== i) : w.concat(i)); s.gatherSet = true; }) })));
+  DOW.forEach((n, i) => wk.append(h('button', { class: 'chip', 'aria-pressed': weekdayOn(st, st.month, i) ? 'true' : 'false', fk: 'wd:' + i, text: n, 'aria-label': dowLong(i), onclick: () => commitSlots(s => { toggleWeekday(s, s.month, i); s.gatherSet = true; }) })));
   return h('div', { id: 'gbody' }, h('p', { class: 'fld', style: 'font-weight:700', text: T('정해진 요일') }), h('p', { class: 'hint', text: T('고른 요일이 매주 모이는 날이 돼요.') + ' ' + T('이번 달부터 다시 바꿀 때까지 적용돼요.') }), wk, datePicker(st),
     h('p', { class: 'fld', style: 'margin-top:24px;font-weight:700', text: T('모이는 시간과 장소 (선택)') }),
-    h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tStart', text: T('시작') }), a), h('div', { class: 'grow' }, h('label', { class: 'fld', for: 'tEnd', text: T('끝') }), b)),
-    st.time ? h('button', { class: 'btn ghost sm', style: 'margin-top:8px;display:block;margin-left:auto', text: T('시간 초기화'), fk: 'tclear', onclick: () => commit(s => { s.time = null; s.gatherSet = true; }) }) : null,
+    h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, h('div', { class: 'fldrow' }, h('label', { class: 'fld', for: 'tStart', text: T('시작') })), a), h('div', { class: 'grow' }, h('div', { class: 'fldrow' }, h('label', { class: 'fld', for: 'tEnd', text: T('끝') }), rs), b)),
     msg, h('div', { style: 'margin-top:8px' }, h('label', { class: 'fld', for: 'place', text: T('장소') }), pl));
 }
 function pendingSection(pid) {
@@ -3756,6 +3794,14 @@ function pickMemberFor(pid, rid, r) {
     delete s.pending[pid][rid];
   }); } }, h('span', { class: 'nm', text: m.name }))));
   openDlg(T('기존 팀원 답으로 쓰기'), body, [h('button', { class: 'btn ghost', text: T('닫기'), onclick: closeDlg })]);
+}
+// 칸 바로 위 오른쪽 끝의 '초기화'. 칸에 값이 있을 때만 보여요
+function resetBtn(fk, label, els, clear) {
+  const b = h('button', { type: 'button', class: 'mini', fk, 'aria-label': label, onclick: () => { els.forEach(x => { x.value = x._base = ''; }); show(); clear(); } }, h('span', { text: T('초기화') }));
+  const show = () => b.classList.toggle('off', !els.some(x => x.value));
+  els.forEach(x => ['input', 'change'].forEach(t => x.addEventListener(t, show)));
+  show(); setTimeout(show, 0);   // 다시 그리며 되살린 값도 봐요
+  return b;
 }
 const DL_DEFAULT_TIME = '21:00';
 // 날짜와 시간을 한 묶음으로. 날짜를 고르면 시간은 오후 9시로 시작해요.
@@ -3793,16 +3839,17 @@ function linkSection() {
   });
   if (ferr.id === 'deadline' && ferr.text) { pk.di.setAttribute('aria-invalid', 'true'); pk.di.setAttribute('aria-describedby', 'deadlineErr'); }
   const sec = h('section', { class: 'sec' }, h('h2', { text: T('링크로 답 받기') }));
-  sec.append(h('div', { style: 'margin-top:6px' }, h('label', { class: 'fld', style: 'font-weight:700', id: 'deadlineLbl', for: 'deadline', text: T('답장 마감 (선택)') }), pk.el, errBox('deadline')));
+  const rs = resetBtn('dlclear', T('답장 마감 초기화'), [pk.di, pk.ti], () => { clearFieldErr('deadline'); if (state.deadline[state.month]) commit(s => { delete s.deadline[s.month]; }); });
+  sec.append(h('div', {}, h('div', { class: 'fldrow' }, h('label', { class: 'fld', style: 'font-weight:700', id: 'deadlineLbl', for: 'deadline', text: T('답장 마감 (선택)') }), rs), pk.el, errBox('deadline')));
   if (dli) sec.append(h('p', { class: 'hint' + (dli.left <= 0 ? ' attn' : ''), id: 'dlstatus', style: 'margin:6px 0 0' }, dateEl(dlDate(st.deadline[month])), (dlTime(st.deadline[month]) ? ' ' + timeKo(dlTime(st.deadline[month])) : '') + ' · ' + dli.label));
   const done = st.members.filter(m => isAnswered(st, m.id, month)), un = st.members.filter(m => !isAnswered(st, m.id, month));
   const countLines = () => !st.members.length ? [h('p', { class: 'hint', style: 'margin-top:8px', text: T('아직 들어온 팀원이 없어요. 팀원이 링크에서 이름을 적고 답하면 여기에 나타나요.') })] : [h('p', { style: 'margin-top:8px', text: T('{total}명 중 {n}명 답했어요', { total: st.members.length, n: done.length }) }), un.length ? h('p', { class: 'hint attn', text: T('아직 안 한 사람: {names}', { names: un.map(m => m.name).join(', ') }) }) : h('p', { class: 'hint', text: T('모두 답했어요.') + ' ' + T('배정표 메뉴로 이동해서 역할에 맞는 팀원을 설정해 주세요.') })];
   if (!p) {
     if (done.length) sec.append(...countLines());
-    // 안내 문구와 링크 만들기 버튼은 한 묶음으로, 위 내용과는 두 배(8px → 16px) 띄워요
-    sec.append(h('p', { class: 'hint', style: 'margin-top:16px', text: T('링크를 단톡방에 보내면 팀원이 달력에서 안 되는 날을 눌러 답해요.') }));
+    // 안내 문구와 링크 만들기 버튼은 한 묶음으로 붙이고(4px), 위 내용과는 32px 띄워요
+    sec.append(h('p', { class: 'hint', style: 'margin-top:32px', text: T('링크를 단톡방에 보내면 팀원이 달력에서 안 되는 날을 눌러 답해요.') }));
     if (st.sample) sec.append(h('p', { class: 'hint attn', style: 'margin-top:6px', text: T('예시 팀에서는 링크를 만들 수 없어요. 새로 시작해서 우리 팀을 만든 뒤에 눌러 주세요.') }));
-    sec.append(h('button', { class: 'btn fill wide', style: 'margin-top:8px', fk: 'mklink', disabled: st.sample || live.busy ? true : null, text: live.busy ? T('만드는 중이에요') : T('링크 만들기'), onclick: createPoll }));
+    sec.append(h('button', { class: 'btn fill wide', style: 'margin-top:4px', fk: 'mklink', disabled: st.sample || live.busy ? true : null, text: live.busy ? T('만드는 중이에요') : T('링크 만들기'), onclick: createPoll }));
     return sec;
   }
   const open = pollOpenNow(month), n = live.counts[p.id];
@@ -3964,8 +4011,8 @@ function leaveNew(then) {
   if (!ui.nt) { then(); return; }
   const done = () => { ui.nt = null; then(); };
   if (!ntDirty()) { done(); return; }
-  openDlg(T('만들던 팀 버리기'), h('p', { text: T('적어 둔 이름, 역할, 팀원이 사라져요.') + ' ' + T('만들던 팀을 버릴까요?') }), [
-    h('button', { class: 'btn ghost', fk: 'nt-keep', text: T('계속 쓰기'), onclick: closeDlg }),
+  openDlg(T('만들던 팀 삭제'), h('p', { text: T('만들던 팀을 삭제할까요?') }), [
+    h('button', { class: 'btn ghost', fk: 'nt-keep', text: T('취소'), onclick: closeDlg }),
     h('button', { class: 'btn fill red', fk: 'nt-drop', text: T('삭제'), onclick: () => { closeDlg(); done(); } })]);
 }
 function ntAddMembers(names) {
@@ -3985,7 +4032,7 @@ function viewNewTeam() {
   tn.addEventListener('input', () => { d.name = tn.value; });
   const nameSec = h('section', { class: 'sec compact' }, h('label', { class: 'fld', for: 'ntName', text: T('팀 이름') }), tn, errBox('ntName'));
   const head = [...root.childNodes], mid = h('div', {}, nameSec);
-  // 역할: 넣은 역할(칩)이 먼저, 그 아래에 입력 줄
+  // 역할: 입력 줄 아래에 넣은 역할이 뱃지로 쌓여요 (입력 줄은 제자리에 있어요)
   const rin = markField(h('input', { type: 'text', id: 'ntRole', maxlength: '12', value: d.roleIn, placeholder: T('예: 안내'), 'aria-label': T('새 역할 이름'), fk: 'ntRole' }), 'ntRole');
   rin.addEventListener('input', () => { d.roleIn = rin.value; });
   const addR = () => {
@@ -3996,21 +4043,20 @@ function viewNewTeam() {
   };
   rin.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addR(); } });
   const rl = h('div', { class: 'rolechips', id: 'ntRoleChips' });
-  d.roles.forEach(r => rl.append(h('button', { class: 'chip sm', fk: 'ntrd:' + r.id, 'aria-label': T('{role} 역할 빼기', { role: r.name }), onclick: () => { d.roles = d.roles.filter(x => x.id !== r.id); render(); } }, h('span', { text: r.name }), icon('x', 'sm'))));
+  d.roles.forEach(r => rl.append(h('button', { class: 'chip sm badge', fk: 'ntrd:' + r.id, 'aria-label': T('{role} 역할 빼기', { role: r.name }), onclick: () => { d.roles = d.roles.filter(x => x.id !== r.id); render(); } }, h('span', { text: r.name }), icon('x', 'sm'))));
   mid.append(h('section', { class: 'sec compact' }, h('h2', { text: T('역할') }),
     h('p', { class: 'hint', text: T('역할이 없으면 배정표를 짤 수 없어요. 나중에 팀 관리에서도 추가할 수 있어요.') }),
-    d.roles.length ? rl : null,
-    h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, rin), h('button', { class: 'btn ghost', fk: 'ntaddrole', text: T('추가'), onclick: addR })), errBox('ntRole')));
+    h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, rin), h('button', { class: 'btn ghost', fk: 'ntaddrole', text: T('추가'), onclick: addR })), errBox('ntRole'), d.roles.length ? rl : null));
   // 팀원
   const min = markField(h('input', { type: 'text', id: 'ntMember', maxlength: '20', value: d.memberIn, placeholder: T('이름'), 'aria-label': T('팀원 이름'), fk: 'ntMember' }), 'ntMember');
   min.addEventListener('input', () => { d.memberIn = min.value; });
   min.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ntAddMembers([min.value]); } });
   const chips = h('div', { class: 'rolechips' });
-  d.members.forEach(n => chips.append(h('button', { class: 'chip sm', fk: 'ntmd:' + n, 'aria-label': T('{name} 빼기', { name: n }), onclick: () => { d.members = d.members.filter(x => x !== n); render(); } }, h('span', { text: n }), icon('x', 'sm'))));
-  mid.append(h('section', { class: 'sec compact' }, h('h2', { text: T('팀원') }), h('p', { class: 'hint', text: T('지금 넣지 않아도 돼요.') }),
+  d.members.forEach(n => chips.append(h('button', { class: 'chip sm badge', fk: 'ntmd:' + n, 'aria-label': T('{name} 빼기', { name: n }), onclick: () => { d.members = d.members.filter(x => x !== n); render(); } }, h('span', { text: n }), icon('x', 'sm'))));
+  mid.append(h('section', { class: 'sec compact' }, h('h2', { text: T('팀원') }), h('p', { class: 'hint', text: T('지금 넣지 않아도 돼요.') + ' ' + T('일정 취합 시 답을 보내는 팀원들은 자동 등록돼요.') }),
     h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, min), h('button', { class: 'btn ghost', fk: 'ntaddmember', text: T('추가'), onclick: () => ntAddMembers([min.value]) })), errBox('ntMember'),
     h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn ghost', style: 'flex:1', fk: 'ntbulk', text: T('여러 명 한꺼번에'), onclick: () => askBulk(null, names => ntAddMembers(names)) })),
-    h('p', { class: 'note slim', role: 'status', 'aria-live': 'polite', text: d.note || '' }), chips));
+    d.members.length ? chips : null, h('p', { class: 'note slim', role: 'status', 'aria-live': 'polite', text: d.note || '' })));
   // 팀 만들기 버튼은 화면 맨 아래에 고정해요
   return frame('new', head, [...mid.childNodes], [h('button', { class: 'btn primary', fk: 'ntcreate', text: T('팀 만들기'), onclick: createNewTeam })]);
 }
@@ -4330,10 +4376,10 @@ function rolesSection(st) {
   };
   rin.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addRole(); } });
   const chips = h('div', { class: 'rolechips' });
-  st.roles.forEach(r => chips.append(h('button', { class: 'chip', fk: 'role:' + r.id, 'aria-label': T('{role} 역할 고치기', { role: r.name }), onclick: () => askEditRole(st, r) }, h('span', { text: r.name }), icon('pencil', 'sm'))));
+  st.roles.forEach(r => chips.append(h('button', { class: 'chip sm badge', fk: 'role:' + r.id, 'aria-label': T('{role} 역할 고치기', { role: r.name }), onclick: () => askEditRole(st, r) }, h('span', { text: r.name }), icon('pencil', 'sm'))));
   return h('section', { class: 'sec compact' }, h('h2', { text: T('역할') }),
-    st.roles.length ? chips : h('p', { class: 'hint attn', text: T('역할이 없으면 배정표를 짤 수 없어요. 아래에서 역할을 추가해 주세요.') }),
-    h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, rin), h('button', { class: 'btn ghost', fk: 'addrole', text: T('추가'), onclick: addRole })), errBox('newRole'));
+    st.roles.length ? null : h('p', { class: 'hint attn', text: T('역할이 없으면 배정표를 짤 수 없어요. 아래에서 역할을 추가해 주세요.') }),
+    h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, rin), h('button', { class: 'btn ghost', fk: 'addrole', text: T('추가'), onclick: addRole })), errBox('newRole'), st.roles.length ? chips : null);
 }
 function askEditRole(st, r) {
   const inp = markField(h('input', { type: 'text', id: 'roleName', value: r.name, maxlength: '12', 'aria-label': T('역할 이름'), fk: 'rname' }), 'roleName');
@@ -4538,6 +4584,7 @@ function render() {
 window.__rota = {
   prefs, setLang, setPref, missingKeys, T, WEB_VERSION, showLock: () => showLock(), lockInfo: () => ({ on: lockOn(), locked, rec: lockRec ? { it: lockRec.it, bio: lockRec.bio, fails: lockRec.fails, until: lockRec.until } : null }), del,
   runAuto, runDayAuto, centerDelta, centerField, openSlot, openNeed, addDate, ferr, toast,
+  useWeekdays: days => { state.weekdays = days; save(); render(); },   // 시험용: 새 팀은 모이는 요일이 비어 있어서, 요일을 정한 팀이 필요한 시험에서 써요
   giveAllRoles: () => { state.members.forEach(m => { m.roleIds = state.roles.map(r => r.id); }); save(); render(); },   // 시험용: 지금 팀의 모든 팀원에게 모든 역할
   autoAssign, monthDates, normalize, getSlots, nudgeText, shareResult,
   getState: () => state,

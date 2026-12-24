@@ -272,7 +272,7 @@ export async function setGather(p, { start, end, place, days }) {
 }
 
 // 팀 추가 화면으로 팀 만들기 (reset=true: 예시 팀에서 '새로 시작'으로 들어가요)
-export async function createTeam(p, { name = '미디어팀', roles = [], members = [], reset = true, allRoles = true } = {}) {
+export async function createTeam(p, { name = '미디어팀', roles = [], members = [], reset = true, allRoles = true, weekdays = [0] } = {}) {
   const nav = t => p.locator('nav button', { hasText: t }).click();
   if (reset) { await nav('배정표'); await p.locator('main button', { hasText: '새로 시작' }).first().click(); await p.locator('dialog[open] button', { hasText: '새로 시작' }).click(); }
   else { await nav('팀 관리'); const b = p.locator('button[data-fk=pback]'); if (await b.count()) await b.click(); await p.locator('button[data-fk=teamadd]').click(); }
@@ -281,6 +281,7 @@ export async function createTeam(p, { name = '미디어팀', roles = [], members
   for (const m of members) { await p.locator('#ntMember').fill(m); await p.locator('#ntMember').press('Enter'); }
   await p.locator('button[data-fk=ntcreate]').click();
   await p.waitForSelector('#newMember');
+  if (weekdays) await p.evaluate(d => window.__rota.useWeekdays(d), weekdays);   // 새 팀은 모이는 요일이 비어 있어요. 시험은 매주 일요일로 시작해요 (weekdays: null이면 빈 채로)
   if (allRoles) await p.evaluate(() => window.__rota.giveAllRoles());   // 새 팀원은 역할이 비어 시작해요. 시험은 기존처럼 모든 역할을 줘요
 }
 export async function addRole(p, name) {
