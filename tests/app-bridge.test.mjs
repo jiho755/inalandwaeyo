@@ -222,4 +222,12 @@ const pushDev = async (o = {}) => {
   ok(await until(() => p.evaluate(() => window.__rota.del.finished)) && tokens(store).length === 0, 'account deletion removes the token', tokens(store));
   ok(p.errs.length === 0 && store.violations.length === 0, 'no errors (notice)', [p.errs, store.violations]);
 }
+/* ===== 로딩 화면: 앱 1.3.5부터는 앱이 직접 보여 주니 웹은 건너뛰어요. 바탕색과 언어도 앱에 알려요 ===== */
+for (const [ua, web] of [['Mozilla/5.0 MateunjariApp/1.3.4', true], ['Mozilla/5.0 MateunjariApp/1.3.5', false], ['Mozilla/5.0 MateunjariApp/1.4.0', false], ['Mozilla/5.0 MateunjariApp/2.0.0', false], ['Mozilla/5.0', true]]) {
+  const { p } = await dev({ ua, splash: true, motion: true }); ok(await p.evaluate(() => { const s = document.getElementById('splash'); return !!s && getComputedStyle(s).display !== 'none'; }) === web, 'web loading screen ' + (web ? 'shows' : 'is skipped') + ': ' + ua);
+}
+{
+  const { p } = await dev({}); const last = () => p.evaluate(() => window.__nlog.filter(x => x.op === 'theme').pop()); let l = await last(); ok(l.bg === '#fffdfc' && l.lang === 'ko', 'app gets the page colour and language', l);
+  await p.evaluate(() => { window.__rota.setPref('color', 'ivory'); }); ok((await last()).bg === '#f6f1eb', 'ivory theme: bars follow', await last()); await p.evaluate(() => { window.__rota.setPref('theme', 'dark'); window.__rota.setLang('en'); }); l = await last(); ok(l.bg === '#1b1815' && l.mode === 'dark' && l.lang === 'en', 'dark + English', l);
+}
 await browser.close(); srv.close(); process.exit(summary() ? 1 : 0);

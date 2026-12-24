@@ -14,6 +14,9 @@
     r.setAttribute('lang', p.lang === 'en' || p.lang === 'ko' ? p.lang : /^en/i.test(nl) ? 'en' : 'ko');
     var l = JSON.parse(localStorage.getItem('rota.lock.v1') || 'null');
     if (l && l.hash) r.classList.add('veil');
+    // 안드로이드 앱 1.3.5부터는 로딩 화면을 앱이 직접 보여 줘요 (아이콘 화면에서 끊김 없이 이어져요)
+    var av = /MateunjariApp\/(\d+)\.(\d+)\.(\d+)/.exec(navigator.userAgent || '');
+    if (av && av[1] * 1e6 + av[2] * 1e3 + +av[3] >= 1003005) r.classList.add('nosplash');
     // 로딩 화면은 앱을 새로 켰을 때 한 번만. 약관 화면에서 돌아오거나 새로 고칠 때는 건너뛰어요
     if (sessionStorage.getItem('rota.splash')) r.classList.add('nosplash'); else sessionStorage.setItem('rota.splash', '1');
   } catch (e) { /* ignore */ }
@@ -2178,6 +2181,7 @@ function openChoose(title, opts, cur, onPick, fkPrefix) {
     return body;
   } });
 }
+const hexOf = c => { const m = String(c).match(/[\d.]+/g); return m && m.length >= 3 ? '#' + m.slice(0, 3).map(x => Math.round(+x).toString(16).padStart(2, '0')).join('') : ''; };
 function applyPrefs() {
   const r = document.documentElement;
   if (prefs.theme === 'system') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', prefs.theme);
@@ -2187,7 +2191,8 @@ function applyPrefs() {
   r.setAttribute('lang', LANG);
   document.title = T('이날안돼요');
   const nav = $('tabs'); if (nav) nav.setAttribute('aria-label', T('화면 이동'));
-  if (native) native.call('theme', { mode: prefs.theme }, 3000).catch(() => { /* 예전 앱은 이 기능이 없어요 */ });
+  // bg: 상태 표시줄·아래 막대 자리도 화면 바탕과 같은 색으로, lang: 다음에 켤 때 로딩 화면의 앱 이름
+  if (native) native.call('theme', { mode: prefs.theme, bg: hexOf(getComputedStyle(document.body).backgroundColor), lang: LANG }, 3000).catch(() => { /* 예전 앱은 이 기능이 없어요 */ });
 }
 function setPref(k, v) { prefs[k] = v; writePrefs(); applyPrefs(); render(); }
 function setLang(l) { prefs.lang = l; writePrefs(); LANG = l; DOW = l === 'en' ? DOW_EN : DOW_KO; applyPrefs(); render(); }
