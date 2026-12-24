@@ -1544,8 +1544,8 @@ function openMonthView() {
   const table = h('table', { class: 'mvtable' },
     h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: T('날짜') }), t.roles.map(r => h('th', { scope: 'col' }, h('span', { class: 'mvc', text: r }))))),
     h('tbody', {}, t.rows.map(row => h('tr', {}, h('th', { scope: 'row' }, dateEl(row.d)),
-      row.cells.map(c => h('td', { class: !c.open && !c.names.length ? 'dash' : null }, c.names.map(x => h('span', { class: 'mvc' }, x.name, x.tmp ? h('span', { class: 'tag', text: T('임시') }) : null)),
-        c.open ? h('span', { class: 'mvc none', text: T('빈자리 {n}', { n: c.open }) }) : c.names.length ? null : h('span', { class: 'none', text: '–' })))))));
+      row.cells.map(c => h('td', { class: !c.names.length ? 'dash' : null }, c.names.map(x => h('span', { class: 'mvc' }, x.name, x.tmp ? h('span', { class: 'tag', text: T('임시') }) : null)),
+        c.names.length ? null : h('span', { class: 'none', text: '–' })))))));
   openDlg(T('한눈에 보기'), h('div', { class: 'mvbox' }, t.meta ? h('p', { class: 'hint mvmeta', text: t.meta }) : null, h('div', { class: 'mvwrap' }, table)), [
     h('button', { class: 'btn ghost', text: T('닫기'), onclick: closeDlg }),
     h('button', { class: 'btn fill', fk: 'mvsave', text: T('이미지로 저장'), onclick: e => saveMonthImage(t, e.currentTarget) })]);
@@ -1580,7 +1580,7 @@ function drawMonthImage(t) {
   const head = [[T('날짜')]].concat(t.roles.map(r => lines(r, HF)));
   const body = t.rows.map(row => row.cells.map(cell => {
     const out = cell.names.flatMap(x => lines(x.tmp ? x.name + ' (' + T('임시') + ')' : x.name, BF)).map(s => ({ s }));
-    if (cell.open) lines(T('빈자리 {n}', { n: cell.open }), BF).forEach(s => out.push({ s, muted: true }));
+    // 비어 있는 칸은 '빈자리 N' 대신 가운데 '–' 하나로 보여 줘요
     return out.length ? out : [{ s: '–', muted: true }];
   }));
   const dateW = row => width(labelD(row.d), DF) + 6 + width(DOW[dowOf(row.d)], SF) + 12;
@@ -1613,16 +1613,17 @@ function drawMonthImage(t) {
   c.fillStyle = '#f2e6ee'; c.fillRect(PAD, top, tw, hh);
   let x = PAD;
   // 날짜 칸은 제목과 날짜를 가운데에 맞춰요
-  head.forEach((l, i) => { l.forEach((s, k) => text(s, i === 0 ? x + (cols[0] - width(s, HF)) / 2 : x + CX, top + CY + LH / 2 + k * LH, HF, '#2b1b26')); x += cols[i]; });
+  head.forEach((l, i) => { l.forEach((s, k) => text(s, i === 0 ? x + (cols[0] - width(s, HF)) / 2 : x + CX, i === 0 ? top + hh / 2 : top + CY + LH / 2 + k * LH, HF, '#2b1b26')); x += cols[i]; });
   let y = top + hh;
   t.rows.forEach((row, ri) => {
     const sun = dowOf(row.d) === 0, mid = y + CY + LH / 2, day = DOW[dowOf(row.d)];
-    const label = labelD(row.d), bw = width(day, SF) + 12, lx0 = PAD + Math.max(CX, (cols[0] - (width(label, DF) + 6 + bw)) / 2), bx = lx0 + width(label, DF) + 6;
-    text(label, lx0, mid, DF, sun ? '#b3261e' : '#2b1b26');
+    // 날짜는 칸의 가로·세로 가운데에 그려요 (이름이 여러 줄이어도)
+    const label = labelD(row.d), bw = width(day, SF) + 12, lx0 = PAD + Math.max(CX, (cols[0] - (width(label, DF) + 6 + bw)) / 2), bx = lx0 + width(label, DF) + 6, dm = y + rh[ri] / 2;
+    text(label, lx0, dm, DF, sun ? '#b3261e' : '#2b1b26');
     c.fillStyle = '#f2e6ee'; c.beginPath();
-    if (c.roundRect) c.roundRect(bx, mid - 10, bw, 20, 6); else c.rect(bx, mid - 10, bw, 20);
+    if (c.roundRect) c.roundRect(bx, dm - 10, bw, 20, 6); else c.rect(bx, dm - 10, bw, 20);
     c.fill();
-    text(day, bx + 6, mid, SF, sun ? '#b3261e' : '#5b2a4e');
+    text(day, bx + 6, dm, SF, sun ? '#b3261e' : '#5b2a4e');
     let cx = PAD + cols[0];
     body[ri].forEach((l, i) => { l.forEach((v, k) => text(v.s, v.s === '–' ? cx + (cols[i + 1] - width('–', BF)) / 2 : cx + CX, mid + k * LH, BF, v.muted ? '#6a5864' : '#2b1b26')); cx += cols[i + 1]; });
     y += rh[ri];
