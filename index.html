@@ -4302,7 +4302,7 @@ function linkSection() {
   const allIn = st.members.length > 0 && !un.length, fin = !!p && p.status === 'confirmed';
   // 지금 상황을 배정표의 '배정 결과를 공유했어요.' 와 같은 모양의 카드 하나에, 늘 두 줄(제목과 한 줄)로 보여 줘요
   const total = st.members.length, names = un.map(m => m.name), count = (allIn ? T('{n}명 모두 답했어요', { n: total }) : T('{total}명 중 {n}명 답했어요', { total, n: done.length })) + '.';
-  const left = allIn ? [T('아래 받은 답 확인 항목을 확인 후 배정표 탭으로 이동해 주세요.')]
+  const left = allIn ? [T('아래 받은 답을 확인 후 배정표 탭으로 이동해 주세요.')]
     : [nameLine(names, [x => T('아직 안 한 사람: {names}', { names: x })])];
   const statusCard = ([title, [text, cls]], btn) => h('section', { class: 'card', id: 'askcard' }, h('h3', { text: title }), text.nodeType ? text : h('p', { class: 'hint' + (cls ? ' ' + cls : ''), text }), btn || null);
   if (!p) {

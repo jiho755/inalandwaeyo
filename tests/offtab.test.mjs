@@ -87,7 +87,7 @@ await lp.locator('.chip.mc', { hasText: '윤서아' }).click(); await lp.locator
 await lp.locator('.chip.mc', { hasText: '조은우' }).click(); await lp.locator('button', { hasText: '다 돼요' }).last().click();
 t = await main(lp);
 ok(t.includes('8명 모두 답했어요.') && (await lp.locator('button[data-fk=nudge]').count()) === 0, 'all answered: no nudge button');
-ok(t.includes('아래 받은 답 확인 항목을 확인 후 배정표 탭으로 이동해 주세요.') && !/\bnull\b/.test(t), 'all answered: no "답 받는 중이에요", no stray null', t.slice(0, 200));
+ok(t.includes('아래 받은 답을 확인 후 배정표 탭으로 이동해 주세요.') && !/\bnull\b/.test(t), 'all answered: no "답 받는 중이에요", no stray null', t.slice(0, 200));
 await closeSheet(lp); await shot(lp, 'c-all-light');
 
 /* 3. 확정 */

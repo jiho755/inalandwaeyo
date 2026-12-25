@@ -394,7 +394,7 @@ window.ROTA_EN = {
   "{n}명 모두 답했어요": p => p.n==1?"Everyone answered (1)":"All {n} answered",
   "마감됐어요. {count}": "Closed. {count}",
   "{names} 외 {n}명": "{names} and {n} more",
-  "아래 받은 답 확인 항목을 확인 후 배정표 탭으로 이동해 주세요.": "Check the answers below, then go to the Schedule tab.",
+  "아래 받은 답을 확인 후 배정표 탭으로 이동해 주세요.": "Check the answers below, then go to the Schedule tab.",
   "아래 링크를 복사해 다시 공유해 주세요.": "Copy the link below and share it again.",
   "답을 읽을 권한이 없어요.": "You don't have permission to read answers.",
   "로그아웃했다가 다시 로그인해 보세요.": "Try signing out and back in.",
