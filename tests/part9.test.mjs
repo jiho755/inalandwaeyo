@@ -110,7 +110,7 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   await p.evaluate(() => window.__rota.fillMonth()); await doShare(p); await p.locator('dialog[open] button', { hasText: '닫기' }).click();
   const m = await main(p);
   ok(m.includes('배정 결과를 공유했어요.') && !m.includes('올렸') && !m.includes('답 다시 받기') && (await p.locator('button[data-fk=reopen]').count()) === 0, '배정표: 배정 결과를 공유했어요., no reopen button');
-  ok(m.includes('공유한 배정과 같아요') && (await p.locator('button[data-fk=republish]').count()) === 0, 'unchanged: no republish button');
+  ok(m.includes('아직 확인한 사람이 없어요.') && !m.includes('공유한 배정과 달라요') && (await p.locator('button[data-fk=republish]').count()) === 0, 'unchanged: no republish button');
   await tab(p, '일정 취합'); const o = await main(p);
   ok(o.includes('배정 결과를 공유했어요. 더 이상 답을 받지 않아요.') && !o.includes('다시 답을 받고 있어요') && !o.includes('올렸') && !o.includes('링크는 그대로예요'), '못 하는 날: 공유했어요. 더 이상 답을 받지 않아요.');
   ok((await p.getByRole('button', { name: '답 다시 받기' }).count()) === 0, 'no reopen anywhere');

@@ -34,7 +34,7 @@ await closeSheet(p);
 // 배정표: 팀원 넣기, 인원 조정 위·아래 간격
 await nav(p, '배정표');
 await openDay(p);
-const g = await p.evaluate(() => { const c = document.querySelector('#daycard'), b = c.querySelector('[data-fk^="need:"]').getBoundingClientRect(); return c.querySelector('.gmeta, .role').getBoundingClientRect().top - b.bottom; });
+const g = await p.evaluate(() => { const c = document.querySelector('#daycard'), b = c.querySelector('[data-fk^="need:"]').getBoundingClientRect(); return c.querySelector('.gmeta, .memobox, .memoadd, .role').getBoundingClientRect().top - b.bottom; });
 ok(Math.abs(g - 12) <= 0.5, '인원 조정 has 12px below it', g);
 const pads = await p.evaluate(() => { const c = document.querySelector('#daycard'), r = c.getBoundingClientRect(), i = getComputedStyle(document.querySelector('#sheet .sh-in')), b = [...c.querySelectorAll('button, .tot, .rn, .slot')].map(e => e.getBoundingClientRect()); return [parseFloat(i.paddingLeft), parseFloat(i.paddingRight), Math.min(...b.map(x => x.left)) - r.left, r.right - c.querySelector('.chead button:last-child').getBoundingClientRect().right]; });
 ok(Math.abs(pads[0] - pads[1]) <= 0.5 && Math.abs(pads[2]) <= 0.5 && Math.abs(pads[3]) <= 0.5, 'day sheet: same side padding, content flush to it on both sides', pads);

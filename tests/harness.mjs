@@ -35,10 +35,11 @@ export function makeStore() {
   const hasOnly = (o, keys) => Object.keys(o).every(k => keys.includes(k));
   const hasAll = (o, keys) => keys.every(k => k in o);
   const POLL_KEYS = ['owner', 'team', 'month', 'dates', 'deadline', 'closesAt', 'members', 'status', 'assignments', 'time', 'place', 'updatedAt', 'roles'];
-  const PUB_KEYS = ['pool', 'wait'];   // 배정이 확정된 링크에만 있어요
+  const PUB_KEYS = ['pool', 'wait'], MEMO_KEYS = ['memos'];   // 배정이 확정된 링크에만 있어요. 메모는 하나라도 있을 때만
   function strictPoll(d, uid, tag) {      // 규칙보다 엄격한, 우리 코드가 실제로 보내야 하는 모양
     const bad = [];
-    const want = d.status === 'confirmed' ? POLL_KEYS.concat(PUB_KEYS) : POLL_KEYS;
+    const want = d.status === 'confirmed' ? POLL_KEYS.concat(PUB_KEYS, 'memos' in d ? MEMO_KEYS : []) : POLL_KEYS;
+    if (d.memos && !(Object.keys(d.memos).length && Object.entries(d.memos).every(([k, v]) => d.dates.includes(k) && typeof v === 'string' && v.trim() && v.length <= 200))) bad.push('memos');
     if (JSON.stringify(Object.keys(d).sort()) !== JSON.stringify([...want].sort())) bad.push('keys');
     if (d.pool && !Object.values(d.pool).every(r => Object.values(r).every(l => Array.isArray(l) && l.every(id => id in d.members)))) bad.push('pool');
     if (!(Array.isArray(d.roles) && d.roles.every(x => typeof x === 'string' && x.length >= 1 && x.length <= 20))) bad.push('roles');
@@ -128,7 +129,7 @@ export function makeStore() {
       if (kind === 'list') return !!mine;
       if (kind === 'delete') return !!mine;
       const d = data;
-      const valid = leader && d.owner === auth.uid && hasOnly(d, POLL_KEYS.concat(PUB_KEYS))
+      const valid = leader && d.owner === auth.uid && hasOnly(d, POLL_KEYS.concat(PUB_KEYS, MEMO_KEYS)) && (!('memos' in d) || (isMap(d.memos) && Object.keys(d.memos).length <= 31))
         && (!('pool' in d) || (isMap(d.pool) && Object.keys(d.pool).length <= 31)) && (!('wait' in d) || (Array.isArray(d.wait) && d.wait.length <= 200)) && (!('roles' in d) || (Array.isArray(d.roles) && d.roles.length <= 50)) && hasAll(d, ['owner', 'team', 'month', 'dates', 'closesAt', 'members', 'status', 'updatedAt'])
         && typeof d.team === 'string' && d.team.length <= 40 && typeof d.month === 'string' && /^[0-9]{4}-[0-9]{2}$/.test(d.month)
         && Array.isArray(d.dates) && d.dates.length >= 1 && d.dates.length <= 31 && (d.closesAt === null || isTs(d.closesAt))
@@ -136,6 +137,11 @@ export function makeStore() {
       if (!valid) return false;
       if (kind === 'create') return /^[A-Za-z0-9]{20,40}$/.test(seg[1]);
       return !!mine;
+    }
+    if (seg[0] === 'polls' && seg[2] === 'acks' && seg.length === 4) {
+      const pd = pollOf(seg[1]);
+      if (kind === 'get' || kind === 'list' || kind === 'delete') return !!(leader && pd && pd.owner === auth.uid);
+      return !!pd && pd.status === 'confirmed' && seg[3] in pd.members && same(Object.keys(data).sort(), ['at', 'duty']) && typeof data.duty === 'string' && /^[0-9a-z]{1,16}$/.test(data.duty) && isTs(data.at) && data.at.$ts === now();
     }
     if (seg[0] === 'polls' && seg[2] === 'responses' && seg.length === 4) {
       const pd = pollOf(seg[1]); const rid = seg[3];

@@ -217,7 +217,7 @@ for (const w of [320, 360]) {
   await p.locator('dialog[open] button[data-fk=sharecopy]').click();
   ok(await until(async () => (await p.evaluate(() => window.__copied)) === text), 'the text is copied by 문구 복사');
   await closeDlg(p);
-  ok((await main(p)).includes('공유한 배정과 같아요') && (await p.locator('button[data-fk=republish]').count()) === 0, 'published card: 배정 결과를 공유해요, unchanged');
+  ok((await main(p)).includes('아직 확인한 사람이 없어요.') && (await p.locator('button[data-fk=republish]').count()) === 0, 'published card: 배정 결과를 공유해요, unchanged');
   // changed -> confirmation path, changed-people text
   await openDay(p); await p.locator('button.slot').first().click(); await p.locator('dialog[open] .cand[aria-pressed=false]').first().click();
   ok((await main(p)).includes('공유한 배정과 달라요') && (await p.locator('button[data-fk=republish]').count()) === 1, 'changed: card shows changed people and 바뀐 배정 다시 공유');

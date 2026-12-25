@@ -126,7 +126,15 @@ button.day.mine[aria-pressed=true] .n, button.day.other[aria-pressed=true] .n{ f
 .row.end .btn{ flex:0 0 auto; }
 .btn.fill.red{ background:light-dark(#b3261e,#ffb4ab); color:light-dark(#fff,#410e0b); }
 .btn.sm{ min-height:max(40px,2.5rem); padding:0 12px; font-size:15px; border-radius:10px; }
-.mvrow{ display:flex; justify-content:flex-end; margin-top:12px; }
+.mvrow{ display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-top:12px; }
+.acked{ margin-right:auto; display:inline-flex; align-items:center; gap:4px; font-size:15px; font-weight:600; color:var(--plum); }
+/* 날짜별 메모 */
+#dayinfo p.memo, .duty .memo{ margin-top:8px; padding:8px 12px; border-radius:10px; background:var(--soft); font-size:15px; white-space:pre-wrap; }
+.duty .memo{ margin-top:0; }
+.memo a{ color:var(--plum); text-decoration:underline; }
+.day.memo{ position:relative; }   /* 메모가 있는 날: 왼쪽 위 작은 줄 두 개 */
+.day.memo::before{ content:''; position:absolute; top:6px; left:6px; width:8px; height:1.5px; border-radius:1px; background:var(--muted); box-shadow:0 3.5px 0 var(--muted); opacity:.7; }
+.day.mine.memo::before{ background:var(--on-plum); box-shadow:0 3.5px 0 var(--on-plum); }
 .mvrow + table.cal{ margin-top:6px; }
 /* 팝업 */
 dialog{ width:min(420px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); padding:0; border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--text); }
@@ -200,6 +208,13 @@ const DOWS = EN ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['일', '�
 const DOWF = EN ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] : DOWS.map(x => x + '요일');
 const mdText = (m, d) => EN ? MON_EN[m - 1] + ' ' + d : m + '월 ' + d + '일';
 Object.assign(EN_DICT, {
+  "배정 확인했어요": "I've checked it",
+  "인터넷이 불안정해요. 잠시 뒤에 다시 눌러 주세요.": "The connection is unstable. Try again in a moment.",
+  "확인했어요": "Confirmed",
+  "배정을 확인했어요. 팀장님께도 보여요.": "Confirmed. Your leader can see it too.",
+  "배정이 바뀌었어요. 다시 확인해 주세요.": "The schedule changed. Please check it again.",
+  "메모": "Note",
+  "메모 있음": "has a note",
   "내 일정만 보기": "Just my schedule",
   "내 일정": "My schedule",
   "제가 맡을게요": "I'll take it",
@@ -433,10 +448,12 @@ const backend = (() => {
           closesAtMs: d.closesAt && typeof d.closesAt.toMillis === 'function' ? d.closesAt.toMillis() : null,
           members: Object.keys(d.members || {}).map(k => ({ id: k, name: d.members[k] })), status: d.status === 'confirmed' ? 'confirmed' : 'open',
           assignments: d.assignments || {}, time: d.time || null, place: d.place || '', pool: d.pool || null, wait: d.wait || [],
-          roles: Array.isArray(d.roles) ? d.roles.map(String) : []
+          roles: Array.isArray(d.roles) ? d.roles.map(String) : [], memos: d.memos && typeof d.memos === 'object' ? d.memos : {}
         };
       } catch (e) { throw norm(e); }
     },
+    // 배정 확인. duty 는 지금 본 내 배정의 표시라서, 배정이 바뀌면 다시 확인하게 돼요
+    ackSet(pid, mid, duty) { return call(() => F.setDoc(F.doc(db, 'polls', pid, 'acks', mid), { duty, at: F.serverTimestamp() })); },
     // roles 는 명단에 아직 없는 새 사람(new_…)의 답에만 넣어요
     async answerSet(pollId, rid, name, off, roles) {
       try {
@@ -457,7 +474,7 @@ function rememberAnswer(pid, rid, name, off, dates, roles) {
   if (roles) p.answers[rid].roles = roles; p.last = rid; p.lastAt = Date.now(); o.polls[pid] = p; writeMine(o);
 }
 // 이 폰에서 만들거나 수락한 대타 요청 (열쇠는 만든 폰에만 있어요), 캘린더에 저장한 날
-function pollMem(pid, fn) { const o = readMine(); const p = o.polls[pid] || { last: null, answers: {} }; p.swaps = p.swaps || {}; p.ics = p.ics || {}; fn(p); o.polls[pid] = p; writeMine(o); }
+function pollMem(pid, fn) { const o = readMine(); const p = o.polls[pid] || { last: null, answers: {} }; p.swaps = p.swaps || {}; p.ics = p.ics || {}; p.acks = p.acks || {}; fn(p); o.polls[pid] = p; writeMine(o); }
 const memKeys = {};   // 저장이 막힌 브라우저에서도 화면을 닫기 전까지는 취소할 수 있게
 const swapKey = (pid, sid) => memKeys[pid + '/' + sid] || ((mineFor(pid).swaps || {})[sid] || {}).key || null;
 function rememberSwap(pid, sid, key) { if (key) memKeys[pid + '/' + sid] = key; pollMem(pid, p => { p.swaps[sid] = Object.assign({}, p.swaps[sid], key ? { key } : {}); }); }
@@ -466,6 +483,49 @@ const dutyMap = list => Object.fromEntries(list.map(x => [x.date, x.role]));
 function calendarStale() {
   const saved = (mineFor(app.pollId).ics || {})[app.meId];
   return !!saved && JSON.stringify(saved) !== JSON.stringify(dutyMap(myDuties()));
+}
+/* ---- 배정 확인했어요 ---- */
+// 내가 맡은 자리의 짧은 표시. 팀장 앱(index.html)의 dutySig 와 똑같아야 해요
+function dutySig(assign, id) {
+  const l = []; Object.keys(assign).forEach(d => assign[d].forEach(a => { if (a.memberId === id) l.push(d + '|' + a.role); }));
+  let x = 5381; for (const ch of l.sort().join('\n')) x = ((x * 33) ^ ch.codePointAt(0)) >>> 0;
+  return l.length ? x.toString(36) : '';
+}
+const memAcks = {};   // 저장이 막힌 브라우저에서도 화면을 닫기 전까지는 기억해요
+// 'need' 아직, 'again' 확인한 뒤에 배정이 바뀜, 'done' 확인함, '' 확인할 것 없음(맡은 자리가 없거나 모두 지남)
+function ackState() {
+  const d = app.data; if (d.status !== 'confirmed' || !member(app.meId) || app.saveOnly || !myDuties().some(x => x.date >= kstToday())) return '';
+  const was = memAcks[app.pollId + '/' + app.meId] || (mineFor(app.pollId).acks || {})[app.meId];
+  return !was ? 'need' : was === dutySig(d.assignments, app.meId) ? 'done' : 'again';
+}
+async function sendAck() {
+  if (app.acking) return;
+  const pid = app.pollId, me = app.meId, sig = dutySig(app.data.assignments, me), same = () => pid === app.pollId && me === app.meId;
+  app.acking = true; paintBar();
+  try {
+    // 화면을 연 뒤에 배정이 바뀌었으면 새 배정을 먼저 보여 줘요
+    const d = await backend.pollGet(pid); if (!same()) return;
+    if (!d) { app.screen = 'gone'; return; }
+    app.data = d; armClose();
+    if (d.status !== 'confirmed' || !member(me)) { app.acking = false; if (member(me)) route(); else toWho(); return; }
+    if (dutySig(d.assignments, me) !== sig) { toast(t('배정이 바뀌었어요. 다시 확인해 주세요.')); loadSwaps(); return; }
+    await backend.ackSet(pid, me, sig);
+    memAcks[pid + '/' + me] = sig; pollMem(pid, p => { p.acks[me] = sig; });
+    if (same()) toast(t('배정을 확인했어요. 팀장님께도 보여요.'));
+  } catch (e) { if (same()) toast(t(e.code === 'network' ? '인터넷이 불안정해요. 잠시 뒤에 다시 눌러 주세요.' : '보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.')); }
+  finally { app.acking = false; if (pid === app.pollId) render(); }
+}
+// 날짜별 메모. 주소는 눌러서 열 수 있게 해요
+const memoOf = date => String((app.data.memos || {})[date] || '').trim();
+function memoEl(date, cls) {
+  const text = memoOf(date); if (!text) return null;
+  const out = []; let at = 0;
+  for (const m of text.matchAll(/https?:\/\/[^\s<>"']+/g)) {
+    const url = m[0].replace(/[),.!?\]]+$/, ''); let ok = true; try { new URL(url); } catch (e) { ok = false; }
+    if (!ok) continue;
+    out.push(text.slice(at, m.index), h('a', { href: url, target: '_blank', rel: 'noopener noreferrer nofollow', text: url })); at = m.index + url.length;
+  }
+  return h('p', { class: cls || 'memo' }, h('span', { class: 'sr', text: t('메모') + ': ' }), out, text.slice(at));
 }
 function rememberLast(pid, rid) { const o = readMine(); const p = o.polls[pid] || { last: null, answers: {} }; p.last = rid; p.lastAt = Date.now(); o.polls[pid] = p; writeMine(o); }
 
@@ -506,7 +566,7 @@ function buildIcs(o) {
     else L.push('DTSTART;VALUE=DATE:' + compact(du.date), 'DTEND;VALUE=DATE:' + compact(nextDay(du.date)));
     L.push('SUMMARY:' + icsEsc(eventTitle(o.team, du.role)));
     if (o.place) L.push('LOCATION:' + icsEsc(o.place));
-    L.push('DESCRIPTION:' + icsEsc(t('{md} {role} 맡은 날이에요.', { md: mdText(p.m, p.d), role: du.role })),
+    L.push('DESCRIPTION:' + icsEsc(t('{md} {role} 맡은 날이에요.', { md: mdText(p.m, p.d), role: du.role }) + ((o.memos || {})[du.date] ? '\n' + o.memos[du.date] : '')),
       'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(t('내일 맡은 자리가 있어요.')), 'END:VALARM', 'END:VEVENT');
   });
   L.push('END:VCALENDAR');
@@ -521,7 +581,7 @@ function saveFile(name, text, mime) {
 }
 
 /* ---------- app state ---------- */
-const app = { returnTo: null, pollId: null, data: null, screen: 'loading', meId: null, day: '', off: new Set(), sending: false, failed: false, error: '', search: '', askRemember: true, saveErr: '',
+const app = { returnTo: null, acking: false, pollId: null, data: null, screen: 'loading', meId: null, day: '', off: new Set(), sending: false, failed: false, error: '', search: '', askRemember: true, saveErr: '',
   // 대타 요청
   swaps: {}, swapForm: null, swapBusy: false, swapErr: '', cancelAsk: '', swapOff: false, kakaoFail: false, manual: '', subId: null,
   // 이름 적기: self 는 이 폰에서 새로 적었지만 아직 명단에 없는 사람 {id, name, roles}, mark 는 목록에서 눌러 보여 줄 이름
@@ -551,6 +611,12 @@ function xIcon() {
   return s;
 }
 
+function okIcon() {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
+  return s;
+}
 const member = id => app.data.members.find(m => m.id === id);
 // 팀장 앱이 아직 명단에 넣기 전에도, 이 폰에서 새로 적은 사람은 알아봐요
 const meEntry = () => (app.meId && (member(app.meId) || (app.self && app.self.id === app.meId ? app.self : null))) || null;
@@ -747,8 +813,9 @@ function buildCalendar(month, opt) {
     if (opt.mode === 'mine') {
       const duty = opt.mine.get(date);
       const inner = duty ? [n, h('span', { class: 'l', text: t('배정') }), h('span', { class: 'sr', text: ', ' + duty })] : [n, h('span', { class: 'l', text: t('일정') })];
-      const c = 'day ' + (duty ? 'mine' : 'other') + (opt.asked.has(date) ? ' req' : '');
+      const c = 'day ' + (duty ? 'mine' : 'other') + (opt.asked.has(date) ? ' req' : '') + (memoOf(date) ? ' memo' : '');
       if (opt.asked.has(date)) inner.push(h('span', { class: 'sr', text: ', ' + t('대타 구해요') }));
+      if (memoOf(date)) inner.push(h('span', { class: 'sr', text: ', ' + t('메모 있음') }));
       if (opt.assigned.has(date) || isSvc) return h('td', { class: cls }, h('button', { type: 'button', class: c, 'data-date': date, 'aria-pressed': date === opt.selected ? 'true' : 'false', 'aria-controls': 'dayinfo', onclick: () => opt.onPick(date) }, inner));
       if (duty || isSvc) return h('td', { class: cls }, h('div', { class: c, 'data-date': date }, inner));
     }
@@ -1190,7 +1257,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function dayInfo(date) {
-  const box = h('section', { class: 'card', id: 'dayinfo', 'aria-live': 'polite' }, h('h2', {}, dateEl(date)));
+  const box = h('section', { class: 'card', id: 'dayinfo', 'aria-live': 'polite' }, h('h2', {}, dateEl(date)), memoEl(date));
   const byRole = new Map();
   (app.data.assignments[date] || []).forEach(a => { if (!byRole.has(a.role)) byRole.set(a.role, []); byRole.get(a.role).push(a); });
   if (!byRole.size) box.append(h('p', { class: 'hint', text: t('이 날은 아직 배정된 사람이 없어요.') }));
@@ -1218,7 +1285,7 @@ function dutyList() {
   const reqs = activeRequests().filter(s => s.from === app.meId);
   return duties.length ? duties.map(du => h('div', { class: 'duty' },
     h('div', { class: 'd' }, dateEl(du.date), ' · ' + du.role),
-    meta ? h('div', { class: 'm', text: meta }) : null,
+    meta ? h('div', { class: 'm', text: meta }) : null, memoEl(du.date),
     reqs.filter(s => s.date === du.date).map(s => h('div', {}, s.role === du.role ? null : s.role + ' ', stateTag(s))))) : [h('p', { text: t('이번 달은 맡은 자리가 없어요.') })];
 }
 // 카카오톡에서 '캘린더에 저장'을 눌러 바깥 브라우저로 넘어온 화면: 내 일정과 파일 받기만 보여 줘요
@@ -1251,18 +1318,20 @@ function viewMine() {
   const today = todayStr(), next = list => list.find(x => x >= today) || list[0];
   if (!tappable.includes(app.day)) app.day = next(duties.map(x => x.date).filter(x => assigned.includes(x))) || next(assigned) || '';
   const reqs = activeRequests();
-  root.append(h('div', { class: 'mvrow' }, h('button', { type: 'button', class: 'btn sm', id: 'myonly', text: t('내 일정만 보기'), onclick: openMine })));
+  const ack = ackState();
+  root.append(h('div', { class: 'mvrow' }, ack === 'done' ? h('span', { class: 'acked', id: 'acked' }, okIcon(), t('확인했어요')) : null, h('button', { type: 'button', class: 'btn sm', id: 'myonly', text: t('내 일정만 보기'), onclick: openMine })));
   root.append(buildCalendar(d.month, { mode: 'mine', svc: new Set(d.dates), mine, assigned: new Set(assigned), selected: app.day, asked: new Set(reqs.map(s => s.date)),
     onPick: date => { app.day = date; render(); const b = document.querySelector('button[data-date="' + date + '"]'); if (b) b.focus({ preventScroll: true }); } }));
   if (app.day) root.append(dayInfo(app.day));
   if (calendarStale() && !root.querySelector('.calnote')) root.append(calNote());
   if (!duties.length) root.append(h('p', { class: 'card', text: t('이번 달은 맡은 자리가 없어요.') }));
   else {
+    const fill = ack === 'need' || ack === 'again' ? '' : ' fill';   // 확인하기 전에는 아래 '배정 확인했어요'만 진하게 보여요
     if (IN_KAKAO) {
       root.append(h('div', { class: 'card', id: 'kakaonote' }, h('p', { text: t('배정결과를 캘린더 앱에 저장할 수 있어요.') }),
-        h('a', { class: 'btn fill wide', style: 'margin-top:10px', id: 'openext', href: externalUrl(), text: t('캘린더에 저장') })));
+        h('a', { class: 'btn wide' + fill, style: 'margin-top:10px', id: 'openext', href: externalUrl(), text: t('캘린더에 저장') })));
     } else {
-      root.append(h('button', { class: 'btn fill big', id: 'icsbtn', style: 'margin-top:16px', text: calLabel(), onclick: saveIcs }), h('p', { class: 'hint', style: 'margin-top:8px', text: calHint() }));
+      root.append(h('button', { class: 'btn big' + fill, id: 'icsbtn', style: 'margin-top:16px', text: calLabel(), onclick: saveIcs }), h('p', { class: 'hint', style: 'margin-top:8px', text: calHint() }));
       if (app.saveErr) root.append(h('p', { class: 'err', role: 'alert', text: app.saveErr }));
     }
   }
@@ -1272,7 +1341,7 @@ function saveIcs() {
   app.saveErr = '';
   try {
     const d = app.data;
-    saveFile('inalandwaeyo-' + d.month + '.ics', buildIcs({ team: d.team, memberId: app.meId, duties: myDuties(), time: d.time, place: d.place }), 'text/calendar');
+    saveFile('inalandwaeyo-' + d.month + '.ics', buildIcs({ team: d.team, memberId: app.meId, duties: myDuties(), time: d.time, place: d.place, memos: d.memos }), 'text/calendar');
     pollMem(app.pollId, p => { p.ics[app.meId] = dutyMap(myDuties()); });
     render();
   } catch (e) { app.saveErr = t('파일을 저장하지 못했어요. Chrome이나 Safari에서 이 링크를 다시 열어 주세요.'); render(); }
@@ -1296,10 +1365,16 @@ function render() {
     paintBar = () => { btn.disabled = app.sending; btn.textContent = app.sending ? t('보내는 중이에요') : pickLabel(); };
     paintBar(); bar.append(btn);
   }
+  const ack = S === 'mine' ? ackState() : '';
+  if (ack === 'need' || ack === 'again') {
+    const btn = h('button', { type: 'button', class: 'btn fill big', id: 'ackbtn', onclick: sendAck });
+    paintBar = () => { btn.disabled = app.acking; btn.textContent = app.acking ? t('보내는 중이에요') : t('배정 확인했어요'); };
+    paintBar(); if (ack === 'again') bar.append(h('p', { class: 'err', style: 'margin:0 0 8px', role: 'status', text: t('배정이 바뀌었어요. 다시 확인해 주세요.') })); bar.append(btn);
+  }
   window.scrollTo(0, sy);
 }
 
-window.__member = { buildIcs, calendarModel, foldLine, getApp: () => app };
+window.__member = { buildIcs, calendarModel, foldLine, getApp: () => app, dutySig };
 boot();
 })();
 </script>
