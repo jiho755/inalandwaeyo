@@ -297,7 +297,7 @@ for (const [w, locale] of [[320, 'ko-KR'], [360, 'ko-KR'], [320, 'en-US']]) {
   await openDay(p); await fk(p, 'dayauto').click();
   ok((await p.locator('#sheet .note.pn').innerText()).includes('맡을 수 있는 팀원이 없는 역할이 있어요. 팀 관리에서 팀원마다 역할을 골라 주세요.'), 'day auto explains');
   await closeSheet(p);
-  await p.evaluate(() => window.__rota.runAuto());
+  await p.evaluate(() => window.__rota.fillMonth());
   ok((await main(p)).includes('맡을 수 있는 팀원이 없는 역할이 있어요.'), 'month auto explains');
   await ctx.close();
 }

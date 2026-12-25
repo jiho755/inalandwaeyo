@@ -90,7 +90,7 @@ for (const scheme of ['light', 'dark']) {
 /* ===== 4. 배정표 ===== */
 for (const scheme of ['light', 'dark']) {
   const p = await dev({ colorScheme: scheme, user: { uid: 'u1', email: 'a@b.com' } }); await createTeam(p, { name: '우리팀', roles: ['안내', '음향', '영상', '자막'] }); await members30(p);
-  await p.evaluate(() => { const R = window.__rota, s = R.getState(); s.roles.forEach(r => r.need = 4); s.weekdays[s.month] = [0]; R.runAuto(); });
+  await p.evaluate(() => { const R = window.__rota, s = R.getState(); s.roles.forEach(r => r.need = 4); s.weekdays[s.month] = [0]; R.fillMonth(); });
   await nav(p, 'plan');
   await p.evaluate(() => { const s = window.__rota.getState(), m = s.month; s.answered[m] = [s.members[0].id]; }); await nav(p, 'plan');
   const link = 'button[data-fk=share]';   // 배정표에는 답 받는 링크 버튼이 없어서 배정결과 공유 버튼으로 봐요

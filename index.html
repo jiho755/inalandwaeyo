@@ -558,7 +558,7 @@ html.veil body > .app, html.veil #dlg, html.veil #sheet, html.veil #shdim, html.
 .stepline{ display:flex; gap:0.5rem; align-items:flex-start; padding:0.25rem 0; }
 .stepline .st{ flex:none; width:1.25rem; text-align:center; }
 /* 한눈에 보기: 한 달 배정표. 역할이 많으면 표만 옆으로 넘기고 날짜 칸은 붙어 있어요 */
-.mvrow{ display:flex; justify-content:flex-end; margin-top:0.5rem; } .mvrow + .cal{ margin-top:0.5rem; } .mnav + .mvrow{ margin-top:-0.625rem; }   /* 달 이름과 버튼 사이를 절반으로 */
+.mvrow{ display:flex; flex-wrap:wrap; justify-content:space-between; gap:0.5rem; margin-top:0.5rem; } .mvrow > :only-child{ margin-left:auto; } @media (max-width:389px){ [data-font=l] .mvrow > .btn:not(:only-child){ padding:0 0.5rem; } [data-font=l] .mvrow > .btn:not(:only-child) svg{ display:none; } } .mvrow + .cal{ margin-top:0.5rem; } .mnav + .mvrow{ margin-top:-0.625rem; }   /* 달 이름과 버튼 사이를 절반으로 */
 .dlg-scroll.mv{ display:flex; flex-direction:column; overflow:hidden; }
 .mvwrap{ flex:0 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; border:1px solid var(--line); border-radius:0.75rem; }
 .mvtable{ border-collapse:separate; border-spacing:0; min-width:100%; font-size:max(13px,0.875rem); }
@@ -1690,21 +1690,32 @@ function noRoleReason(st, dates) {
   const none = st.roles.filter(r => !st.members.some(m => m.roleIds.includes(r.id)));
   return none.some(r => dates.some(d => getSlots(st, d, r).some(x => x.m == null))) ? ' ' + T('맡을 수 있는 팀원이 없는 역할이 있어요. 팀 관리에서 팀원마다 역할을 골라 주세요.') : '';
 }
-function runAuto() {
-  const st = state;
-  if (!st.roles.length || !st.members.length) { ui.note = T('팀 관리 탭에서 역할과 팀원을 먼저 추가해 주세요.'); ui.attn = true; render(); return; }
-  if (!monthDates(st, st.month).length) { ui.note = T('이 달에는 정한 날짜가 없어요.'); ui.attn = true; render(); return; }
-  let locked = 0, empty = 0;
-  const fill = s => {
-    locked = 0; empty = 0;
-    Object.assign(s.plan, autoAssign(s, s.month));
-    monthDates(s, s.month).forEach(d => s.roles.forEach(r => getSlots(s, d, r).forEach(x => { if (x.m == null) empty++; if (x.lock) locked++; })));
-  };
-  commitSlots(fill, { quiet: true }, () => {
-    const un = state.members.filter(m => !isAnswered(state, m.id, state.month)).length;
-    ui.note = (empty ? T('빈자리 {n}곳이 남았어요.', { n: empty }) + noRoleReason(state, monthDates(state, state.month)) : T('빈자리 없이 모두 채웠어요.')) + (locked ? ' ' + T('잠근 {n}곳은 그대로 뒀어요.', { n: locked }) : '') +
-      (un ? ' ' + T('{n}명이 아직 답하지 않았어요. 되는 걸로 보고 짰어요.', { n: un }) : ''); ui.resNote = true;
-    ui.attn = empty > 0 || un > 0;
+// 이 달 빈자리 채우기: 이미 정한 사람과 지난 날짜는 그대로 두고, 오늘부터의 빈자리만 채워요
+const vacantDays = st => monthDates(st, st.month).filter(d => d >= todayStr() && st.roles.some(r => getSlots(st, d, r).some(x => x.m == null)));
+const vacantIn = (st, days) => days.reduce((n, d) => n + st.roles.reduce((a, r) => a + getSlots(st, d, r).filter(x => x.m == null).length, 0), 0);
+function askFillMonth() {
+  const st = state, n = vacantIn(st, vacantDays(st)); if (!n) return;
+  const can = st.members.filter(m => m.roleIds.length), un = can.filter(m => !isAnswered(st, m.id, st.month)).length;
+  const placed = monthDates(st, st.month).some(d => st.roles.some(r => getSlots(st, d, r).some(x => x.m != null)));
+  confirmDlg(T('이 달 자동으로 채우기'), [placed ? T('이미 정한 사람은 그대로 둬요.') : '',
+    !un ? '' : un === can.length ? T('아직 아무도 답하지 않아서 모두 되는 걸로 보고 넣어요.') : T('아직 답하지 않은 {n}명은 되는 걸로 보고 넣어요.', { n: un }),
+    T('{month} 빈자리 {n}곳을 채울까요?', { month: monthName(parseM(st.month).m), n })].filter(Boolean).join(' '), T('채우기'), fillMonth);
+}
+function fillMonth() {
+  const days = vacantDays(state); if (!days.length) return;
+  let left = 0;
+  commitSlots(s => {
+    const tmp = JSON.parse(JSON.stringify(s));
+    monthDates(tmp, tmp.month).forEach(d => tmp.roles.forEach(r => {
+      const a = ensureSlots(tmp, d, r); a.forEach(x => { if (x.m != null) x.lock = true; });
+      if (d < todayStr()) { tmp.plan[d][r.id] = a.filter(x => x.m != null); (tmp.needBy[d] = tmp.needBy[d] || {})[r.id] = tmp.plan[d][r.id].length; }   // 지난 날의 빈자리는 횟수에 넣지 않아요
+    }));
+    const out = autoAssign(tmp, tmp.month);
+    days.forEach(d => s.roles.forEach(r => ensureSlots(s, d, r).forEach((x, i) => { const o = out[d][r.id][i]; if (x.m == null && o && o.m != null) { x.m = o.m; x.lock = o.lock; } })));
+    left = vacantIn(s, days);
+  }, { quiet: true }, () => {
+    ui.note = !left ? T('빈자리 없이 모두 채웠어요.') : T('빈자리 {n}곳이 남았어요.', { n: left }) + (noRoleReason(state, days) || ' ' + T('그날 되는 팀원이 모자라요.'));
+    ui.attn = left > 0; ui.resNote = true;
     render();
   });
 }
@@ -2093,7 +2104,7 @@ function viewPlan() {
   const swaps = activeSwaps(st, st.month).filter(s => slotKept(st, s));
   const sel = sheetOn('day') ? ui.pday : null;   // 지금 아래에 펼쳐 둔 날
   {
-    if (dates.length) mid.append(h('div', { class: 'mvrow' }, h('button', { class: 'btn ghost sm', fk: 'monthview', text: T('전체 일정 보기'), onclick: openMonthView })));
+    if (dates.length) mid.append(h('div', { class: 'mvrow' }, vacantDays(st).length ? h('button', { class: 'btn ghost sm', fk: 'monthauto', onclick: askFillMonth }, icon('run', 'sm'), T('이 달 자동으로 채우기')) : null, h('button', { class: 'btn ghost sm', fk: 'monthview', text: T('전체 일정 보기'), onclick: openMonthView })));
     mid.append(calGrid(st.month, d => {
       const n = +d.slice(8);
       if (!dates.includes(d)) {
@@ -4876,7 +4887,7 @@ function hideSplash() {
 }
 window.__rota = {
   prefs, setLang, setPref, missingKeys, T, WEB_VERSION, showLock: () => showLock(), lockInfo: () => ({ on: lockOn(), locked, rec: lockRec ? { it: lockRec.it, bio: lockRec.bio, fails: lockRec.fails, until: lockRec.until } : null }), del,
-  runAuto, runDayAuto, centerDelta, centerField, openSlot, openNeed, addDate, ferr, toast,
+  fillMonth, runDayAuto, centerDelta, centerField, openSlot, openNeed, addDate, ferr, toast,
   useWeekdays: days => { state.weekdays = days; save(); render(); },   // 시험용: 새 팀은 모이는 요일이 비어 있어서, 요일을 정한 팀이 필요한 시험에서 써요
   giveAllRoles: () => { state.members.forEach(m => { m.roleIds = state.roles.map(r => r.id); }); save(); render(); },   // 시험용: 지금 팀의 모든 팀원에게 모든 역할
   autoAssign, monthDates, normalize, getSlots, nudgeText, shareResult,

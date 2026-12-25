@@ -81,7 +81,7 @@ async function leader(opts = {}) {
 /* ===== 2. 배정표: 맡은 횟수 제거, 후보 창에는 남음 ===== */
 {
   const { p } = await leader();
-  await newTeam(p); await tab(p, '배정표'); await p.evaluate(() => window.__rota.runAuto());
+  await newTeam(p); await tab(p, '배정표'); await p.evaluate(() => window.__rota.fillMonth());
   await openDay(p);
   const t = (await main(p)) + (await p.locator('#sheet').innerText());
   ok(!t.includes('맡은 횟수') && (await p.locator('.bars, .bar').count()) === 0, '이번 달 맡은 횟수 removed from 배정표');
@@ -133,7 +133,7 @@ async function leader(opts = {}) {
   ok(await until(async () => (await p.locator('#dlstatus').innerText()).endsWith('마감 지남')) && (await main(p)).includes('마감돼서 더 이상 답을 받지 않아요'), 'leader status flips to 마감 지남 by itself');
   ok((await p.locator('button[data-fk=nudge]').count()) === 0, 'nudge button gone once closed');
   // 공유한 뒤에는 답 다시 받기 단추도, 새 마감 창도 없어요
-  await tab(p, '배정표'); await p.evaluate(() => window.__rota.runAuto());
+  await tab(p, '배정표'); await p.evaluate(() => window.__rota.fillMonth());
   await answerOne(p); await p.locator('button[data-fk=share]').click(); const ob = p.locator('dialog[open] button', { hasText: /^공유하기$/ }); if (await ob.count()) await ob.click();
   await until(async () => (await gs(p)).polls['2027-01'].status === 'confirmed'); await p.keyboard.press('Escape');
   ok((await p.locator('button[data-fk=reopen]').count()) === 0 && (await p.locator('#reopenDl').count()) === 0 && !(await main(p)).includes('답 다시 받기'), 'no reopen button or deadline dialog after sharing');

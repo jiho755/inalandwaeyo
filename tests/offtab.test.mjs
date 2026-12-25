@@ -91,7 +91,7 @@ ok(!t.includes('답 받는 중이에요') && !/\bnull\b/.test(t), 'all answered:
 await closeSheet(lp); await shot(lp, 'c-all-light');
 
 /* 3. 확정 */
-await tab(lp, '배정표'); await lp.evaluate(() => window.__rota.runAuto());
+await tab(lp, '배정표'); await lp.evaluate(() => window.__rota.fillMonth());
 await answerOne(lp); await lp.locator('button[data-fk=share]').click();
 const dlg = await lp.locator('dialog[open] button', { hasText: '공유하기' }).count(); if (dlg) await lp.locator('dialog[open] button', { hasText: '공유하기' }).click();
 await until(async () => (await gs(lp)).polls['2027-01'].status === 'confirmed');

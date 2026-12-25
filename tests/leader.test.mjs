@@ -179,11 +179,16 @@ const clickText = async (page, t, scope = 'main') => { if (scope === 'nav') awai
   const back = s => page.evaluate(x => { window.__rota.setRoot(JSON.parse(x)); localStorage.setItem('rota.v1', window.__rota.serRoot()); }, s);
   const snap = () => page.evaluate(() => JSON.stringify(window.__rota.getState().plan));
   const rootBefore = await keep();
-  await page.evaluate(() => window.__rota.runAuto());
+  ok((await page.locator('button[data-fk=monthauto]').count()) === 0, 'sample month is full: no fill button');
+  await page.evaluate(() => { const s = window.__rota.getState(); Object.values(s.plan).forEach(d => Object.values(d).forEach(l => l.forEach(x => { if (!x.lock) x.m = null; }))); });   // 직접 넣은 한 자리만 남기고 비워요
+  await clickText(page, '설정', 'nav'); await clickText(page, '배정표', 'nav');
+  await page.locator('button[data-fk=monthauto]').click();
+  const ask = await text(page, 'dialog');
+  ok(/이미 정한 사람은 그대로 둬요/.test(ask) && /아직 답하지 않은 2명은 되는 걸로 보고 넣어요/.test(ask) && /1월 빈자리 \d+곳을 채울까요\?/.test(ask), 'fill month asks first', ask);
+  await page.locator('dialog[open] .btn.fill').click();
   const note = await text(page, '.note');
   ok(/빈자리 없이 모두 채웠어요|빈자리 \d+곳이 남았어요/.test(note), 'auto result note', note);
-  ok(/2명이 아직 답하지 않았어요. 되는 걸로 보고 짰어요/.test(note), 'unanswered note on auto', note);
-  ok(/잠근 1곳은 그대로/.test(note), 'lock kept note', note);
+  ok(await page.evaluate(() => { const s = window.__rota.getState(); return s.plan['2027-01-03'].r1[0].m === 'm7' && s.plan['2027-01-03'].r1[0].lock; }), 'hand-placed member kept');
   // manual change
   await openDay(page);
   await page.locator('.slot').nth(1).click();
@@ -209,8 +214,10 @@ const clickText = async (page, t, scope = 'main') => { if (scope === 'nav') awai
   await clickText(page, '배정표', 'nav');
   await openDay(page, '2027-01-10');
   ok((await page.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) >= 1, 'warning on slot');
-  await page.evaluate(() => window.__rota.runAuto());
-  ok((await page.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) === 0, 're-run clears conflict');
+  await page.evaluate(() => window.__rota.fillMonth());
+  ok(await page.evaluate(id => window.__rota.getState().plan['2027-01-10'].r1[0].m === id, st0.m), 'fill month never swaps someone already placed');
+  await page.evaluate(() => { window.__rota.getState().plan['2027-01-10'].r1[0] = { m: null, lock: false }; window.__rota.fillMonth(); });
+  ok(await page.evaluate(id => { const x = window.__rota.getState().plan['2027-01-10'].r1[0].m; return x && x !== id; }, st0.m) && (await page.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) === 0, 'once emptied, someone who can come fills it');
 
   // add / remove date
   await openDay(page, '2027-01-06');
@@ -353,7 +360,7 @@ const clickText = async (page, t, scope = 'main') => { if (scope === 'nav') awai
   await page.evaluate(() => window.__rota.useWeekdays([0]));
   await clickText(page, '배정표', 'nav');
   ok((await text(page, 'h1')) === '배정표' && (await text(page, '.tsw .nm')) === '공연팀', 'title 배정표, team name in 팀 선택');
-  await page.evaluate(() => window.__rota.runAuto());
+  await page.evaluate(() => window.__rota.fillMonth());
   await openDay(page);
   const slotCount = await page.locator('.slot').count();
   const emptyCount = await page.locator('.slot.empty').count();

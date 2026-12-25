@@ -64,7 +64,7 @@ for (const [w, h, font] of [[390, 844, 'm'], [320, 640, 'x']]) {
   await openSheet(p, 'hand'); await p.locator('#sheet .dbtn').first().click(); ok(await sheetOpen(p) && (await p.locator('#sheet .dbtn[aria-pressed=true]').count()) === 1, n + 'hand: marks a day');
   await closeSheet(p); ok((await fk(p, 'hand').innerText()).includes('1/4명 답함') && (await fk(p, 'offdays').innerText()).includes('1명'), n + 'values follow');
   // 이미 배정된 사람이면 안내와 배정표로 가기: 그 날이 바로 열려요
-  const [mid, d] = await p.evaluate(() => { const R = window.__rota; R.runAuto(); const s = R.getState(), d = R.monthDates(s, s.month)[1]; return [Object.values(s.plan[d])[0][0].m, d]; });
+  const [mid, d] = await p.evaluate(() => { const R = window.__rota; R.fillMonth(); const s = R.getState(), d = R.monthDates(s, s.month)[1]; return [Object.values(s.plan[d])[0][0].m, d]; });
   await openSheet(p, 'hand'); await fk(p, 'sel:' + mid).click(); if ((await fk(p, 'off:' + d).getAttribute('aria-pressed')) === 'false') await fk(p, 'off:' + d).click();
   ok((await p.locator('#sheet .onote.attn').count()) === 1 && (await p.locator('main .onote').count()) === 0 && await fk(p, 'goplan').evaluate(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), n + 'warning is on the sheet and in view', [await p.locator('#sheet .onote.attn').count(), await p.locator('main .onote').count(), await fk(p, 'goplan').evaluate(e => [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom, innerHeight])]);
   await fk(p, 'goplan').click(); await p.waitForSelector('#sheet.on #daycard'); ok((await p.locator('#shTitle').innerText()).includes(+d.slice(8) + '일'), n + '배정표로 가기 opens that day');

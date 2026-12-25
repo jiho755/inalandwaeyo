@@ -22,7 +22,6 @@ async function open(o = {}, native = false) {
   await createTeam(p, { name: '미디어/팀', roles: ROLES, members: MEMBERS });
   await p.locator('nav button[data-tab=plan]').click();
   await p.locator('.cal-d').first().waitFor();
-  await p.locator('main button', { hasText: /자동으로 채우기|Fill automatically/ }).first().click().catch(() => {});
   await p.evaluate(() => {
     const R = window.__rota, s = R.getState(), dates = R.monthDates(s, s.month);
     Object.assign(s.plan, R.autoAssign(s, s.month));

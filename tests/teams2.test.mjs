@@ -25,7 +25,7 @@ const clash = [];
 Object.keys(media.plan).forEach(d => media.members.forEach(m => { if (shared.includes(m.personId) && idsOn(media, d).includes(m.id)) { const c = choir.members.find(x => x.personId === m.personId); if (idsOn(choir, d).includes(c.id)) clash.push(d); } }));
 ok(clash.length === 0, 'auto assign never puts the same person in both teams on one day', clash);
 // 자동으로 채우기를 두 팀에서 다시 눌러도 겹치지 않아요
-await p.evaluate(() => window.__rota.runAuto()); await p.locator('button[data-fk=tsw]').first().click(); await p.locator('.topt', { hasText: '공연팀' }).click(); await p.evaluate(() => window.__rota.runAuto());
+await p.evaluate(() => window.__rota.fillMonth()); await p.locator('button[data-fk=tsw]').first().click(); await p.locator('.topt', { hasText: '공연팀' }).click(); await p.evaluate(() => window.__rota.fillMonth());
 r = await root(p); const m2 = r.teams[0], c2 = r.teams[1];
 const clash2 = []; Object.keys(m2.plan).forEach(d => m2.members.forEach(m => { const c = c2.members.find(x => x.personId === m.personId); if (c && idsOn(m2, d).includes(m.id) && idsOn(c2, d).includes(c.id)) clash2.push(d); }));
 ok(clash2.length === 0, 're-running auto assign in both teams keeps them apart', clash2);

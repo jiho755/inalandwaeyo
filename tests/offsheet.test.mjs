@@ -60,7 +60,7 @@ for (const scheme of ['light', 'dark']) {
   await tab(p, '설정'); await p.locator('button[data-fk=signin]').click(); await until(async () => (await main(p)).includes('leader@example.com'));
   await createTeam(p, { name: '공유팀', roles: ['접수'], members: NAMES });
   await p.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve() }, configurable: true }); });
-  await tab(p, '배정표'); await p.evaluate(() => window.__rota.runAuto());
+  await tab(p, '배정표'); await p.evaluate(() => window.__rota.fillMonth());
   const share = async () => { await tab(p, '배정표'); await answerOne(p); await p.locator('button[data-fk=share]').click(); await p.waitForSelector('dialog[open]'); const go = p.locator('dialog[open] .btn.fill'); if (!(await p.locator('dialog[open] textarea').count())) { await go.click(); await until(async () => (await p.locator('dialog[open] textarea').count()) > 0); } await p.evaluate(() => window.__appBack()); await sleep(200); };
   const SH = '배정 결과를 공유했어요', off = async () => { await tab(p, '일정 취합'); return (await main(p)).includes(SH); }, plan = async () => { await tab(p, '배정표'); return (await main(p)).includes(SH); };
   await share();

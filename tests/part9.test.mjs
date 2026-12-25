@@ -32,7 +32,7 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
 {
   const { p, store } = await dev({ user: U });
   await createTeam(p, { name: '회귀팀', roles: ['접수'], members: NAMES }); await tab(p, '배정표');
-  await p.evaluate(() => window.__rota.runAuto()); await doShare(p);
+  await p.evaluate(() => window.__rota.fillMonth()); await doShare(p);
   const pid = (await gs(p)).polls['2027-01'].id; await p.locator('dialog[open] button', { hasText: '닫기' }).click();
   ok(store.get('polls/' + pid).status === 'confirmed', 'month shared (confirmed)');
   await openTeam(p);
@@ -66,7 +66,7 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
   ok(await until(async () => (await p.evaluate(() => window.__rota.sync.status)) === 'saved'), 'saved status');
   await sleep(1900);
   ok((await toastText(p)) === '', 'no toast for creating or autosave');
-  await p.evaluate(() => window.__rota.runAuto()); await sleep(2200);
+  await p.evaluate(() => window.__rota.fillMonth()); await sleep(2200);
   ok((await toastText(p)) === '' && (await p.locator('#toast').innerText()) === '', 'no toast after an edit and its autosave (2.2 s)');
   await answerOne(p); await p.locator('button[data-fk=share]').click();
   if ((await dlgText(p)).includes('그래도')) await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click();
@@ -107,7 +107,7 @@ const below = async (p, inputSel, errSel) => p.evaluate(([a, b]) => { const i = 
 {
   const { p, store } = await dev({ user: U });
   await createTeam(p, { name: '문구팀', roles: ['접수'], members: NAMES }); await tab(p, '배정표');
-  await p.evaluate(() => window.__rota.runAuto()); await doShare(p); await p.locator('dialog[open] button', { hasText: '닫기' }).click();
+  await p.evaluate(() => window.__rota.fillMonth()); await doShare(p); await p.locator('dialog[open] button', { hasText: '닫기' }).click();
   const m = await main(p);
   ok(m.includes('배정 결과를 공유했어요.') && !m.includes('올렸') && !m.includes('답 다시 받기') && (await p.locator('button[data-fk=reopen]').count()) === 0, '배정표: 배정 결과를 공유했어요., no reopen button');
   ok(m.includes('공유한 배정과 같아요') && (await p.locator('button[data-fk=republish]').count()) === 0, 'unchanged: no republish button');
@@ -291,7 +291,7 @@ await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), rootBeforeAdd);
   ok((await p.locator('#shTitle').innerText()).includes('1월 17일') && (await p.locator(sel('2027-01-17')).getAttribute('aria-pressed')) === 'true' && (await p.locator(sel('2027-01-03')).getAttribute('aria-pressed')) === 'false', 'tapping a day selects it and shows its detail');
   await p.locator('button.slot').first().click(); await p.locator('dialog[open] .cand').first().click();
   ok((await p.locator(sel('2027-01-17')).getAttribute('aria-pressed')) === 'true', 'selection is remembered after editing');
-  await p.evaluate(() => window.__rota.runAuto());
+  await p.evaluate(() => window.__rota.fillMonth());
   t = await p.locator(sel('2027-01-17')).innerText(); const t3 = await p.locator(sel('2027-01-03')).innerText();
   ok(/✓/.test(t3) || /빈\d/.test(t3), 'cell status after auto', [t, t3]);
   ok((await p.locator(sel('2027-01-17')).getAttribute('aria-pressed')) === 'true', 'selection survives the auto fill');
@@ -320,7 +320,7 @@ await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), rootBeforeAdd);
 }
 {
   const { p } = await dev({ w: 360, h: 800, colorScheme: 'dark' });
-  await createTeam(p, { name: '달력팀', roles: ['접수', '안내'], members: NAMES }); await tab(p, '배정표'); await p.evaluate(() => window.__rota.runAuto());
+  await createTeam(p, { name: '달력팀', roles: ['접수', '안내'], members: NAMES }); await tab(p, '배정표'); await p.evaluate(() => window.__rota.fillMonth());
   await sleep(1800); await p.screenshot({ path: SHOT + 'plan-360-dark.png', fullPage: true });
 }
 // 키보드 조작

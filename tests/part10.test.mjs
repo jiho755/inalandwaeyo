@@ -130,7 +130,7 @@ async function hangulScan(p, where, allowed = []) {
   await fk(p, 's-lock').click(); await p.waitForSelector('dialog[open]'); await hangulScan(p, 'pin setup', A); await closeDlg(p);
   await fk(p, 'delacct').click().catch(() => {}); await closeDlg(p);
   await tab(p, 'Schedule'); await hangulScan(p, 'plan', A);
-  await p.evaluate(() => window.__rota.runAuto()); await sleep(150); await hangulScan(p, 'plan after auto', A);
+  await p.evaluate(() => window.__rota.fillMonth()); await sleep(150); await hangulScan(p, 'plan after auto', A);
   await openDay(p, '2027-01-03'); await sleep(100); await hangulScan(p, 'plan day', A);
   await closeSheet(p); await p.locator('button[data-fk="cal:2027-01-14"]').click(); await sleep(100); await hangulScan(p, 'free day card', A);
   ok(!/meeting day/.test(await p.locator('#daycard').innerText()) && (await p.locator('#daycard .slot').count()) === 0 && (await p.locator('button[data-fk=addday]').getAttribute('aria-label')) === 'Add Jan 14 Thursday', 'English card: no sentence, aria-label on the button', await p.locator('button[data-fk=addday]').getAttribute('aria-label'));

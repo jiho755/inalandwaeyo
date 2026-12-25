@@ -40,7 +40,7 @@ async function run(scheme) {
   await until(async () => (await p.locator('main').innerText()).includes('목록에 없는 이름'));
   await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + 'l-4-off-link' + sfx + '.png' }); await audit(p, 'off ' + scheme);
   await p.evaluate(() => window.scrollTo(0, 560)); await p.screenshot({ path: SHOT + 'l-5-off-responses' + sfx + '.png' });
-  await tab(p, '배정표'); await p.evaluate(() => window.__rota.runAuto()); await p.screenshot({ path: SHOT + 'l-6-plan' + sfx + '.png' }); await audit(p, 'plan ' + scheme);
+  await tab(p, '배정표'); await p.evaluate(() => window.__rota.fillMonth()); await p.screenshot({ path: SHOT + 'l-6-plan' + sfx + '.png' }); await audit(p, 'plan ' + scheme);
   await p.locator('button', { hasText: '배정결과 공유' }).click(); await p.waitForSelector('dialog[open]'); await p.screenshot({ path: SHOT + 'l-7-publish-dlg' + sfx + '.png' });
   const dl = (await p.locator('dialog[open]').innerText()); if (dl.includes('그래도')) { await p.locator('dialog[open] button', { hasText: /^공유하기$/ }).click(); await p.waitForSelector('dialog[open]:has-text("팀원이 링크에서 내 날짜를 볼 수 있어요")'); await p.screenshot({ path: SHOT + 'l-8-published-dlg' + sfx + '.png' }); }
   await p.locator('dialog[open] button', { hasText: '닫기' }).click(); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
