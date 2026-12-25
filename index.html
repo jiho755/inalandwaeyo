@@ -169,7 +169,8 @@ input[type=text],input[type=date],input[type=time],input[type=datetime-local],te
   width:100%; min-height:max(44px,2.75rem); padding:0.5rem 0.75rem; font-size:max(16px,1rem); background:var(--surface); border:1px solid var(--line); border-radius:0.75rem;
 }
 textarea{ min-height:6rem; resize:vertical; }
-#askcard .one{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }   /* 이름이 길면 줄을 넘기지 않고 줄여요 */
+@media (max-width:389px){ #plancard [data-fk=republish]{ font-size:max(13px,0.8125rem); padding-left:0.625rem; padding-right:0.625rem; } }   /* 좁은 폰에서 제목 끝 글자를 덮지 않게 */
+#askcard .one, #plancard .one{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }   /* 이름이 길면 줄을 넘기지 않고 줄여요 */
 .linkrow{ display:flex; align-items:center; gap:0.5rem; width:100%; min-height:max(44px,2.75rem); margin-top:0.5rem; padding:0.5rem 0.75rem; background:var(--surface); border:1px solid var(--line); border-radius:0.75rem; cursor:pointer; font:inherit; font-size:0.9375rem; text-align:left; color:var(--text); }
 .linkrow .lt{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .linkrow svg{ flex:none; color:var(--muted); }
@@ -480,6 +481,7 @@ html[data-font=s]{ font-size:90%; } html[data-font=l]{ font-size:115%; } html[da
 .swatch{ display:inline-block; width:1.125rem; height:1.125rem; border-radius:50%; margin-right:0.5rem; vertical-align:-0.1875rem; background:#5b2a4e; box-shadow:inset 0 0 0 1px light-dark(rgba(0,0,0,.22),rgba(255,255,255,.4)); }
 .swatch[data-color=navy]{ background:#1a2a44; } .swatch[data-color=dusty]{ background:#5a728a; } .swatch[data-color=sand]{ background:#c8b7a6; } .swatch[data-color=ivory]{ background:#f6f1eb; } .swatch[data-color=white]{ background:#fff; }
 div.srow{ cursor:default; }
+.srow.rdot{ position:relative; } .srow.rdot::after{ content:''; position:absolute; top:0.5rem; right:0.5rem; width:0.5rem; height:0.5rem; border-radius:50%; background:light-dark(#d93025, #ff6b60); }   /* 볼 것이 있는 줄: 오른쪽 위 빨간 점 */
 .srow .sl{ flex:1 1 auto; min-width:0; font-weight:500; }
 .srow .sv{ flex:0 1 auto; max-width:60%; color:var(--muted); font-size:max(13px,0.9375rem); text-align:right; }
 .srow svg{ flex:none; color:var(--muted); }
@@ -2253,11 +2255,11 @@ function viewOff() {
   // '직접 고치기'가 열려 있으면 안내는 그 안에 보여요
   if (!sheetOn('hand')) root.append(...offNote('margin:8px 0 0'));
 
-  // 직접 고치기, 날짜별로 못 하는 사람: 누르면 아래에서 올라와요
+  // 날짜별로 안 되는 팀원, 직접 고치기: 누르면 아래에서 올라와요. 안 되는 팀원이 있으면 줄 오른쪽 위에 빨간 점
   const ansN = st.members.filter(m => isAnswered(st, m.id, st.month)).length, offN = st.members.filter(m => offCount(st, m.id, st.month)).length;
   root.append(h('section', { class: 'sec', style: 'margin-top:calc(1.75rem + 6px)' }, h('h2', { text: T('받은 답 확인') }), h('div', { class: 'slist offlist' },
-    srow(T('팀장이 직접 고치기'), T('{n}/{total}명 답함', { n: ansN, total: st.members.length }), { fk: 'hand', pop: true, onclick: openHand }),
-    dates.length ? srow(T('날짜별로 못 하는 사람'), offN ? ppl(offN) : T('없음'), { fk: 'offdays', pop: true, onclick: openOffDays }) : null)));
+    dates.length ? srow(T('날짜별로 안 되는 팀원'), offN ? ppl(offN) : T('없음'), { fk: 'offdays', pop: true, dot: offN > 0, onclick: openOffDays }) : null,
+    srow(T('팀장이 직접 고치기'), T('{n}/{total}명 답함', { n: ansN, total: st.members.length }), { fk: 'hand', pop: true, onclick: openHand }))));
   return root;
 }
 function offNote(style) {
@@ -2289,7 +2291,7 @@ function handBody() {
     dates.length ? grid : null, ...offNote('margin:8px 0 0'),
     h('button', { class: 'btn ghost wide', style: 'margin-top:8px', text: T('{name}님은 다 돼요', { name: sel.name }), fk: 'allok', onclick: () => allOk(sel) }));
 }
-function openOffDays() { openSheet({ key: 'offdays', title: () => T('날짜별로 못 하는 사람'), body: offDaysBody, max: 0.5, fixed: true }); }
+function openOffDays() { openSheet({ key: 'offdays', title: () => T('날짜별로 안 되는 팀원'), body: offDaysBody, max: 0.5, fixed: true }); }
 function offDaysBody() {
   const st = state, dates = monthDates(st, st.month);
   if (ui.tab !== 'off' || !dates.length) return null;
@@ -2371,7 +2373,7 @@ function srow(label, value, o) {
   o = o || {};
   const kids = [h('span', { class: 'sl', text: label }), value ? h('span', { class: 'sv' + (o.attn ? ' attn' : ''), id: o.vid }, value) : null, o.chev ? icon('right', 'sm') : null];
   if (o.href) return h('a', { class: 'srow', href: o.href, fk: o.fk, onclick: o.onclick }, ...kids);
-  if (o.onclick) return h('button', { type: 'button', class: 'srow' + (o.danger ? ' danger' : ''), fk: o.fk, disabled: o.disabled ? true : null, 'aria-haspopup': o.pop ? 'dialog' : null, onclick: o.onclick }, ...kids);
+  if (o.onclick) return h('button', { type: 'button', class: 'srow' + (o.danger ? ' danger' : '') + (o.dot ? ' rdot' : ''), fk: o.fk, disabled: o.disabled ? true : null, 'aria-haspopup': o.pop ? 'dialog' : null, onclick: o.onclick }, ...kids);
   return h('div', { class: 'srow' + (o.danger ? ' danger' : ''), fk: o.fk }, ...kids);
 }
 function openChoose(title, opts, cur, onPick, fkPrefix) {
@@ -4300,9 +4302,9 @@ function linkSection() {
   const allIn = st.members.length > 0 && !un.length, fin = !!p && p.status === 'confirmed';
   // 지금 상황을 배정표의 '배정 결과를 공유했어요.' 와 같은 모양의 카드 하나에, 늘 두 줄(제목과 한 줄)로 보여 줘요
   const total = st.members.length, names = un.map(m => m.name), count = (allIn ? T('{n}명 모두 답했어요', { n: total }) : T('{total}명 중 {n}명 답했어요', { total, n: done.length })) + '.';
-  const left = allIn ? [T('배정표 메뉴에서 팀원을 설정해 주세요.')]
-    : [T('아직 안 한 사람: {names}', { names: names.length > 4 ? T('{names} 외 {n}명', { names: names.slice(0, 3).join(', '), n: names.length - 3 }) : names.join(', ') }), 'attn one'];
-  const statusCard = ([title, [text, cls]], btn) => h('section', { class: 'card', id: 'askcard' }, h('h3', { text: title }), h('p', { class: 'hint' + (cls ? ' ' + cls : ''), text }), btn || null);
+  const left = allIn ? [T('아래 받은 답 확인 항목을 확인해 주세요. 날짜별로 못 하는 팀원이 있는 경우 알림이 표시됩니다.')]
+    : [nameLine(names, [x => T('아직 안 한 사람: {names}', { names: x })])];
+  const statusCard = ([title, [text, cls]], btn) => h('section', { class: 'card', id: 'askcard' }, h('h3', { text: title }), text.nodeType ? text : h('p', { class: 'hint' + (cls ? ' ' + cls : ''), text }), btn || null);
   if (!p) {
     if (done.length) sec.append(statusCard([count, left]));
     // 안내 문구와 링크 만들기 버튼은 한 묶음으로 붙이고(4px), 위 내용과는 36px 띄워요
@@ -4329,29 +4331,39 @@ function linkSection() {
   const pd = pendingSection(p.id); if (pd) sec.append(pd);
   return sec;
 }
-function ackLines(month, ak) {
-  if (!ak.n) return h('p', { class: 'hint', id: 'ackline', text: T("아직 확인한 사람이 없어요. 팀원이 링크에서 '배정 확인했어요'를 누르면 여기에 나와요.") });
-  if (!ak.un.length) return h('p', { class: 'hint', id: 'ackline', text: T('맡은 {n}명이 모두 확인했어요.', { n: ak.total }) });
-  return [h('p', { id: 'ackline', text: T('{total}명 중 {n}명이 확인했어요', { total: ak.total, n: ak.n }) }), h('p', { class: 'hint attn', text: T('아직 확인 안 한 사람: {names}', { names: ak.un.join(', ') }) }),
-    h('button', { class: 'btn ghost wide', style: 'margin-top:0.75rem', fk: 'acknudge', onclick: () => copyOut(ackText(state, month, ak.un), T('안 한 사람에게 보낼 글을 복사했어요.')) }, icon('copy'), T('안 한 사람에게 보낼 문구 복사'))];
+// 이름을 한 줄에 들어가는 만큼만 적고 나머지는 '외 n명'으로 줄여요. 화면 폭과 글자 크기에 맞춰 render()의 fitNames가 골라요
+function nameLine(names, forms, attrs) {
+  const more = [3, 2, 1].filter(k => k < names.length).map(k => T('{names} 외 {n}명', { names: names.slice(0, k).join(', '), n: names.length - k }));
+  const list = names.length > 4 ? more : [names.join(', '), ...more], el = h('p', Object.assign({ class: 'hint attn one' }, attrs));
+  el._fit = forms.flatMap(f => list.map(f)); el.textContent = el._fit[0];
+  return el;
+}
+function fitNames(root) {
+  root.querySelectorAll('.card .one').forEach(el => { for (const t of el._fit || []) { el.textContent = t; if (el.scrollWidth <= el.clientWidth) break; } });
 }
 function planPollBar() {
   const month = state.month, p = state.polls[month];
   const cc = conflictCount(month), wrap = h('div');
-  if (cc) wrap.append(h('p', { class: 'note attn', role: 'status', text: T(fillTodo(state).off.size && !(ui.note && ui.resNote && ui.attn)   // 자동으로 바꿀 수 있는 자리가 있을 때만 버튼을 알려 줘요. 방금 눌렀는데 못 바꿨으면 직접
-    ? '못 하는 날과 겹치는 자리가 {n}곳 있어요. 이 달 자동으로 채우기를 누르거나, 안 되는 사람을 눌러 직접 바꿔 주세요.' : '못 하는 날과 겹치는 자리가 {n}곳 있어요. 안 되는 사람을 눌러 직접 바꿔 주세요.', { n: cc }) }));
+  if (cc) wrap.append(h('p', { class: 'note attn', role: 'status' },
+    T('못 하는 날과 겹치는 자리가 {n}곳 있어요.', { n: cc }), h('br'),
+    // 자동으로 바꿀 수 있는 자리가 있을 때만 버튼을 알려 줘요. 방금 눌렀는데 못 바꿨으면 직접
+    fillTodo(state).off.size && !(ui.note && ui.resNote && ui.attn) ? T('이 달 자동으로 채우기를 눌러 바꿔 주세요.') : T('안 되는 사람을 눌러 직접 바꿔 주세요.')));
   if (!p || p.status !== 'confirmed') return wrap;
   const ch = isChanged(month);
   // 공유한 뒤에 고친 게 있으면 '공유했어요'는 보여 주지 않아요. 누가 확인했는지는 그대로 보여요
   const ak = ch ? null : ackInfo(state, month), edited = !ch && editedSince(month);
   if (edited && !ak) return wrap;
-  wrap.append(h('section', { class: 'card' },
-    h('h3', { text: ch ? T('공유한 배정과 달라요') : edited ? T('배정 확인') : T('배정 결과를 공유했어요.') }),
+  // 카드는 늘 두 줄(제목과 한 줄)이에요
+  const some = ak && ak.n && ak.un.length;
+  wrap.append(h('section', { class: 'card', id: 'plancard' },
+    h('h3', { text: ch ? T('공유한 배정과 달라요') : some ? T('{total}명 중 {n}명이 확인했어요', { total: ak.total, n: ak.n }) + '.' : edited ? T('배정 확인') : T('배정 결과를 공유했어요.') }),
     // 바뀐 사람 문구는 예전처럼 제목 바로 아래, 버튼은 그 첫 줄과 가운데를 맞춰요
     ch ? h('div', { class: 'row', style: 'align-items:flex-start;flex-wrap:nowrap;gap:12px' },
-        h('p', { class: 'hint attn', style: 'flex:1;min-width:0;margin:0', text: T('바뀐 사람: {names}', { names: changedPeople(month).join(', ') }) }),
+        nameLine(changedPeople(month), [x => T('바뀐 사람: {names}', { names: x }), x => x], { style: 'flex:1;min-width:0;margin:0' }),
         h('button', { class: 'btn fill', style: 'flex:0 1 auto;max-width:55%;white-space:normal;margin-top:calc((1.5 * max(13px,0.875rem) - max(44px,2.75rem)) / 2)', fk: 'republish', disabled: live.busy ? true : null, text: T('바뀐 배정 다시 공유'), onclick: () => askPublish(null, T('바뀐 배정 다시 공유')) }))
-      : ak ? ackLines(month, ak) : h('p', { class: 'hint', text: T('공유한 배정과 같아요.') })));
+      : some ? [nameLine(ak.un, [x => T('아직 확인 안 한 사람: {names}', { names: x })]),
+        h('button', { class: 'btn ghost wide', style: 'margin-top:0.75rem', fk: 'acknudge', onclick: () => copyOut(ackText(state, month, ak.un), T('안 한 사람에게 보낼 글을 복사했어요.')) }, icon('copy'), T('안 한 사람에게 보낼 문구 복사'))]
+      : h('p', { class: 'hint', text: !ak ? T('공유한 배정과 같아요.') : ak.n ? T('맡은 {n}명이 모두 확인했어요.', { n: ak.total }) : T('아직 확인한 사람이 없어요.') })));
   return wrap;
 }
 
@@ -5052,7 +5064,7 @@ function render() {
     paintSheet();
     shownScope = scopeNow();
     typedEls().forEach(el => { el._base = el.value; const old = typed.get(keyOf(el)); if (old) restoreTyped(el, old); });
-    fitFrame();
+    fitNames(main); fitFrame();
     const mid = frameScroller();
     if (mid && fixedOn()) { window.scrollTo(0, 0); mid.scrollTop = pos; } else window.scrollTo(0, pos);
     if (!dlg.open && (fk || focusKey)) {

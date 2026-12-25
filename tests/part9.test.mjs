@@ -304,7 +304,7 @@ await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), rootBeforeAdd);
   ok(await p.locator('#daycard button.slot.bad').first().evaluate(e => { const red = c => { const v = c.match(/\d+/g).map(Number); return v[0] > 150 && v[1] < 120 && v[2] < 120; }; const x = e.querySelector('.x'); return x && x.textContent === '!' && red(getComputedStyle(x).color) && red(getComputedStyle(e).borderTopColor); }), 'detail card: red ! and red border on the conflicting slot');
   await p.screenshot({ path: '/home/claude/rota/shots10/conflict.png' });
   ok(await p.locator(sel('2027-01-10') + ' .s .x').evaluate(e => { const c = getComputedStyle(e).color.match(/\d+/g).map(Number); return e.textContent === '!' && c[0] > 150 && c[0] - c[1] > 60 && c[0] - c[2] > 60; }), 'conflict mark is red');
-  { const m = await main(p); ok(!m.includes('자동으로 채우기를 다시') && (!m.includes('겹치는 자리') || m.includes('안 되는 사람을 눌러 직접 바꿔 주세요.')), 'conflict note asks to tap the person, no auto fill wording'); }
+  { const m = await main(p); ok(!m.includes('자동으로 채우기를 다시') && (!m.includes('겹치는 자리') || /안 되는 사람을 눌러 직접 바꿔 주세요\.|이 달 자동으로 채우기를 눌러 바꿔 주세요\./.test(m)), 'conflict note says how to change them'); }
   ok((await p.locator(sel('2027-01-10')).getAttribute('aria-label')).includes('겹침 1곳'), 'conflict in the accessible name');
   // 오늘 표시
   await closeSheet(p); await p.locator('button[aria-label="이전 달"]').click();

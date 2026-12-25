@@ -241,7 +241,7 @@ const clickText = async (page, t, scope = 'main') => { if (scope === 'nav') awai
   ok(!/카톡으로 받기|답장 붙여넣기|물어보기 문구|읽어 보기|적용하기/.test(offTxt) && (await page.locator('#replies').count()) === 0, 'ask copy, paste box and parser are gone');
   ok((offTxt.match(/\d+명 중 \d+명 답했어요/g) || []).length === 1 && !/링크로 \d+명이 답했어요/.test(offTxt), 'exactly one count line');
   ok(offTxt.includes('20명 중 18명 답했어요') && offTxt.includes('마감까지 3일'), 'status shows 마감까지 3일', offTxt.slice(0, 200));
-  ok(offTxt.indexOf('링크로 답 받기') < offTxt.indexOf('팀장이 직접 고치기') && offTxt.includes('날짜별로 못 하는 사람'), 'link section first, leader correction after, per-date list stays');
+  ok(offTxt.indexOf('링크로 답 받기') < offTxt.indexOf('팀장이 직접 고치기') && offTxt.includes('날짜별로 안 되는 팀원'), 'link section first, leader correction after, per-date list stays');
   await page.locator('#deadline').fill('2026-12-17'); await page.locator('#deadline').blur();
   ok((await text(page, 'main')).includes('오늘 오후 11시 59분 마감'), 'deadline today shows the time (old date-only keeps 23:59 until edited)', (await text(page, '#dlstatus')));
   await page.locator('#deadline').fill('2026-12-10'); await page.locator('#deadline').blur();

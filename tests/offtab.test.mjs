@@ -25,7 +25,7 @@ await createTeam(lp, { name: '운영팀', roles: ['접수'], members: NAMES });
 await tab(lp, '일정 취합');
 let t = await main(lp);
 ok(!/명 중 \d+명 답했어요/.test(t) && !/\bnull\b/.test(t), 'no link and no answer: no count line');
-ok(t.indexOf('링크로 답 받기') >= 0 && t.indexOf('링크로 답 받기') < t.indexOf('팀장이 직접 고치기') && t.indexOf('팀장이 직접 고치기') < t.indexOf('날짜별로 못 하는 사람'), 'order: link, leader correction, per-date');
+ok(t.indexOf('링크로 답 받기') >= 0 && t.indexOf('링크로 답 받기') < t.indexOf('날짜별로 안 되는 팀원') && t.indexOf('날짜별로 안 되는 팀원') < t.indexOf('팀장이 직접 고치기'), 'order: link, per-date, leader correction');
 ok(!/카톡으로 받기|답장 붙여넣기|읽어 보기|적용하기|물어보기|답장 문구/.test(t) && (await lp.locator('main textarea').count()) === 0, 'removed sections are gone', [t.match(/카톡으로 받기|답장 붙여넣기|읽어 보기|적용하기|물어보기|답장 문구/), await lp.locator('main textarea').count()]);
 ok(await lp.evaluate(() => !('askText' in window.__rota) && !('parseReplies' in window.__rota)), 'askText / parseReplies not exported');
 ok((await lp.locator('button[data-fk=nudge]').count()) === 0, 'no nudge button without a link');
@@ -87,7 +87,7 @@ await lp.locator('.chip.mc', { hasText: '윤서아' }).click(); await lp.locator
 await lp.locator('.chip.mc', { hasText: '조은우' }).click(); await lp.locator('button', { hasText: '다 돼요' }).last().click();
 t = await main(lp);
 ok(t.includes('8명 모두 답했어요.') && (await lp.locator('button[data-fk=nudge]').count()) === 0, 'all answered: no nudge button');
-ok(t.includes('배정표 메뉴에서 팀원을 설정해 주세요.') && !/\bnull\b/.test(t), 'all answered: no "답 받는 중이에요", no stray null', t.slice(0, 200));
+ok(t.includes('아래 받은 답 확인 항목을 확인해 주세요. 날짜별로 못 하는 팀원이 있는 경우 알림이 표시됩니다.') && !/\bnull\b/.test(t), 'all answered: no "답 받는 중이에요", no stray null', t.slice(0, 200));
 await closeSheet(lp); await shot(lp, 'c-all-light');
 
 /* 3. 확정 */

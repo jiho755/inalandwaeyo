@@ -258,7 +258,7 @@ export async function setTeamName(p, name, toSettings = false) {
   await p.locator('#teamName').fill(name); await p.locator('#teamName').blur();
   if (toSettings) await p.locator('nav button', { hasText: '설정' }).click();
 }
-/* 아래에서 올라오는 시트: 배정표의 날짜 상세, 모이는 날, 팀장이 직접 고치기, 날짜별로 못 하는 사람, 설정의 고르기 */
+/* 아래에서 올라오는 시트: 배정표의 날짜 상세, 모이는 날, 팀장이 직접 고치기, 날짜별로 안 되는 팀원, 설정의 고르기 */
 export const sheetOpen = p => p.evaluate(() => { const s = document.getElementById('sheet'); return !s.hidden && s.classList.contains('on'); });
 export async function closeSheet(p) { if (await sheetOpen(p)) { await p.locator('#sheet button[data-fk=shclose]').click(); await p.waitForFunction(() => document.getElementById('sheet').hidden); } }
 // 배정표에서 날짜 상세 열기. d를 안 주면 오늘 이후 첫 모이는 날 (예전에 처음부터 펼쳐져 있던 날)

@@ -1,4 +1,4 @@
-// 날짜별로 못 하는 사람(아래에서 올라오는 시트), 공유한 뒤 수정하면 '배정 결과를 공유했어요' 숨기기, 긴 토스트
+// 날짜별로 안 되는 팀원(아래에서 올라오는 시트), 공유한 뒤 수정하면 '배정 결과를 공유했어요' 숨기기, 긴 토스트
 import { answerOne, openDay, openSheet, closeSheet, sheetOpen, createTeam, chromium, startServer, makeStore, device, ok, summary } from './harness.mjs';
 const { srv, base } = await startServer();
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -16,7 +16,7 @@ for (const scheme of ['light', 'dark']) {
   await createTeam(p, { name: '시트팀', roles: ['접수'], members: NAMES }); await tab(p, '일정 취합');
   const ds = await p.evaluate(() => { const R = window.__rota, s = R.getState(), d = R.monthDates(s, s.month); s.off[s.members[0].id] = [d[0]]; s.off[s.members[1].id] = [d[0], d[1]]; return d; });
   await tab(p, '배정표'); await tab(p, '일정 취합');
-  ok((await main(p)).includes('날짜별로 못 하는 사람') && (await p.locator('main .sumrow').count()) === 0, scheme + ': only the name shows on the screen');
+  ok((await main(p)).includes('날짜별로 안 되는 팀원') && (await p.locator('main .sumrow').count()) === 0, scheme + ': only the name shows on the screen');
   const b = p.locator('button[data-fk=offdays]');
   ok(await b.evaluate(e => e.offsetHeight >= 44 && e.scrollWidth <= e.clientWidth + 1), scheme + ': it is a button');
   await b.scrollIntoViewIfNeeded(); await p.screenshot({ path: '/tmp/offsheet-btn-' + scheme + '.png' });
@@ -25,7 +25,7 @@ for (const scheme of ['light', 'dark']) {
   ok(Math.abs(r.bottom - r.vh) < 1 && Math.abs(r.h - r.vh / 2) < 2 && r.w === r.vw, scheme + ': half-height sheet at the bottom', r);
   const rows = await p.locator('#sheet .sumrow').allInnerTexts();
   ok(rows.length === ds.length && rows[0].includes('김서연') && rows[0].includes('이도윤') && rows[1].includes('이도윤') && !rows[1].includes('김서연') && rows[2].includes('못 하는 사람이 없어요'), scheme + ': names per date', rows);
-  ok((await p.locator('#shTitle').innerText()) === '날짜별로 못 하는 사람' && await p.evaluate(() => { const h = document.querySelector('.sh-head h2').getBoundingClientRect(), x = document.querySelector('[data-fk=shclose]').getBoundingClientRect(); return Math.abs(h.left + h.width / 2 - innerWidth / 2) < 1 && x.left < 20 && x.width >= 44 && x.right <= h.left + 1 && Math.abs((x.top + x.bottom) / 2 - (h.top + h.bottom) / 2) < 1.5; }), scheme + ': X on the left, title centred');
+  ok((await p.locator('#shTitle').innerText()) === '날짜별로 안 되는 팀원' && await p.evaluate(() => { const h = document.querySelector('.sh-head h2').getBoundingClientRect(), x = document.querySelector('[data-fk=shclose]').getBoundingClientRect(); return Math.abs(h.left + h.width / 2 - innerWidth / 2) < 1 && x.left < 20 && x.width >= 44 && x.right <= h.left + 1 && Math.abs((x.top + x.bottom) / 2 - (h.top + h.bottom) / 2) < 1.5; }), scheme + ': X on the left, title centred');
   await p.screenshot({ path: '/tmp/offsheet-half-' + scheme + '.png' });
   // 위로 끌면 화면 가득
   const drag = async (dy, ms = 0) => { const q = await box(p), x = 260; await p.mouse.move(x, q.top + 12); await p.mouse.down(); for (let i = 1; i <= 8; i++) { await p.mouse.move(x, q.top + 12 + dy * i / 8); await sleep(ms || 8); } await sleep(ms ? 150 : 0); await p.mouse.up(); await sleep(600); };

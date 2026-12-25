@@ -31,12 +31,13 @@ async function setup({ w = 390, scheme = 'light', font = 'm', memo } = {}) {
   t.done = async (...ps) => { [L, ...ps].forEach(p => errs.push(...p.errs)); if (store.violations.length) errs.push(...store.violations); for (const p of ps) await p.ctx.close(); await d.ctx.close(); };
   return Object.assign(t, { store, L, d });
 }
-const line = L => L.locator('#ackline').innerText();
+// 몇 명이 확인했는지 적힌 줄: 일부만 확인했으면 제목, 아니면 둘째 줄
+const line = async L => { const l = (await L.locator('#plancard').innerText()).split(/\n+/).filter(Boolean); return /^\d/.test(l[0]) ? l[0].replace(/\.$/, '') : l[1]; };
 const card = L => L.locator('.planbot section.card').innerText();
 /* ===== 확인 ===== */
 {
   const t = await setup(), { L } = t;
-  ok(await until(async () => (await line(L)) === "아직 확인한 사람이 없어요. 팀원이 링크에서 '배정 확인했어요'를 누르면 여기에 나와요.") && !(await fk(L, 'acknudge').count()), 'right after sharing: says where it will show', await card(L));
+  ok(await until(async () => (await line(L)) === '아직 확인한 사람이 없어요.') && !(await fk(L, 'acknudge').count()), 'right after sharing: says where it will show', await card(L));
   await L.screenshot({ path: '/tmp/ak-L0.png' });
   const A = await t.open('김서연');
   ok(await A.locator('#ackbtn').innerText() === '배정 확인했어요' && !(await A.locator('#icsbtn').getAttribute('class')).includes('fill') && !(await A.locator('#acked').count()), 'member: one strong button at the bottom');
@@ -55,7 +56,7 @@ const card = L => L.locator('.planbot section.card').innerText();
   const C = await t.open('박하준'), B = await t.open('이도윤'); await C.locator('#ackbtn').click(); ok(await until(async () => (await line(L)) === '3명 중 2명이 확인했어요'), 'second person counted');
   // 배정이 바뀌면 바뀐 사람만 다시: 김서연 1/3 → 이도윤. 이도윤은 옛 화면을 열어 둔 채예요
   await L.evaluate(([d, r, m]) => { const s = window.__rota.getState(); s.plan[d][r][0] = { m, lock: true }; }, [t.dates[0], t.roles[0], t.ids['이도윤']]); await nav(L, 1); await nav(L, 0);
-  ok((await card(L)).includes('공유한 배정과 달라요') && !(await L.locator('#ackline').count()), 'changed but not shared again: no count');
+  ok((await card(L)).includes('공유한 배정과 달라요') && !(await card(L)).includes('확인했어요'), 'changed but not shared again: no count');
   await fk(L, 'republish').click(); await L.waitForSelector('dialog[open] #shareNote'); await L.keyboard.press('Escape');
   ok(await until(async () => (await line(L)) === '3명 중 1명이 확인했어요') && (await card(L)).includes('아직 확인 안 한 사람: 김서연, 이도윤'), 'after sharing again only changed people must confirm again', await card(L));
   await B.locator('#ackbtn').click(); ok(await until(async () => (await B.locator('#toast').innerText()) === '배정이 바뀌었어요. 다시 확인해 주세요.') && !t.ack('이도윤') && (await B.locator('.day.mine').count()) === 3 && await B.locator('#ackbtn').count() === 1, 'old screen: shows the new schedule first, does not confirm the old one');

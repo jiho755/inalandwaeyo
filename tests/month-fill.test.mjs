@@ -59,13 +59,13 @@ const patch = (L, fn, arg) => L.evaluate(([src, arg]) => { const R = window.__ro
   const X = ['김서연', '이도윤', '박하준'];
   await set([X]); ok(!(await fk(L, 'monthauto').count()), 'all filled and everyone can come: no button');
   const warn = async () => (await L.locator('.planbot .note.attn').allInnerTexts()).join();
-  await set([X], { 김서연: [1, 3] }); ok(await warn() === '못 하는 날과 겹치는 자리가 2곳 있어요. 이 달 자동으로 채우기를 누르거나, 안 되는 사람을 눌러 직접 바꿔 주세요.', 'the yellow note points to the button', await warn()); await L.screenshot({ path: '/tmp/mf-6.png' }); t = await ask(); await L.screenshot({ path: '/tmp/mf-4.png' });
+  await set([X], { 김서연: [1, 3] }); ok(await warn() === '못 하는 날과 겹치는 자리가 2곳 있어요.\n이 달 자동으로 채우기를 눌러 바꿔 주세요.', 'the yellow note points to the button', await warn()); await L.screenshot({ path: '/tmp/mf-6.png' }); t = await ask(); await L.screenshot({ path: '/tmp/mf-4.png' });
   ok(t.includes('못 하는 날이 된 자리 2곳은 다른 팀원으로 바꿔요. 나머지는 그대로 둬요. 1월 배정을 바꿀까요?') && t.includes('바꾸기') && !t.includes('빈자리'), 'someone can no longer come: button shows, says how many change', t);
   await yes(); let a1 = await row(1), a3 = await row(3);
   ok([a1, a3].every(x => { const l = x.split(','); return !['김서연', '이도윤', '박하준', 'null'].includes(l[0]) && l[1] === '이도윤' && l[2] === '박하준'; }) && await row(0) === X.join() && await row(2) === X.join() && await row(4) === X.join(), 'only those two slots change, to people who can come', [a1, a3]);
   ok(await note() === '못 하는 날이 된 자리를 모두 바꿨어요.' && !(await fk(L, 'monthauto').count()), 'note; button gone', await note());
   // 직접 넣은 사람은 못 하는 날이어도 그대로
-  await set([X, ['김서연*', '이도윤', '박하준']], { 김서연: [1] }); ok(!(await fk(L, 'monthauto').count()), 'only a hand-placed person is off: nothing to do automatically'); ok(await warn() === '못 하는 날과 겹치는 자리가 1곳 있어요. 안 되는 사람을 눌러 직접 바꿔 주세요.', 'and the note asks to change them by hand', await warn());
+  await set([X, ['김서연*', '이도윤', '박하준']], { 김서연: [1] }); ok(!(await fk(L, 'monthauto').count()), 'only a hand-placed person is off: nothing to do automatically'); ok(await warn() === '못 하는 날과 겹치는 자리가 1곳 있어요.\n안 되는 사람을 눌러 직접 바꿔 주세요.', 'and the note asks to change them by hand', await warn());
   await set([X, ['김서연*', '이도윤', '박하준'], X], { 김서연: [1], 박하준: [1] }); t = await ask(); ok(t.includes('자리 1곳은'), 'hand-placed person is not counted', t); await yes(); a1 = await row(1); ok(a1.startsWith('김서연*,이도윤,') && !a1.endsWith('박하준') && !a1.endsWith('null'), 'hand-placed stays, the automatic one changes', a1);
   // 빈자리와 같이
   await set([X, [null, '이도윤', '박하준']], { 이도윤: [1] }); t = await ask(); ok(t.includes('못 하는 날이 된 자리 1곳은 다른 팀원으로 바꿔요. 나머지는 그대로 둬요. 1월 빈자리 1곳을 채울까요?'), 'both at once', t); await yes();
