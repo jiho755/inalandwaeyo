@@ -1690,32 +1690,62 @@ function noRoleReason(st, dates) {
   const none = st.roles.filter(r => !st.members.some(m => m.roleIds.includes(r.id)));
   return none.some(r => dates.some(d => getSlots(st, d, r).some(x => x.m == null))) ? ' ' + T('맡을 수 있는 팀원이 없는 역할이 있어요. 팀 관리에서 팀원마다 역할을 골라 주세요.') : '';
 }
-// 이 달 빈자리 채우기: 이미 정한 사람과 지난 날짜는 그대로 두고, 오늘부터의 빈자리만 채워요
-const vacantDays = st => monthDates(st, st.month).filter(d => d >= todayStr() && st.roles.some(r => getSlots(st, d, r).some(x => x.m == null)));
-const vacantIn = (st, days) => days.reduce((n, d) => n + st.roles.reduce((a, r) => a + getSlots(st, d, r).filter(x => x.m == null).length, 0), 0);
-function askFillMonth() {
-  const st = state, n = vacantIn(st, vacantDays(st)); if (!n) return;
-  const can = st.members.filter(m => m.roleIds.length), un = can.filter(m => !isAnswered(st, m.id, st.month)).length;
-  const placed = monthDates(st, st.month).some(d => st.roles.some(r => getSlots(st, d, r).some(x => x.m != null)));
-  confirmDlg(T('이 달 자동으로 채우기'), [placed ? T('이미 정한 사람은 그대로 둬요.') : '',
-    !un ? '' : un === can.length ? T('아직 아무도 답하지 않아서 모두 되는 걸로 보고 넣어요.') : T('아직 답하지 않은 {n}명은 되는 걸로 보고 넣어요.', { n: un }),
-    T('{month} 빈자리 {n}곳을 채울까요?', { month: monthName(parseM(st.month).m), n })].filter(Boolean).join(' '), T('채우기'), fillMonth);
+// 이 달 자동으로 채우기: 오늘부터의 빈자리를 채우고, 자동으로 들어갔는데 못 하는 날이 된 사람은 다른 팀원으로 바꿔요. 직접 넣은(잠긴) 사람과 나머지는 그대로예요
+const slotKey = (d, r, i) => d + ':' + r.id + ':' + i;
+function fillTodo(st) {
+  const vac = new Set(), off = new Set(), move = new Set();
+  monthDates(st, st.month).filter(d => d >= todayStr()).forEach(d => {
+    st.roles.forEach(r => getSlots(st, d, r).forEach((x, i) => { if (x.m == null) vac.add(slotKey(d, r, i)); else if (!x.lock && isOff(st, x.m, d)) off.add(slotKey(d, r, i)); }));
+    // 고정 멤버가 못 하게 된 날, 서브가 그날 다른 역할에 자동으로 들어가 있으면 그 자리도 비워서 서브를 고정 역할로 옮겨요
+    st.roles.forEach(r => {
+      const { main, sub } = fixOf(r);
+      if (!sub || isOff(st, sub, d) || !getSlots(st, d, r).some((x, i) => off.has(slotKey(d, r, i)) && x.m === main[0])) return;
+      st.roles.forEach(q => { if (q !== r) getSlots(st, d, q).forEach((x, i) => { if (x.m === sub && !x.lock) move.add(slotKey(d, q, i)); }); });
+    });
+  });
+  return { vac, off, move };
 }
-function fillMonth() {
-  const days = vacantDays(state); if (!days.length) return;
-  let left = 0;
-  commitSlots(s => {
-    const tmp = JSON.parse(JSON.stringify(s));
-    monthDates(tmp, tmp.month).forEach(d => tmp.roles.forEach(r => {
-      const a = ensureSlots(tmp, d, r); a.forEach(x => { if (x.m != null) x.lock = true; });
+// 채운 결과를 st 에 적어요. 바꿀 사람이 없는 자리는 원래 사람을 그대로 둬요
+function fillInto(st) {
+  const { vac, off, move } = fillTodo(st), dates = monthDates(st, st.month);
+  const plan = mv => {
+    const tmp = JSON.parse(JSON.stringify(st)), free = k => off.has(k) || mv.has(k);
+    dates.forEach(d => tmp.roles.forEach(r => {
+      const a = ensureSlots(tmp, d, r); a.forEach((x, i) => { if (free(slotKey(d, r, i))) { x.m = null; x.lock = false; } else if (x.m != null) x.lock = true; });
       if (d < todayStr()) { tmp.plan[d][r.id] = a.filter(x => x.m != null); (tmp.needBy[d] = tmp.needBy[d] || {})[r.id] = tmp.plan[d][r.id].length; }   // 지난 날의 빈자리는 횟수에 넣지 않아요
     }));
-    const out = autoAssign(tmp, tmp.month);
-    days.forEach(d => s.roles.forEach(r => ensureSlots(s, d, r).forEach((x, i) => { const o = out[d][r.id][i]; if (x.m == null && o && o.m != null) { x.m = o.m; x.lock = o.lock; } })));
-    left = vacantIn(s, days);
-  }, { quiet: true }, () => {
-    ui.note = !left ? T('빈자리 없이 모두 채웠어요.') : T('빈자리 {n}곳이 남았어요.', { n: left }) + (noRoleReason(state, days) || ' ' + T('그날 되는 팀원이 모자라요.'));
-    ui.attn = left > 0; ui.resNote = true;
+    return autoAssign(tmp, tmp.month);
+  };
+  const at = (out, k) => { const [d, rid, i] = k.split(':'); return (out[d][rid][i] || {}).m; };
+  let mv = move, out = plan(mv);
+  // 서브를 옮겼더니 원래 자리를 채울 사람이 없는 날은 옮기지 않아요
+  const bad = new Set([...mv].filter(k => at(out, k) == null).map(k => k.slice(0, 10)));
+  if (bad.size) { mv = new Set([...mv].filter(k => !bad.has(k.slice(0, 10)))); out = plan(mv); }
+  let left = 0, stuck = 0;
+  dates.forEach(d => st.roles.forEach(r => ensureSlots(st, d, r).forEach((x, i) => {
+    const k = slotKey(d, r, i), o = out[d][r.id][i]; if (!vac.has(k) && !off.has(k) && !mv.has(k)) return;
+    if (o && o.m != null) { x.m = o.m; x.lock = o.lock; } else if (vac.has(k)) left++; else stuck++;
+  })));
+  return { left, stuck, vac: vac.size, off: off.size };
+}
+function askFillMonth() {
+  const st = state, { vac, off, move } = fillTodo(st), n = vac.size, mon = monthName(parseM(st.month).m); if (!n && !off.size) return;
+  const can = st.members.filter(m => m.roleIds.length), un = can.filter(m => !isAnswered(st, m.id, st.month)).length;
+  const placed = monthDates(st, st.month).reduce((a, d) => a + st.roles.reduce((c, r) => c + getSlots(st, d, r).filter(x => x.m != null).length, 0), 0) > off.size;
+  confirmDlg(T('이 달 자동으로 채우기'), [off.size ? T('못 하는 날이 된 자리 {n}곳은 다른 팀원으로 바꿔요.', { n: off.size }) : '',
+    move.size ? T('서브 고정 멤버가 그날 맡은 다른 자리도 바뀔 수 있어요.') : '',
+    !placed ? '' : off.size ? T('나머지는 그대로 둬요.') : T('이미 정한 사람은 그대로 둬요.'),
+    !un ? '' : un === can.length ? T('아직 아무도 답하지 않아서 모두 되는 걸로 보고 넣어요.') : T('아직 답하지 않은 {n}명은 되는 걸로 보고 넣어요.', { n: un }),
+    n ? T('{month} 빈자리 {n}곳을 채울까요?', { month: mon, n }) : T('{month} 배정을 바꿀까요?', { month: mon })].filter(Boolean).join(' '), n ? T('채우기') : T('바꾸기'), fillMonth);
+}
+function fillMonth() {
+  const t = fillTodo(state); if (!t.vac.size && !t.off.size) return;
+  let r = null;
+  commitSlots(s => { r = fillInto(s); }, { quiet: true }, () => {
+    const days = [...new Set([...t.vac].map(k => k.slice(0, 10)))];
+    ui.note = !r.left && !r.stuck ? (!r.off ? T('빈자리 없이 모두 채웠어요.') : r.vac ? T('빈자리를 모두 채우고, 못 하는 날이 된 자리도 바꿨어요.') : T('못 하는 날이 된 자리를 모두 바꿨어요.'))
+      : [r.left ? T('빈자리 {n}곳이 남았어요.', { n: r.left }) : '', r.stuck ? T('못 하는 날이 된 자리 {n}곳은 바꾸지 못했어요.', { n: r.stuck }) : ''].filter(Boolean).join(' ') + (noRoleReason(state, days) || ' ' + T('그날 되는 팀원이 모자라요.'));
+    ui.attn = r.left + r.stuck > 0; ui.resNote = true;
     render();
   });
 }
@@ -2104,7 +2134,8 @@ function viewPlan() {
   const swaps = activeSwaps(st, st.month).filter(s => slotKept(st, s));
   const sel = sheetOn('day') ? ui.pday : null;   // 지금 아래에 펼쳐 둔 날
   {
-    if (dates.length) mid.append(h('div', { class: 'mvrow' }, vacantDays(st).length ? h('button', { class: 'btn ghost sm', fk: 'monthauto', onclick: askFillMonth }, icon('run', 'sm'), T('이 달 자동으로 채우기')) : null, h('button', { class: 'btn ghost sm', fk: 'monthview', text: T('전체 일정 보기'), onclick: openMonthView })));
+    const todo = fillTodo(st);
+    if (dates.length) mid.append(h('div', { class: 'mvrow' }, todo.vac.size + todo.off.size ? h('button', { class: 'btn ghost sm', fk: 'monthauto', onclick: askFillMonth }, icon('run', 'sm'), T('이 달 자동으로 채우기')) : null, h('button', { class: 'btn ghost sm', fk: 'monthview', text: T('전체 일정 보기'), onclick: openMonthView })));
     mid.append(calGrid(st.month, d => {
       const n = +d.slice(8);
       if (!dates.includes(d)) {
@@ -4149,7 +4180,8 @@ function linkSection() {
 function planPollBar() {
   const month = state.month, p = state.polls[month];
   const cc = conflictCount(month), wrap = h('div');
-  if (cc) wrap.append(h('p', { class: 'note attn', role: 'status', text: T('못 하는 날과 겹치는 자리가 {n}곳 있어요. 안 되는 사람을 눌러 직접 바꿔 주세요.', { n: cc }) }));
+  if (cc) wrap.append(h('p', { class: 'note attn', role: 'status', text: T(fillTodo(state).off.size && !(ui.note && ui.resNote && ui.attn)   // 자동으로 바꿀 수 있는 자리가 있을 때만 버튼을 알려 줘요. 방금 눌렀는데 못 바꿨으면 직접
+    ? '못 하는 날과 겹치는 자리가 {n}곳 있어요. 이 달 자동으로 채우기를 누르거나, 안 되는 사람을 눌러 직접 바꿔 주세요.' : '못 하는 날과 겹치는 자리가 {n}곳 있어요. 안 되는 사람을 눌러 직접 바꿔 주세요.', { n: cc }) }));
   if (!p || p.status !== 'confirmed') return wrap;
   const ch = isChanged(month);
   // 공유한 뒤에 고친 게 있으면 '공유했어요'는 보여 주지 않아요

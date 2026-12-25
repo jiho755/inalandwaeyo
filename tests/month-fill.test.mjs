@@ -49,8 +49,40 @@ const patch = (L, fn, arg) => L.evaluate(([src, arg]) => { const R = window.__ro
   await patch(L, ({ s, dates, role }) => { s.members.forEach(m => { delete s.off[m.id]; m.roleIds = m.roleIds.filter(x => x !== role('자막').id); }); s.plan[dates[3]] = {}; });
   await fk(L, 'monthauto').click(); await L.locator('dialog[open] .btn', { hasText: '채우기' }).click(); await sleep(120);
   ok((await L.locator('main .note.pn').innerText()).includes('맡을 수 있는 팀원이 없는 역할이 있어요'), 'role without members: says so', await L.locator('main .note.pn').innerText());
+  /* 자동으로 들어갔는데 못 하는 날이 된 사람 */
+  const note = () => L.locator('main .note.pn').innerText(), yes = async () => { await L.locator('dialog[open] .btn.fill').click(); await sleep(120); }, ask = async () => { await fk(L, 'monthauto').click(); return L.locator('dialog[open]').innerText(); };
+  const reset = `s.members.forEach(m => { m.roleIds = s.roles.map(r => r.id); delete s.off[m.id]; }); s.roles.forEach(r => { delete r.fix; delete r.sub; }); s.answered[s.month] = s.members.map(m => m.id);`;
+  const set = (rows, off = {}, fix = {}) => L.evaluate(([reset, rows, off, fix]) => { const R = window.__rota, s = R.getState(), ds = R.monthDates(s, s.month), id = n => s.members.find(x => x.name === n).id; (0, eval)('(s => {' + reset + '})')(s);
+    ds.forEach((d, k) => { s.plan[d] = Object.fromEntries(s.roles.map((r, i) => { const v = (rows[k] || rows[0])[i]; return [r.id, [v ? { m: id(v.replace('*', '')), lock: v.endsWith('*') } : { m: null, lock: false }]]; })); });
+    Object.entries(off).forEach(([n, l]) => { s.off[id(n)] = l.map(i => ds[i]); }); if (fix.main) { s.roles[0].fix = [id(fix.main)]; if (fix.sub) s.roles[0].sub = id(fix.sub); } R.normalize(s); }, [reset, rows, off, fix]).then(async () => { await nav(L, '설정'); await nav(L, '배정표'); });
+  const row = async i => Object.values(Object.values(await plan(L))[i]).flat().join();
+  const X = ['김서연', '이도윤', '박하준'];
+  await set([X]); ok(!(await fk(L, 'monthauto').count()), 'all filled and everyone can come: no button');
+  const warn = async () => (await L.locator('.planbot .note.attn').allInnerTexts()).join();
+  await set([X], { 김서연: [1, 3] }); ok(await warn() === '못 하는 날과 겹치는 자리가 2곳 있어요. 이 달 자동으로 채우기를 누르거나, 안 되는 사람을 눌러 직접 바꿔 주세요.', 'the yellow note points to the button', await warn()); await L.screenshot({ path: '/tmp/mf-6.png' }); t = await ask(); await L.screenshot({ path: '/tmp/mf-4.png' });
+  ok(t.includes('못 하는 날이 된 자리 2곳은 다른 팀원으로 바꿔요. 나머지는 그대로 둬요. 1월 배정을 바꿀까요?') && t.includes('바꾸기') && !t.includes('빈자리'), 'someone can no longer come: button shows, says how many change', t);
+  await yes(); let a1 = await row(1), a3 = await row(3);
+  ok([a1, a3].every(x => { const l = x.split(','); return !['김서연', '이도윤', '박하준', 'null'].includes(l[0]) && l[1] === '이도윤' && l[2] === '박하준'; }) && await row(0) === X.join() && await row(2) === X.join() && await row(4) === X.join(), 'only those two slots change, to people who can come', [a1, a3]);
+  ok(await note() === '못 하는 날이 된 자리를 모두 바꿨어요.' && !(await fk(L, 'monthauto').count()), 'note; button gone', await note());
+  // 직접 넣은 사람은 못 하는 날이어도 그대로
+  await set([X, ['김서연*', '이도윤', '박하준']], { 김서연: [1] }); ok(!(await fk(L, 'monthauto').count()), 'only a hand-placed person is off: nothing to do automatically'); ok(await warn() === '못 하는 날과 겹치는 자리가 1곳 있어요. 안 되는 사람을 눌러 직접 바꿔 주세요.', 'and the note asks to change them by hand', await warn());
+  await set([X, ['김서연*', '이도윤', '박하준'], X], { 김서연: [1], 박하준: [1] }); t = await ask(); ok(t.includes('자리 1곳은'), 'hand-placed person is not counted', t); await yes(); a1 = await row(1); ok(a1.startsWith('김서연*,이도윤,') && !a1.endsWith('박하준') && !a1.endsWith('null'), 'hand-placed stays, the automatic one changes', a1);
+  // 빈자리와 같이
+  await set([X, [null, '이도윤', '박하준']], { 이도윤: [1] }); t = await ask(); ok(t.includes('못 하는 날이 된 자리 1곳은 다른 팀원으로 바꿔요. 나머지는 그대로 둬요. 1월 빈자리 1곳을 채울까요?'), 'both at once', t); await yes();
+  a1 = await row(1); ok(!a1.includes('null') && !a1.includes('이도윤') && a1.endsWith('박하준') && await note() === '빈자리를 모두 채우고, 못 하는 날이 된 자리도 바꿨어요.', 'both done', [a1, await note()]);
+  // 바꿀 사람이 없으면 원래 사람을 그대로
+  await set([X], Object.fromEntries(NAMES.filter(n => !['이도윤', '박하준'].includes(n)).map(n => [n, [1]]))); await ask(); await yes();
+  ok(await row(1) === X.join() && await note() === '못 하는 날이 된 자리 1곳은 바꾸지 못했어요. 그날 되는 팀원이 모자라요.' && await fk(L, 'monthauto').count() === 1, 'nobody can come: the person stays and it says so', [await row(1), await note()]); ok(!(await warn()).includes('이 달 자동으로'), 'after it could not: only by hand', await warn()); await L.screenshot({ path: '/tmp/mf-5.png' });
+  // 고정 멤버가 못 하게 되면 서브. 서브가 그날 다른 역할이면 옮기고 그 자리를 채워요
+  await set([X], { 김서연: [1] }, { main: '김서연', sub: '최지우' }); await ask(); await yes(); ok(await row(1) === '최지우,이도윤,박하준', 'fixed member off: backup steps in', await row(1));
+  await set([X], { 김서연: [1] }, { main: '김서연', sub: '이도윤' }); t = await ask(); ok(t.includes('서브 고정 멤버가 그날 맡은 다른 자리도 바뀔 수 있어요.'), 'says the backup may move', t); await yes(); a1 = (await row(1)).split(',');
+  ok(a1[0] === '이도윤' && !['이도윤', '김서연', '박하준', 'null'].includes(a1[1]) && a1[2] === '박하준' && await row(0) === X.join(), 'backup moves over and their old slot is filled', a1);
+  await set([X, ['김서연', '이도윤*', '박하준']], { 김서연: [1] }, { main: '김서연', sub: '이도윤' }); await ask(); await yes(); a1 = (await row(1)).split(','); ok(a1[1] === '이도윤*' && !['김서연', 'null'].includes(a1[0]), 'backup placed by hand elsewhere stays there', a1);
+  // 서브를 옮기면 그 자리를 채울 사람이 없을 때는 옮기지 않아요
+  await set([X], { 김서연: [1] }, { main: '김서연', sub: '이도윤' }); await patch(L, ({ s, role, id }) => { s.members.forEach(m => { if (m.name !== '이도윤') m.roleIds = m.roleIds.filter(x => x !== role('카메라').id); }); }); await ask(); await yes(); a1 = (await row(1)).split(',');
+  ok(a1[1] === '이도윤' && !['김서연', '이도윤', 'null'].includes(a1[0]), 'backup is not moved if that would leave a gap', a1);
   // 지난 날짜는 채우지 않고, 지난 달에는 버튼이 없어요
-  await patch(L, ({ R, s }) => { s.month = '2026-11'; }); ok(!(await fk(L, 'monthauto').count()) && await fk(L, 'monthview').count() === 1, 'past month: no fill button');
+  await set([X]); await patch(L, ({ R, s }) => { s.plan = {}; s.off = {}; s.month = '2026-11'; }); ok(!(await fk(L, 'monthauto').count()) && await fk(L, 'monthview').count() === 1, 'past month: no fill button');
   const cur = await L.evaluate(() => { const x = new Date(); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); });
   await patch(L, ({ R, s, arg }) => { s.members.forEach(m => { m.roleIds = s.roles.map(r => r.id); }); s.month = arg; const td = new Date(), last = new Date(td.getFullYear(), td.getMonth() + 1, 0).getDate(), k = x => arg + '-' + String(x).padStart(2, '0'); s.weekdays = []; delete s.wdFrom; s.extra[arg] = [k(1), k(last)]; s.removed = {}; }, cur);
   const today = await L.evaluate(() => new Date().getDate()); await fk(L, 'monthauto').click(); await L.locator('dialog[open] .btn', { hasText: '채우기' }).click(); await sleep(120); const q = await plan(L), ks = Object.keys(q);

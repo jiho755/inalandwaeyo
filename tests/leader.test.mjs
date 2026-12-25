@@ -215,9 +215,7 @@ const clickText = async (page, t, scope = 'main') => { if (scope === 'nav') awai
   await openDay(page, '2027-01-10');
   ok((await page.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) >= 1, 'warning on slot');
   await page.evaluate(() => window.__rota.fillMonth());
-  ok(await page.evaluate(id => window.__rota.getState().plan['2027-01-10'].r1[0].m === id, st0.m), 'fill month never swaps someone already placed');
-  await page.evaluate(() => { window.__rota.getState().plan['2027-01-10'].r1[0] = { m: null, lock: false }; window.__rota.fillMonth(); });
-  ok(await page.evaluate(id => { const x = window.__rota.getState().plan['2027-01-10'].r1[0].m; return x && x !== id; }, st0.m) && (await page.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) === 0, 'once emptied, someone who can come fills it');
+  ok(await page.evaluate(id => { const x = window.__rota.getState().plan['2027-01-10'].r1[0].m; return x && x !== id; }, st0.m) && (await page.locator('.slot .warn', { hasText: '못 하는 날이에요' }).count()) === 0, 'fill month replaces an automatic member who can no longer come');
 
   // add / remove date
   await openDay(page, '2027-01-06');
