@@ -1,0 +1,5 @@
+first "[\"plan\",\"t_media\",\"2027-01\",\"no sheet\",\"\"]"
+running-day "[\"plan\",\"t_media\",\"2027-01\",\"1월 10일일\\n4명\\n인원 조정\\n날짜 삭제\\nReception\\nAva\\nUsh\",\"\"]"
+running-nudge-unknown "[\"off\",\"t_media\",\"2027-01\",\"no sheet\",\"\"]"
+cold-day "[\"plan\",\"t_media\",\"2027-01\",\"1월 17일일\\n8명\\n인원 조정\\n날짜 삭제\\n접수\\n오하린\\n신유나\\n안내\\n임도현\",\"\"]"
+cold-bad "[\"off\",\"t_media\",\"2027-01\",\"no sheet\",\"\"]"
