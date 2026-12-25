@@ -38,7 +38,7 @@ class StartCover(private val cover: View, private val minMs: Long, private val o
             Keyframe.ofFloat(0f, 0f), Keyframe.ofFloat(0.08f, -6f), Keyframe.ofFloat(0.16f, 6f),
             Keyframe.ofFloat(0.24f, -6f), Keyframe.ofFloat(0.32f, 6f), Keyframe.ofFloat(0.4f, 0f), Keyframe.ofFloat(1f, 0f)
         )
-        loop(ObjectAnimator.ofPropertyValuesHolder(icon, shake), 1600, 350)
+        loop(ObjectAnimator.ofPropertyValuesHolder(icon, shake), 1600, 40)   // 0.7초 안에 한 번 다 저어요
         intArrayOf(R.id.dot1, R.id.dot2, R.id.dot3).forEachIndexed { i, id ->
             val blink = PropertyValuesHolder.ofKeyframe(
                 View.ALPHA,
@@ -70,7 +70,7 @@ class StartCover(private val cover: View, private val minMs: Long, private val o
         left = true
         cover.removeCallbacks(leave)
         onLeave()
-        cover.animate().alpha(0f).setDuration(320).withEndAction {
+        cover.animate().alpha(0f).setDuration(LEAVE_MS).withEndAction {
             cover.visibility = View.GONE
             stop()
         }.start()
@@ -83,8 +83,9 @@ class StartCover(private val cover: View, private val minMs: Long, private val o
     }
 
     companion object {
-        /** 로딩 화면을 보여 주는 시간. 웹의 SPLASH_MS 와 같아요. */
-        const val SHOW_MS = 1500L
+        /** 로딩 화면을 보여 주는 시간. 사라지는 시간까지 더해 1초예요 (웹의 SPLASH_MS, SPLASH_OUT 과 같아요). */
+        const val SHOW_MS = 700L
+        private const val LEAVE_MS = 300L
 
         /** 인터넷이 아주 느려도 여기까지만 덮어요. */
         const val MAX_MS = 20_000L

@@ -23,7 +23,6 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
-import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -33,7 +32,6 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
@@ -92,8 +90,6 @@ class MainActivity : AppCompatActivity() {
 
         root = findViewById(R.id.root)
         darkPage = systemDark()
-        val lang = getSharedPreferences(PREFS, MODE_PRIVATE).getString("lang", null) ?: java.util.Locale.getDefault().language
-        findViewById<TextView>(R.id.cover_name).setText(if (lang == "en") R.string.name_en else R.string.name_ko)
         // 화면을 되살릴 때(다크 모드 전환 등)는 웹이 그려질 때까지만 덮어요
         cover = StartCover(findViewById(R.id.cover), if (savedInstanceState == null) StartCover.SHOW_MS else 0L) { paintBars() }
         cover.start()
@@ -409,7 +405,6 @@ class MainActivity : AppCompatActivity() {
             "light" -> false
             else -> systemDark()
         }
-        r.lang?.let { getSharedPreferences(PREFS, MODE_PRIVATE).edit { putString("lang", it) } }
         runOnUiThread {
             r.bg?.let { root.setBackgroundColor(Color.parseColor(it)) }
             paintBars()
@@ -489,6 +484,5 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val STATE_WEB = "web"
-        private const val PREFS = "screen"
     }
 }

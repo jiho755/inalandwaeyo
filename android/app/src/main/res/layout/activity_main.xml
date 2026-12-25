@@ -74,22 +74,11 @@
             android:importantForAccessibility="no"
             android:src="@drawable/splash_icon" />
 
-        <TextView
-            android:id="@+id/cover_name"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:layout_marginTop="112dp"
-            android:text="@string/name_ko"
-            android:textColor="@color/splash_ink"
-            android:textSize="26sp"
-            android:textStyle="bold" />
-
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:layout_marginTop="158dp"
+            android:layout_marginTop="116dp"
             android:importantForAccessibility="noHideDescendants"
             android:orientation="horizontal">
 

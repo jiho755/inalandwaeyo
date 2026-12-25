@@ -19,9 +19,9 @@ sealed class BridgeRequest {
 
     /**
      * 상태 표시줄 글자색과 그 자리의 바탕색을 앱 화면에 맞춰요. mode 는 system, light, dark.
-     * bg 는 "#rrggbb", lang 은 ko, en. 예전 웹은 보내지 않아서 없을 수 있어요.
+     * bg 는 "#rrggbb". 웹이 바탕색을 모르면 없어요.
      */
-    data class Theme(override val id: String, val mode: String, val bg: String? = null, val lang: String? = null) : BridgeRequest()
+    data class Theme(override val id: String, val mode: String, val bg: String? = null) : BridgeRequest()
 
     /** 답 알림을 받을 이 기기의 토큰. */
     data class PushToken(override val id: String) : BridgeRequest()
@@ -92,8 +92,7 @@ object BridgeMessage {
                 val m = o.opt("mode") as? String
                 if (m == "system" || m == "light" || m == "dark") {
                     val bg = (o.opt("bg") as? String)?.takeIf { colorRe.matches(it) }
-                    val lang = (o.opt("lang") as? String)?.takeIf { it == "ko" || it == "en" }
-                    ParseResult.Ok(BridgeRequest.Theme(id, m, bg, lang))
+                    ParseResult.Ok(BridgeRequest.Theme(id, m, bg))
                 } else ParseResult.Invalid(id)
             }
             "pushToken" -> ParseResult.Ok(BridgeRequest.PushToken(id))

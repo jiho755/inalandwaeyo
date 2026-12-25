@@ -20,8 +20,8 @@ class BridgeMessageTest {
         assertEquals(BridgeRequest.Biometric("n6", "auth", "앱 잠금 해제", "비밀번호로 열기"),
             ok("""{"id":"n6","op":"biometric","action":"auth","title":"앱 잠금 해제","cancel":"비밀번호로 열기"}"""))
         assertEquals(BridgeRequest.Theme("n7", "dark"), ok("""{"id":"n7","op":"theme","mode":"dark"}"""))
-        assertEquals(BridgeRequest.Theme("n7", "light", "#f6f1eb", "en"), ok("""{"id":"n7","op":"theme","mode":"light","bg":"#f6f1eb","lang":"en"}"""))
-        assertEquals(BridgeRequest.Theme("n7", "light"), ok("""{"id":"n7","op":"theme","mode":"light","bg":"red","lang":"fr"}"""))
+        assertEquals(BridgeRequest.Theme("n7", "light", "#f6f1eb"), ok("""{"id":"n7","op":"theme","mode":"light","bg":"#f6f1eb"}"""))
+        assertEquals(BridgeRequest.Theme("n7", "light"), ok("""{"id":"n7","op":"theme","mode":"light","bg":"red"}"""))
     }
 
     @Test fun parsesPushOpsAndReplies() {
