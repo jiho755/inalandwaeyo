@@ -177,6 +177,7 @@ async function runDaily(deps, nowMs = Date.now()) {
       catch (e) { console.error('daily notice failed', e.code || e.message); }   // 한 계정이 잘못돼도 나머지는 보내요
     }));
   }
+  console.log('daily notices', tomorrow, 'leaders', uids.length, 'sent', total);   // 이름이나 계정은 남기지 않아요
   return total;
 }
 
