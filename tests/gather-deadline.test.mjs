@@ -30,35 +30,35 @@ async function leader(opts = {}) {
   ok(t.includes('계정') && !t.includes('역할') && (await p.locator('#newRole').count()) === 0, '설정 keeps only 계정 (roles moved to 팀 관리)');
   await tab(p, '일정 취합'); t = await main(p);
   ok(t.indexOf('모이는 날') > 0 && t.indexOf('모이는 날') < t.indexOf('링크로 답 받기'), '모이는 날 before 링크로 답 받기');
-  const top = await p.evaluate(() => { const g = document.querySelector('#gsum').getBoundingClientRect().top, n = document.querySelector('.mnav').getBoundingClientRect().bottom; return g - n; });
-  ok(top >= 0 && top < 120, 'directly under the month selector', top);
-  ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 시간과 장소 없음', 'summary without time/place', await p.locator('#gsum').innerText());
+  const top = await p.evaluate(() => { const g = document.querySelector('#gsum').getBoundingClientRect().top, n = document.querySelector('.tsw').getBoundingClientRect().bottom; return g - n; });
+  ok(top >= 0 && top < 120, 'directly under the team selector', top);
+  ok((await p.locator('#gsum').innerText()) === '2027년 1월 · 매주 일요일 · 시간과 장소 없음', 'summary without time/place', await p.locator('#gsum').innerText());
   ok((await p.locator('#tStart').count()) === 0 && !(await sheetOpen(p)) && (await p.locator('button[data-fk=gather]').getAttribute('aria-haspopup')) === 'dialog', '모이는 날 is a row that opens a sheet; nothing open by itself');
   await openSheet(p, 'gather'); ok((await p.locator('#sheet #tStart').count()) === 1, 'the row opens the editors');
   await closeSheet(p); ok((await p.locator('#tStart').count()) === 0, 'X closes them');
   await tab(p, '배정표'); await tab(p, '일정 취합'); ok((await p.locator('#tStart').count()) === 0 && !(await sheetOpen(p)), 'still closed when coming back');
   await newTeam(p);
-  ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 시간과 장소 없음', 'new team summary');
+  ok((await p.locator('#gsum').innerText()) === '2027년 1월 · 매주 일요일 · 시간과 장소 없음', 'new team summary');
   await openSheet(p, 'gather');
   ok((await p.locator('#sheet #tStart').count()) === 1, 'editors open from the row for the new team');
   await p.locator('#tStart').fill('09:00'); await p.locator('#tEnd').fill('12:00');
   await p.locator('#place').fill('2층 회의실'); await p.locator('#place').blur();
-  ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 09:00–12:00 · 2층 회의실', 'summary with time and place', await p.locator('#gsum').innerText());
+  ok((await p.locator('#gsum').innerText()) === '2027년 1월 · 매주 일요일 · 09:00–12:00 · 2층 회의실', 'summary with time and place', await p.locator('#gsum').innerText());
   ok((await sheetOpen(p)) && (await p.locator('#tStart').count()) === 1, 'stays open while editing');
   await p.locator('button[data-fk="wd:3"]').click();
-  ok((await p.locator('#gsum').innerText()).startsWith('매주 일요일, 수요일 · 09:00–12:00'), 'weekday change updates summary');
+  ok((await p.locator('#gsum').innerText()).startsWith('2027년 1월 · 매주 일요일, 수요일 · 09:00–12:00'), 'weekday change updates summary');
   { let r; for (let i = 0; i < 10; i++) { r = await p.locator('button[data-fk=tclear]').evaluate(b => { const a = b.firstElementChild.getBoundingClientRect(), e = document.getElementById('tEnd').getBoundingClientRect(); return { gap: Math.abs(e.right - a.right), over: e.top - a.bottom, narrow: a.width < e.width * 0.8, text: b.textContent, tap: b.offsetHeight }; }); if (r.gap < 2 && r.narrow) break; await p.waitForTimeout(150); }
     ok(r.gap < 2 && r.narrow && r.over >= 0 && r.over < 10 && r.tap >= 44 && r.text === '초기화', '초기화 sits right above the end time, right-aligned', r); }
   await p.locator('button[data-fk="wd:3"]').click(); await p.locator('button[data-fk=tclear]').click();
   await p.locator('#place').fill(''); await p.locator('#place').blur();
-  ok((await p.locator('#gsum').innerText()) === '매주 일요일 · 시간과 장소 없음', 'cleared again');
+  ok((await p.locator('#gsum').innerText()) === '2027년 1월 · 매주 일요일 · 시간과 장소 없음', 'cleared again');
   await tab(p, '배정표'); await tab(p, '일정 취합');
   ok((await p.locator('#tStart').count()) === 0, 'after editing 모이는 날 it starts closed');
   await openSheet(p, 'gather');
   await p.locator('button[data-fk="wd:0"]').click();
   await tab(p, '배정표'); ok((await main(p)).includes('일정 취합 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해 주세요.'), '배정표 empty state points to 일정 취합');
   await tab(p, '일정 취합');
-  ok((await p.locator('#tStart').count()) === 0 && (await p.locator('#gsum').innerText()).startsWith('정해진 요일 없음') && (await p.locator('#gsum.attn').count()) === 1, 'no weekday and no date: the row value is marked for attention');
+  ok((await p.locator('#tStart').count()) === 0 && (await p.locator('#gsum').innerText()).startsWith('2027년 1월 · 정해진 요일 없음') && (await p.locator('#gsum.attn').count()) === 1, 'no weekday and no date: the row value is marked for attention');
   // no members yet
   await tab(p, '팀 관리'); await p.locator('button[data-fk^="mrow:"]').first().click().catch(() => {});
   await p.keyboard.press('Escape');
@@ -70,7 +70,7 @@ async function leader(opts = {}) {
   await tab(f, '배정표'); await tab(f, '일정 취합');
   ok((await f.locator('button[data-fk=gather]').count()) === 1, 'with a member the 모이는 날 section is there');
   await openSheet(f, 'gather'); ok((await f.locator('#place').count()) === 1, 'after adding the first member the row opens the editors'); await f.locator('#place').fill('본당'); await f.locator('#place').blur();
-  ok((await f.locator('#gsum').innerText()) === '매주 일요일 · 본당', 'editable', await f.locator('#gsum').innerText());
+  ok((await f.locator('#gsum').innerText()) === '2027년 1월 · 매주 일요일 · 본당', 'editable', await f.locator('#gsum').innerText());
   // team name on 팀원 > team screen
   await tab(f, '팀 관리'); if (!(await f.locator('#teamName').count())) await f.locator('button[data-fk^="tcard:"]').first().click();
   ok((await f.locator('#teamName').count()) === 1, 'team name still editable on 팀원 > team screen');

@@ -348,7 +348,7 @@ const deletable = async (p) => { await tab(p, '설정'); await fk(p, 'delacct').
   ok((await dlgText(p)).includes('zihocoffice@gmail.com') && (await p.locator('dialog[open] a[href^="mailto:zihocoffice@gmail.com"]').count()) === 1, 'contact shows the address with a mailto link');
   await closeDlg(p);
   ok(/href="terms\.html"/.test(await fk(p, 's-terms').evaluate(e => e.outerHTML)) && /href="privacy\.html"/.test(await fk(p, 's-privacy').evaluate(e => e.outerHTML)), 'terms/privacy rows link inside the app');
-  ok((await fk(p, 's-version').innerText()).includes('2026.12.25'), 'version row shows web build');
+  ok((await fk(p, 's-version').innerText()).includes('2026.12.26'), 'version row shows web build');
   await tab(p, '설정'); await pick(p, 's-theme', 'dark'); await p.screenshot({ path: SHOT + 'settings-dark.png', fullPage: true });
   for (const [f, h1, en1] of [['privacy.html', '개인정보처리방침', 'Privacy Policy'], ['terms.html', '이용약관', 'Terms of Service'], ['delete-account.html', '계정 삭제 안내', 'How to delete your account']]) {
     const pg = await p.context().newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));

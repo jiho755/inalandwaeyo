@@ -28,7 +28,7 @@ const top = () => g('14').evaluate(e => e.getBoundingClientRect().top);
 const y0 = await top(); await g('14').click(); const y1 = await top();
 ok((await g('14').getAttribute('aria-pressed')) === 'true' && (await gs()).extra['2027-01'].join() === '2027-01-14' && (await gs()).gatherSet === true, 'tap adds a date');
 ok(Math.abs(y0 - y1) <= 1 && (await p.locator('#gbody').count()) === 1, 'section stays open, tapped cell does not move', [y0, y1]);
-ok((await gsum()).startsWith('매주 일요일 + 1일 · '), 'summary counts added date', await gsum());
+ok((await gsum()).startsWith('2027년 1월 · 매주 일요일 + 1일 · '), 'summary counts added date', await gsum());
 ok((await p.locator('#gdnote').count()) === 0 && !/넣었어요|뺐어요/.test(await p.locator('#gbody').innerText()), 'no status line after picking a date');
 await p.screenshot({ path: SHOT + 'gather-open.png' });
 await nav('배정표');
@@ -40,15 +40,15 @@ ok((await g('14').getAttribute('aria-pressed')) === 'false' && !(await dates()).
 await g('14').click();
 ok((await dates()).includes('2027-01-14') && (await p.locator('button[data-fk=gundo], button[data-fk=undo]').count()) === 0, 'tap again adds it back, no undo button');
 await g('10').click();
-ok((await gsum()).startsWith('매주 일요일 + 1일 − 1일 · '), 'summary counts removed weekday', await gsum());
+ok((await gsum()).startsWith('2027년 1월 · 매주 일요일 + 1일 − 1일 · '), 'summary counts removed weekday', await gsum());
 await g('10').click();
 
 await p.locator('button[data-fk="wd:0"]').click();
-ok((await pressed()).join() === '2027-01-14' && (await gsum()).startsWith('고른 날짜 1일 · '), 'weekdays off: only picked dates', await gsum());
+ok((await pressed()).join() === '2027-01-14' && (await gsum()).startsWith('2027년 1월 · 고른 날짜 1일 · '), 'weekdays off: only picked dates', await gsum());
 await g('20').click();
-ok((await pressed()).join() === '2027-01-14,2027-01-20' && (await gsum()).startsWith('고른 날짜 2일 · '), 'picking more', await gsum());
+ok((await pressed()).join() === '2027-01-14,2027-01-20' && (await gsum()).startsWith('2027년 1월 · 고른 날짜 2일 · '), 'picking more', await gsum());
 await g('14').click(); await g('20').click();
-ok((await dates()).length === 0 && (await gsum()).startsWith('정해진 요일 없음'), 'nothing picked');
+ok((await dates()).length === 0 && (await gsum()).startsWith('2027년 1월 · 정해진 요일 없음'), 'nothing picked');
 await p.locator('button[data-fk="wd:0"]').click();
 
 // 배정표: 다시 누르기

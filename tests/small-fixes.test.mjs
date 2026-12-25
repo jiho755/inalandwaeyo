@@ -141,14 +141,13 @@ await p.keyboard.press('Escape');
   const bline = () => q.evaluate(() => { const s = window.__rota.getState(); return s.polls[s.month].base; });
   const copyRow = async () => { await stub(); await q.locator('#linkbox').click(); await q.waitForFunction(() => window.__copied); return q.evaluate(() => window.__copied); };
   const change = fn => q.evaluate(fn).then(async () => { await nav(q, '배정표'); await nav(q, '일정 취합'); });
-  const slot = () => q.locator('#linkbox').evaluate(e => { const h = e.previousElementSibling; return getComputedStyle(h).visibility === 'hidden' && h.getAttribute('aria-hidden') === 'true' && Math.abs(e.getBoundingClientRect().top - h.getBoundingClientRect().bottom - 4) <= 0.5; });   // 안내 자리는 비워 둔 채 남아요
+  const slot = () => q.locator('#linkbox').evaluate(e => { const h = e.previousElementSibling; return h.id === 'askcard' && Math.abs(e.getBoundingClientRect().top - h.getBoundingClientRect().bottom - 12) <= 0.5; });   // 링크 칸은 상황 카드 바로 아래
   ok(!(await hint()) && await slot() && (await bline()).dates.length > 0, 'no hint right after making the link, its place stays empty');
   ok(!(await body()).includes('답을 불러오는 중'), 'no loading text');
   const extra = await q.evaluate(() => { const s = window.__rota.getState(); return s.month + '-' + ['04', '05'].find(d => new Date(s.month + '-' + d).getDay() !== 0); });
   await change(`(() => { const s = window.__rota.getState(); s.extra[s.month] = ['${extra}']; })()`);
   ok(await hint() === 1 && (await q.locator('#redohint').innerText()) === HINT && await q.locator('#redohint').evaluate(e => e.className === 'hint attn'), 'added date: hint shows');
-  const hg = await q.evaluate(() => { const h = document.querySelector('#redohint').getBoundingClientRect(), a = document.querySelector('#redohint').previousElementSibling.getBoundingClientRect(), l = document.querySelector('#linkbox').getBoundingClientRect(); return [h.top - a.bottom, l.top - h.bottom]; });
-  ok(Math.abs(hg[0] - 16) <= 0.5 && Math.abs(hg[1] - 4) <= 0.5, 'hint: 16px above, 4px to the link field', hg);
+  ok(await q.locator('#askcard #redohint').count() === 1 && await slot(), 'the hint is inside the status card');
   await q.locator('#redohint').evaluate(e => e.scrollIntoView({ block: 'center' })); await q.waitForTimeout(3200); await q.screenshot({ path: SHOT + 'off-link-hint.png' });
   const c1 = await copyRow(), day = +extra.slice(8);
   ok(new RegExp('\n수정된 정보가 있어요\.\n추가된 날: \\d+/' + day + '\\(.\\)\nhttp').test(c1) && !c1.includes('새 팀원'), 'copied text lists the added date', c1);

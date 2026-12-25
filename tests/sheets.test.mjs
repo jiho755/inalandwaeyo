@@ -50,7 +50,7 @@ for (const [w, h, font] of [[390, 844, 'm'], [320, 640, 'x']]) {
   const { page: p } = await mk({ w, h }); const n = w + ': '; await p.evaluate(f => window.__rota.setPref('font', f), font); await tab(p, '일정 취합');
   const row = k => fk(p, k).evaluate(e => { const r = e.getBoundingClientRect(), l = e.querySelector('.sl').getBoundingClientRect(), v = e.querySelector('.sv').getBoundingClientRect(), last = getComputedStyle(e.querySelector('.sv')); return { arrow: e.querySelectorAll('svg').length, gapR: Math.round(r.right - v.right), pad: Math.round(parseFloat(getComputedStyle(e).paddingRight)), align: last.textAlign, over: e.scrollWidth > e.clientWidth + 1 || l.right > v.left, h: r.height }; });
   for (const k of ['gather', 'hand', 'offdays']) { const r = await row(k); ok(!r.arrow && Math.abs(r.gapR - r.pad) <= 1 && r.align === 'right' && !r.over && r.h >= 44, n + k + ': no arrow, value on the right', r); }
-  ok((await p.locator('#gsum').innerText()).replace(/\s+/g, ' ') === '매주 일요일 · 시간과 장소 없음' && (await fk(p, 'hand').innerText()).includes('0/4명 답함') && (await fk(p, 'offdays').innerText()).includes('없음'), n + 'values', await p.locator('#gsum').innerText());
+  ok((await p.locator('#gsum').innerText()).replace(/\s+/g, ' ') === '2027년 1월 · 매주 일요일 · 시간과 장소 없음' && (await fk(p, 'hand').innerText()).includes('0/4명 답함') && (await fk(p, 'offdays').innerText()).includes('없음'), n + 'values', await p.locator('#gsum').innerText());
   // 모이는 날
   await openSheet(p, 'gather'); ok((await p.locator('#shTitle').innerText()) === '모이는 날' && (await p.locator('#gbody .wk .chip').count()) === 7, n + 'gather sheet');
   await fk(p, 'wd:3').click(); ok(await sheetOpen(p) && (await fk(p, 'wd:3').getAttribute('aria-pressed')) === 'true', n + 'weekday changes in place');

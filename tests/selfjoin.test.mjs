@@ -72,7 +72,7 @@ ok((await L.locator('.mrow .newm').count()) === 2, 'two 새 팀원 badges');
 await L.locator('.mlist').first().scrollIntoViewIfNeeded(); await L.screenshot({ path: '/tmp/selfjoin-team-badges.png' });
 
 /* 4. 다음 달 링크에서 알아봐요 */
-await tab('일정 취합'); await L.getByRole('button', { name: '다음 달' }).first().click();
+await tab('일정 취합'); await L.locator('button[data-fk=gather]').click(); await L.locator('#sheet').getByRole('button', { name: '다음 달' }).click(); await L.locator('#sheet [data-fk=shclose]').click(); await L.waitForFunction(() => document.getElementById('sheet').hidden);
 await L.locator('button[data-fk=mklink]').click(); await L.waitForSelector('dialog[open]'); await L.keyboard.press('Escape');
 const pid2 = [...store.docs.keys()].find(k => /^polls\/[^/]+$/.test(k) && k !== 'polls/' + pid).slice(6);
 await a.goto(base + 'r/#' + pid2); await a.waitForSelector('text=맞으신가요');
@@ -80,7 +80,7 @@ ok((await a.locator('main').innerText()).includes('김하늘님이 맞으신가�
 await a.getByRole('button', { name: '네' }).click(); await a.waitForSelector('table.cal');
 await a.click('#sendbtn'); await a.waitForSelector('h1:has-text("답을 보냈어요")');
 ok(!('roles' in store.get(`polls/${pid2}/responses/${ridA}`)), 'next month answer is a normal member answer');
-await L.getByRole('button', { name: '이전 달' }).first().click();
+await L.locator('button[data-fk=gather]').click(); await L.locator('#sheet').getByRole('button', { name: '이전 달' }).click(); await L.locator('#sheet [data-fk=shclose]').click(); await L.waitForFunction(() => document.getElementById('sheet').hidden);
 
 /* 5. 합치기: 박바다 → 김하늘 */
 const day = dates[3];

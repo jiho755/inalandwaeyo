@@ -78,12 +78,11 @@ for (const touch of [false, true]) {
   await type('회의실'); await press(fk(p, 'wd:3')); await sleep(150);
   ok(await fk(p, 'wd:3').getAttribute('aria-pressed') !== before && (await gs(p)).place === '회의실', mode + ': N3 weekday chip toggles and place saved', [(await gs(p)).place, await fk(p, 'wd:3').getAttribute('aria-pressed')]);
   const m = (await gs(p)).month;
-  // 시트가 열려 있으면 달 넘기기는 못 눌러요: 적던 칸에서 X를 한 번 눌러 닫고 저장한 뒤 다음 달을 눌러요
+  // 달 넘기기는 시트 안에 있어요. 적던 칸에서 X를 한 번 눌러 닫고 저장한 뒤, 다시 열어 다음 달을 눌러요
   await type('소망실'); await press(fk(p, 'shclose')); await p.waitForFunction(() => document.getElementById('sheet').hidden);
   ok((await gs(p)).place === '소망실', mode + ': N3 X works at once while typing and place saved', (await gs(p)).place);
-  await press(fk(p, 'mnext')); await sleep(150);
+  await openSheet(p, 'gather'); await press(fk(p, 'mnext')); await sleep(150);
   ok((await gs(p)).month !== m && (await gs(p)).place === '소망실', mode + ': N3 next month works and place saved', [(await gs(p)).month, (await gs(p)).place]);
-  await openSheet(p, 'gather');
   // 시간 칸에 적다가 버튼을 눌러도 한 번에 눌려요
   await p.locator('#tStart').fill('10:00'); await p.locator('#tEnd').fill('12:00');
   await hourField(p, '#tStart'); await keys(p, '09');
@@ -99,7 +98,7 @@ for (const touch of [false, true]) {
 /* N2 */
 {
   const { p } = await gather();
-  const goMonth = async want => { await closeSheet(p); for (let i = 0; i < 12 && (await gs(p)).month !== want; i++) await fk(p, (await gs(p)).month < want ? 'mnext' : 'mprev').click(); };
+  const goMonth = async want => { if (!(await p.locator('#sheet [data-fk=mnext]').count())) await openSheet(p, 'gather'); for (let i = 0; i < 12 && (await gs(p)).month !== want; i++) await fk(p, (await gs(p)).month < want ? 'mnext' : 'mprev').click(); };
   await goMonth('2027-03'); await openSheet(p, 'gather'); await fk(p, 'wd:3').click(); await fk(p, 'wd:3').click();
   ok(!('wdFrom' in (await gs(p))) || !(await gs(p)).wdFrom, 'N2: tap and undo leaves no wdFrom', (await gs(p)).wdFrom);
   await goMonth('2027-01'); await openSheet(p, 'gather'); await fk(p, 'wd:6').click(); await fk(p, 'wd:0').click();

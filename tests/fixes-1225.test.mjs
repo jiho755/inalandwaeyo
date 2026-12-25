@@ -27,10 +27,10 @@ for (const [w, h] of [[390, 844], [360, 740]]) {
   await fk(p, 'wd:0').click(); const on = () => p.locator('#gdates [aria-pressed=true]').count(); ok((await on()) === 5, n + 'weekday on: 5 Sundays marked');
   for (const d of ['03', '10', '17', '24']) await fk(p, 'gd:2027-01-' + d).click();
   ok((await on()) === 1 && (await fk(p, 'wd:0').getAttribute('aria-pressed')) === 'true', n + 'one Sunday left: weekday still on');
-  await fk(p, 'gd:2027-01-31').click(); ok((await on()) === 0 && (await fk(p, 'wd:0').getAttribute('aria-pressed')) === 'false' && (await p.locator('#gsum').innerText()).startsWith('정해진 요일 없음'), n + 'every Sunday removed: weekday shows off too');
+  await fk(p, 'gd:2027-01-31').click(); ok((await on()) === 0 && (await fk(p, 'wd:0').getAttribute('aria-pressed')) === 'false' && (await p.locator('#gsum').innerText()).startsWith('2027년 1월 · 정해진 요일 없음'), n + 'every Sunday removed: weekday shows off too');
   await fk(p, 'wd:0').click(); ok((await on()) === 5 && (await fk(p, 'wd:0').getAttribute('aria-pressed')) === 'true', n + 'turning it on again brings all of them back', await on());
   await fk(p, 'wd:0').click(); ok((await on()) === 0, n + 'and off again');
-  await fk(p, 'wd:3').click(); await fk(p, 'gd:2027-01-06').click(); await closeSheet(p); await fk(p, 'mnext').click(); await openSheet(p, 'gather'); ok((await on()) === 4 && (await fk(p, 'wd:3').getAttribute('aria-pressed')) === 'true', n + 'next month keeps the weekday');
+  await fk(p, 'wd:3').click(); await fk(p, 'gd:2027-01-06').click(); await fk(p, 'mnext').click(); ok((await on()) === 4 && (await fk(p, 'wd:3').getAttribute('aria-pressed')) === 'true', n + 'next month keeps the weekday');
   ok(p.errs.length === 0, n + 'no errors', p.errs);
 }
 

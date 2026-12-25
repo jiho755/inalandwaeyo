@@ -24,9 +24,9 @@ for (const [w, scheme] of [[360, 'light'], [320, 'dark']]) {
     await p.screenshot({ path: '/tmp/teamdrop-' + w + '-' + shot + '.png' });
     await p.evaluate(() => window.__rota.render && window.__rota.render());
     ok((await p.locator('.topt').count()) === 2, w + ' stays open');
-    const m = await p.locator('.mnav h2').first().innerText(), bx = await p.locator('button[data-fk=mnext]').first().boundingBox(), low = await p.evaluate(() => innerHeight - 120);
+    const mon = () => p.evaluate(() => window.__rota.getState().month), m = await mon(), low = await p.evaluate(() => innerHeight - 120);
     await p.mouse.click(10, low);
-    ok((await p.locator('.topt').count()) === 0 && (await p.locator('.mnav h2').first().innerText()) === m && !!bx, w + ' tapping outside only closes it');
+    ok((await p.locator('.topt').count()) === 0 && (await mon()) === m, w + ' tapping outside only closes it');
     await p.locator('.tsw').click(); await p.keyboard.press('Escape'); ok((await p.locator('.topt').count()) === 0 && await p.evaluate(() => document.activeElement.classList.contains('tsw')), w + ' Escape closes, focus back');
     await p.locator('.tsw').click(); ok((await p.evaluate(() => window.__appBack())) === true && (await p.locator('.topt').count()) === 0 && (await p.locator('h1').first().innerText()) === t, w + ' back key closes only the list');
     await p.locator('.tsw').click(); await p.locator('.tdim').click({ position: { x: 5, y: 5 } }); ok((await p.locator('.topt').count()) === 0, w + ' closes again');
