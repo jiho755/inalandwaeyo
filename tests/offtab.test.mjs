@@ -25,7 +25,7 @@ await createTeam(lp, { name: '운영팀', roles: ['접수'], members: NAMES });
 await tab(lp, '일정 취합');
 let t = await main(lp);
 ok(!/명 중 \d+명 답했어요/.test(t) && !/\bnull\b/.test(t), 'no link and no answer: no count line');
-ok(t.indexOf('링크로 답 받기') >= 0 && t.indexOf('링크로 답 받기') < t.indexOf('날짜별로 안 되는 팀원') && t.indexOf('날짜별로 안 되는 팀원') < t.indexOf('팀장이 직접 고치기'), 'order: link, per-date, leader correction');
+ok(t.indexOf('링크로 답 받기') >= 0 && t.indexOf('링크로 답 받기') < t.indexOf('날짜별로 못 하는 팀원') && t.indexOf('날짜별로 못 하는 팀원') < t.indexOf('팀장이 직접 고치기'), 'order: link, per-date, leader correction');
 ok(!/카톡으로 받기|답장 붙여넣기|읽어 보기|적용하기|물어보기|답장 문구/.test(t) && (await lp.locator('main textarea').count()) === 0, 'removed sections are gone', [t.match(/카톡으로 받기|답장 붙여넣기|읽어 보기|적용하기|물어보기|답장 문구/), await lp.locator('main textarea').count()]);
 ok(await lp.evaluate(() => !('askText' in window.__rota) && !('parseReplies' in window.__rota)), 'askText / parseReplies not exported');
 ok((await lp.locator('button[data-fk=nudge]').count()) === 0, 'no nudge button without a link');

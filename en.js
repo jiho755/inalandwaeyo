@@ -122,7 +122,7 @@ window.ROTA_EN = {
   "링크를 못 여는 분이 있거나 답을 고쳐야 할 때 써요.": "Use this when someone can't open the link or an answer needs fixing.",
   "배정표에 들어 있어요": "On the schedule",
   "못 하는 사람이 없어요": "Nobody is off",
-  "날짜별로 안 되는 팀원": "Who can't make it, by date",
+  "날짜별로 못 하는 팀원": "Who can't make it, by date",
   "설정": "Settings",
   "시스템 설정 따르기": "Follow system",
   "라이트": "Light",
