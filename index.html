@@ -412,6 +412,11 @@ html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
 .tsw:disabled{ cursor:default; opacity:1; color:inherit; }
 .tsw .nm{ flex:1; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .tsw .c{ font-size:max(13px,0.875rem); color:var(--muted); }
 .tsw svg{ width:1.125rem; height:1.125rem; flex:none; }
+/* 팝업 안에서 펼치는 목록: 팝업 밖으로 나가도 잘리지 않아요 */
+.fgrp > .tbox > .tsw{ margin:0; } .tsw .nm.none{ font-weight:400; color:var(--muted); } .tsw:disabled .nm, .tsw:disabled svg{ opacity:.6; }
+dialog.picking{ overflow:visible; } dialog.picking > .tdrop{ right:auto; }
+.tdrop.up.in{ animation-name:unfoldup; } .topt:disabled{ opacity:.45; cursor:default; }
+@keyframes unfoldup{ from{ clip-path:inset(100% -2rem -2rem -2rem); opacity:.3; transform:translateY(0.5rem); } to{ clip-path:inset(-2rem); } }
 .pick{ display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.5rem; } .pick .chip{ border-radius:0.75rem; padding:0 0.875rem; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
 .tcard{ display:grid; gap:0.25rem; width:100%; text-align:left; cursor:pointer; font:inherit; color:var(--text); }
 .tcard.newteam{ position:relative; }
@@ -817,6 +822,12 @@ function normalize(st) {
   });
   st.members.forEach(m => { m.roleIds = (m.roleIds || []).filter(id => rmap.has(id)); });
   st.temps.forEach(t => { t.roleIds = (t.roleIds || []).filter(id => rmap.has(id)); });
+  // 고정 멤버는 명단에 있고 이 역할을 맡는 사람만. 고정 멤버가 없어지면 서브도 같이 지워요
+  st.roles.forEach(r => {
+    const has = id => st.members.some(m => m.id === id && m.roleIds.includes(r.id));
+    if (r.fix) { r.fix = [...new Set(r.fix)].filter(has); if (!r.fix.length) delete r.fix; }
+    if (r.sub && !(r.fix && !r.fix.includes(r.sub) && has(r.sub))) delete r.sub;
+  });
   Object.keys(st.off).forEach(id => { if (!mids.has(id)) delete st.off[id]; });
   Object.keys(st.off).forEach(id => { if (!st.members.some(m => m.id === id)) delete st.off[id]; });
   Object.keys(st.answered).forEach(k => { st.answered[k] = st.answered[k].filter(id => mids.has(id)); if (!st.answered[k].length) delete st.answered[k]; });
@@ -845,7 +856,8 @@ function sanitizeTeam(raw) {
   const st = emptyState();
   st.id = typeof raw.id === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(raw.id) ? raw.id : '';
   st.team = String(raw.team || '').slice(0, 20);
-  st.roles = raw.roles.filter(r => r && r.id).map(r => ({ id: String(r.id), name: String(r.name || ''), need: +r.need || 1 }));
+  st.roles = raw.roles.filter(r => r && r.id).map(r => ({ id: String(r.id), name: String(r.name || ''), need: +r.need || 1,
+    ...(Array.isArray(r.fix) && r.fix.length ? { fix: r.fix.map(String).slice(0, 10) } : {}), ...(typeof r.sub === 'string' && r.sub ? { sub: r.sub } : {}) }));   // 고정 멤버와 서브. 없으면 칸을 만들지 않아요(저장 해시 유지)
   st.members = raw.members.filter(m => m && m.id).map(m => ({ id: String(m.id), name: String(m.name || ''), roleIds: Array.isArray(m.roleIds) ? m.roleIds.map(String) : [], personId: typeof m.personId === 'string' ? m.personId : '',
     ...(Number.isFinite(m.joinedAt) ? { joinedAt: m.joinedAt } : {}), ...(m.self === true ? { self: true } : {}) }));   // 링크로 스스로 등록한 팀원
   const seenIds = new Set(); st.members = st.members.filter(m => !seenIds.has(m.id) && seenIds.add(m.id));
@@ -1061,6 +1073,8 @@ function xDuty(st, m, date) {
   return out;
 }
 function xOff(st, m, date) { return peerSlots(st, m).filter(({ t, x }) => isOff(t, x.id, date)).map(({ t }) => t.team.trim() || T('다른 팀')); }
+// 고정 멤버는 평소 인원만큼, 서브는 한 명만 필요한 역할에서만 써요
+const fixOf = r => ({ main: (r.fix || []).slice(0, r.need), sub: r.need === 1 && r.fix && r.sub ? r.sub : null });
 function autoAssign(st, month) {
   const dates = monthDates(st, month), roles = st.roles, members = st.members;
   const mIdx = new Map(members.map((m, i) => [m.id, i]));
@@ -1082,12 +1096,27 @@ function autoAssign(st, month) {
   });
   const p2 = new Array(members.length).fill(0);
   [addMonth(month, -1), addMonth(month, -2)].forEach(pm => monthDates(st, pm).forEach(d => roles.forEach(r => getSlots(st, d, r).forEach(s => { if (s.m != null && mIdx.has(s.m)) p2[mIdx.get(s.m)]++; }))));
+  // 고정 멤버 자리를 먼저 잡아요. 고정 멤버가 안 되는 날에는 서브가, 둘 다 안 되면 나머지 팀원이 들어가요. 다른 팀에 못 한다고 한 날이면 서브를 먼저 봐요
+  dates.forEach(d => {
+    const used = new Set(), fx = roles.map(r => ({ r, slots: out[d][r.id], ...fixOf(r) })).filter(x => x.main.length);
+    roles.forEach(r => out[d][r.id].forEach(s => { if (s.lock) used.add(s.m); }));
+    const put = (x, id, soft) => {
+      const j = mIdx.get(id), s = x.slots.find(y => !y.lock && !y.fx);
+      if (!s || j == null || used.has(id) || !rset[j].has(x.r.id) || offSets[j].has(d) || (!soft && softOff[j].has(d))) return;
+      s.m = id; s.fx = true; used.add(id); counts[j]++;
+    };
+    const on = x => x.slots.some(s => (s.lock || s.fx) && (x.main.includes(s.m) || s.m === x.sub));
+    [false, true].forEach(soft => {
+      fx.forEach(x => { if (!soft || !x.sub || !on(x)) x.main.forEach(id => put(x, id, soft)); });
+      fx.forEach(x => { if (x.sub && !on(x)) put(x, x.sub, soft); });
+    });
+  });
   let prevSet = new Set();
   if (dates.length) prevServiceSet(st, dates[0]).set.forEach(id => { if (mIdx.has(id)) prevSet.add(mIdx.get(id)); });
   dates.forEach(d => {
     const lockedSet = new Set(), free = [];
     roles.forEach(r => out[d][r.id].forEach(s => {
-      if (s.lock) lockedSet.add(mIdx.get(s.m)); else { s.m = null; free.push({ r, s }); }
+      if (s.lock || s.fx) lockedSet.add(mIdx.get(s.m)); else { s.m = null; free.push({ r, s }); }
     }));
     const solve = list => {
       const edges = [];
@@ -1112,7 +1141,10 @@ function autoAssign(st, month) {
         const total = 1 + solve(free.filter((_, k) => k !== i)).filter(j => j >= 0).length;
         if (total > bestTotal) { bestTotal = total; best = i; }
       });
-      if (best >= 0 && bestTotal >= base) { free[best].s.m = t.id; free[best].s.lock = true; free.splice(best, 1); tmpUsed.add(t.id); }
+      if (best >= 0 && bestTotal >= base) { free[best].s.m = t.id; free[best].s.lock = true; free.splice(best, 1); tmpUsed.add(t.id); return; }
+      // 남은 자리가 없으면 고정 멤버 자리에 들어가요. 팀장이 그날에 맞춰 따로 등록한 사람이라서요
+      const s = roles.filter(r => t.roleIds.includes(r.id)).flatMap(r => out[d][r.id]).find(x => x.fx);
+      if (s) { const j = mIdx.get(s.m); counts[j]--; lockedSet.delete(j); s.m = t.id; s.lock = true; delete s.fx; tmpUsed.add(t.id); }
     });
     const res = solve(free);
     res.forEach((j, i) => {
@@ -1126,7 +1158,7 @@ function autoAssign(st, month) {
   const on = {};
   dates.forEach(d => { on[d] = new Set(); roles.forEach(r => out[d][r.id].forEach(s => { if (s.m != null) on[d].add(mIdx.get(s.m)); })); });
   const open = [];
-  dates.forEach((d, di) => roles.forEach(r => out[d][r.id].forEach(s => { if (!s.lock && s.m != null) open.push({ d, di, r, s }); })));
+  dates.forEach((d, di) => roles.forEach(r => out[d][r.id].forEach(s => { if (!s.lock && !s.fx && s.m != null) open.push({ d, di, r, s }); })));
   const near = (j, di) => (di > 0 && on[dates[di - 1]].has(j) ? 1 : 0) + (di < dates.length - 1 && on[dates[di + 1]].has(j) ? 1 : 0);
   const can = (k, o) => rset[k].has(o.r.id) && !offSets[k].has(o.d) && !on[o.d].has(k);
   const levelFrom = src => {
@@ -1166,6 +1198,7 @@ function autoAssign(st, month) {
       if (near(y, a.di) + near(x, b.di) < before) { a.s.m = members[y].id; b.s.m = members[x].id; moved = true; } else flip(y, x);
     }
   }
+  dates.forEach(d => roles.forEach(r => out[d][r.id].forEach(s => { delete s.fx; })));
   return out;
 }
 
@@ -1321,6 +1354,7 @@ const dlg = $('dlg');
 let dlgFk = null, mustDlg = null;   // mustDlg: 답하지 않으면 닫을 수 없는 팝업. 닫으려 할 때 대신 부를 일이에요
 const holdDlg = () => { if (!mustDlg) return false; mustDlg(); return true; };
 function openDlg(title, body, acts, cls) {
+  if (pickOff) pickOff(true);
   mustDlg = null; ferr.id = null; ferr.text = ''; dlg.className = cls || ''; dlg.removeAttribute('style');
   const ae = document.activeElement;
   if (!dlg.open) dlgFk = ae && ae.dataset ? ae.dataset.fk : null;
@@ -1343,6 +1377,7 @@ function pinFont() {
 }
 function closeDlg() {
   if (!dlg.open || del.busy || holdDlg()) return;
+  if (pickOff) pickOff(true);
   dlg.close(); pinFont();
 }
 /* ---------- 아래에서 올라오는 시트 ----------
@@ -1460,9 +1495,61 @@ function dragSheet() {
 shdim.addEventListener('click', () => closeSheet());
 window.addEventListener('resize', fitSheet);
 if (window.visualViewport) ['resize', 'scroll'].forEach(t => window.visualViewport.addEventListener(t, fitSheet));
+/* ---- 팝업 안에서 고르는 목록 (팀 선택과 같은 모양) ----
+   o: { fk, label, none, opts() → [{ v, name, note }], get() → [고른 값], set([값]), max } — 한 명이면 고르자마자 닫히고, 여러 명이면 밖을 누를 때까지 열려 있어요 */
+let pickOff = null;   // 펼친 목록을 닫는 함수
+function pickBox(o) {
+  const nm = h('span', { class: 'nm' }), btn = h('button', { type: 'button', class: 'tsw', fk: o.fk, 'aria-haspopup': 'listbox', 'aria-expanded': 'false' }, nm, icon('chev', 'sm')), box = h('div', { class: 'tbox' }, btn);
+  const paint = () => {
+    const by = new Map(o.opts().map(x => [x.v, x.name])), t = o.get().map(v => by.get(v)).filter(Boolean).join(', ');
+    nm.textContent = t || o.none; nm.classList.toggle('none', !t); btn.setAttribute('aria-label', o.label + ', ' + (t || o.none)); btn.disabled = !by.size || !!(o.off && o.off());
+  };
+  const open = () => {
+    if (pickOff) return;
+    const many = o.max > 1, list = h('div', { class: 'tdrop in', role: 'listbox', 'aria-label': o.label, 'aria-multiselectable': many ? 'true' : null }), dim = h('div', { class: 'tdim' });
+    const fill = () => {
+      const cur = o.get();
+      const row = (v, name, note, on) => h('button', { type: 'button', class: 'topt', role: 'option', fk: o.fk + ':' + (v || 'none'), 'aria-selected': on ? 'true' : 'false', disabled: v && many && !on && cur.length >= o.max ? true : null, onclick: () => {
+        o.set(!v ? [] : !many ? [v] : on ? cur.filter(x => x !== v) : cur.concat(v)); paint();
+        if (many && v) { const y = list.scrollTop; fill(); list.scrollTop = y; const b = list.querySelector('[data-fk="' + CSS.escape(o.fk + ':' + v) + '"]'); if (b) b.focus({ preventScroll: true }); } else shut();
+      } }, h('span', { class: 'nm', text: name }), note ? h('span', { class: 'c', text: note }) : null);
+      list.replaceChildren(row(null, o.none, '', !cur.length), ...o.opts().map(x => row(x.v, x.name, x.note, cur.includes(x.v))));
+    };
+    // 다 안 들어가면 마지막 줄이 반쯤 걸치게 잘라, 아래에 더 있는 걸 알 수 있게 해요
+    const cut = max => { const row = list.firstChild.offsetHeight; return list.scrollHeight + 2 <= max ? max : (Math.max(1, Math.floor(max / row - 0.6)) + 0.6) * row; };
+    const place = () => {
+      const b = btn.getBoundingClientRect(), d = dlg.getBoundingClientRect(), rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const below = window.innerHeight - b.bottom - rem, above = b.top - rem, up = below < 11 * rem && above > below;
+      list.classList.toggle('up', up);
+      Object.assign(list.style, { left: b.left - d.left - dlg.clientLeft + 'px', width: b.width + 'px', maxHeight: cut(Math.max(6 * rem, Math.min(20 * rem, up ? above : below))) + 'px',
+        top: up ? 'auto' : b.bottom - d.top - dlg.clientTop + 0.25 * rem + 'px', bottom: up ? d.bottom - b.top - dlg.clientTop + 0.25 * rem + 'px' : 'auto' });
+    };
+    const shut = quiet => {
+      pickOff = null; window.removeEventListener('resize', place); dim.remove(); btn.setAttribute('aria-expanded', 'false'); box.classList.remove('in');
+      const gone = () => { list.remove(); if (!pickOff) dlg.classList.remove('picking'); };
+      if (quiet || calm()) gone(); else { list.inert = true; list.classList.remove('in'); list.classList.add('out'); box.classList.add('out'); setTimeout(() => { gone(); box.classList.remove('out'); }, 180); }
+      if (!quiet) btn.focus({ preventScroll: true });
+    };
+    list.addEventListener('keydown', e => {
+      const os = [...list.children].filter(x => !x.disabled), i = os.indexOf(document.activeElement);
+      const to = { ArrowDown: Math.min(i + 1, os.length - 1), ArrowUp: Math.max(i - 1, 0), Home: 0, End: os.length - 1 }[e.key];
+      if (to != null) { e.preventDefault(); os[to].focus(); } else if (e.key === 'Tab') { e.preventDefault(); shut(); }
+    });
+    dim.addEventListener('click', () => shut());
+    fill(); dlg.classList.add('picking'); dlg.append(dim, list); place(); window.addEventListener('resize', place);
+    btn.setAttribute('aria-expanded', 'true'); box.classList.add('in'); pickOff = shut;
+    const on = list.querySelector('[aria-selected=true]') || list.firstChild; list.scrollTop = Math.max(0, on.offsetTop - list.clientHeight / 2 + on.offsetHeight / 2); on.focus({ preventScroll: true });
+  };
+  btn.addEventListener('click', () => pickOff ? pickOff() : open());
+  btn.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && !pickOff) { e.preventDefault(); open(); } });
+  paint();
+  return { box, paint };
+}
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
+dlg.addEventListener('cancel', e => { if (pickOff) { e.preventDefault(); pickOff(); } });
 dlg.addEventListener('cancel', e => { if (mustDlg) { e.preventDefault(); holdDlg(); } });
 dlg.addEventListener('close', () => {
+  if (pickOff) pickOff(true);
   if (mustDlg && !dlg.open) { dlg.showModal(); holdDlg(); return; }   // Esc를 거듭 눌러 브라우저가 닫아 버려도 다시 열어요
   pinFont();
   requestAnimationFrame(() => {
@@ -2278,7 +2365,7 @@ const native = (() => {
 window.__appBack = () => {
   if (locked) return true;
   if (tourEl) { const xb = tourEl.querySelector('.tour-x'); if (xb) xb.click(); return true; }
-  if (dlg.open) { closeDlg(); return true; }
+  if (dlg.open) { if (pickOff) pickOff(); else closeDlg(); return true; }
   if (sheetOn()) { closeSheet(); return true; }
   if (ui.tmenu) { closeTeamMenu(); return true; }
   if (drag) { endDrag(false); return true; }
@@ -4152,6 +4239,7 @@ function mergeMembers(t, from, to) {
   const a = t.members.find(m => m.id === from), b = t.members.find(m => m.id === to);
   if (!a || !b || a === b) return;
   if (!b.roleIds.length) b.roleIds = a.roleIds.slice();
+  t.roles.forEach(r => { if (r.fix) r.fix = [...new Set(r.fix.map(id => id === from ? to : id))]; if (r.sub === from) r.sub = to; });
   if (t.off[from]) t.off[to] = [...new Set((t.off[to] || []).concat(t.off[from]))].sort();
   delete t.off[from];
   Object.keys(t.answered).forEach(k => { if (t.answered[k].includes(from)) t.answered[k] = [...new Set(t.answered[k].filter(x => x !== from).concat(to))]; });
@@ -4559,15 +4647,36 @@ function rolesSection(st) {
 }
 function askEditRole(st, r) {
   const inp = markField(h('input', { type: 'text', id: 'roleName', value: r.name, maxlength: '12', 'aria-label': T('역할 이름'), fk: 'rname' }), 'roleName');
+  // 고정 멤버: 자동으로 채울 때 먼저 넣을 사람. 서브는 한 명만 필요한 역할에서 고정 멤버가 못 하는 날에 들어가요
+  const cur = fixOf(r), one = r.need === 1, who = st.members.filter(m => m.roleIds.includes(r.id)).sort(byKo);
+  let main = cur.main, sub = cur.sub ? [cur.sub] : [];
+  const also = id => st.roles.filter(x => x.id !== r.id && fixOf(x).main.includes(id)).map(x => x.name);   // 다른 역할에도 고정된 사람
+  const opts = list => list.map(m => ({ v: m.id, name: m.name, note: also(m.id).length ? T('{role} 고정', { role: also(m.id).join(', ') }) : '' }));
+  const mh = h('p', { class: 'hint' }), sh = h('p', { class: 'hint', text: T('고정 멤버가 못 하는 날에 들어가요.') });
+  const paint = () => {
+    const dup = main.filter(id => also(id).length)[0];
+    mh.textContent = !who.length ? T('이 역할을 맡는 팀원이 없어요. 팀원 이름을 눌러 맡는 역할을 먼저 골라 주세요.')
+      : dup ? T('{name}님은 {role}에도 고정돼 있어요. 하루에 한 역할에만 들어가요.', { name: who.find(m => m.id === dup).name, role: also(dup).join(', ') })
+      : T('배정표를 자동으로 채울 때 먼저 들어가요.') + (one ? '' : ' ' + T('{n}명까지 고를 수 있어요.', { n: r.need }));
+  };
+  const none = T('정하지 않음');
+  const sbox = one ? pickBox({ fk: 'rsub', label: T('서브 고정 멤버'), none, max: 1, opts: () => opts(who.filter(m => !main.includes(m.id))), get: () => sub, set: v => { sub = v; }, off: () => !main.length }) : null;
+  const mbox = pickBox({ fk: 'rfix', label: T('고정 멤버'), none, max: r.need, opts: () => opts(who), get: () => main, set: v => { main = v; sub = main.length ? sub.filter(id => !main.includes(id)) : []; if (sbox) sbox.paint(); paint(); } });
+  paint();
   const save = () => { const v = inp.value.trim().slice(0, 12);
     if (!v) { setFieldErr('roleName', T('역할 이름을 적어 주세요.')); return; }
     if (st.roles.some(x => x.id !== r.id && sameRole(x.name, v))) { setFieldErr('roleName', T('같은 이름의 역할이 있어요.')); return; }
-    closeDlg(); if (v !== r.name) commit(s => { s.roles.find(x => x.id === r.id).name = v; }, { quiet: true }); render(); };
+    closeDlg();
+    const fixed = main.join() !== cur.main.join() || (sub[0] || null) !== cur.sub;
+    if (v !== r.name || fixed) commit(s => { const x = s.roles.find(y => y.id === r.id); if (!x) return; x.name = v;
+      if (fixed) { delete x.fix; delete x.sub; if (main.length) x.fix = main.slice(); if (sub.length) x.sub = sub[0]; } }, { quiet: true });
+    render(); };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
-  openDlg(T('역할 고치기'), h('div', { class: 'fgrp' }, h('label', { class: 'fld', for: 'roleName', text: T('역할 이름') }), inp, errBox('roleName')), [
+  openDlg(T('역할 고치기'), h('div', { style: 'display:grid;gap:20px' }, h('div', { class: 'fgrp' }, h('label', { class: 'fld', for: 'roleName', text: T('역할 이름') }), inp, errBox('roleName')),
+    h('div', { class: 'fgrp' }, h('p', { class: 'fld', text: T('고정 멤버') }), mbox.box, mh),
+    sbox ? h('div', { class: 'fgrp' }, h('p', { class: 'fld', text: T('서브 고정 멤버') }), sbox.box, sh) : null), [
     h('button', { class: 'btn ghost danger', style: 'margin-right:auto', fk: 'rdel:' + r.id, text: T('삭제'), onclick: () => { closeDlg(); confirmDlg(T('역할 삭제'), T('배정표에 들어간 {role} 이름과 팀원의 역할 표시도 함께 없어져요.', { role: r.name }) + ' ' + T('되돌릴 수 없어요.') + ' ' + T('{role} 역할을 삭제할까요?', { role: r.name }), T('삭제'), () => commitSlots(s => { s.roles = s.roles.filter(x => x.id !== r.id); s.members.forEach(m => { m.roleIds = m.roleIds.filter(x => x !== r.id); }); })); } }),
     h('button', { class: 'btn ghost', text: T('취소'), onclick: closeDlg }), h('button', { class: 'btn fill', fk: 'rname-ok', text: T('저장'), onclick: save })]);
-  setTimeout(() => inp.select(), 30);
 }
 
 /* ---- 임시 멤버 ---- */

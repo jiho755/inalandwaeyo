@@ -71,7 +71,8 @@ const hourField = (p, sel) => p.locator(sel).focus();
 for (const touch of [false, true]) {
   const mode = touch ? 'touch' : 'mouse';
   const { p } = await gather({ touch, w: 390, h: 844 });
-  const press = async l => { await l.scrollIntoViewIfNeeded(); if (touch) await l.tap(); else await l.click(); };
+  const press = async l => { for (let i = 0; ; i++) { try { await l.scrollIntoViewIfNeeded(); break; } catch (e) { if (i > 4) throw e; await sleep(80); } }   // 미뤄 둔 다시 그리기와 겹치면 한 번 더
+    if (touch) await l.tap(); else await l.click(); };
   const type = async v => { await press(p.locator('#place')); await p.locator('#place').press('Control+a'); await p.keyboard.type(v); };
   const before = await fk(p, 'wd:3').getAttribute('aria-pressed');
   await type('회의실'); await press(fk(p, 'wd:3')); await sleep(150);
