@@ -571,7 +571,9 @@ window.ROTA_EN = {
   "≡를 끌거나 화살표를 눌러 옮겨요. 바꾼 순서는 바로 저장돼요.": "Drag ≡ or use the arrows. Changes are saved right away.",
   "답장 마감 알림": "Reply deadline reminder",
   "모임 전날 알림": "Day-before reminder",
-  "전날 저녁 7시": "7 PM the day before",
+  "전날 {time}": "{time} the day before",
+  "전날 몇 시에 알려 드릴까요?": "What time the day before?",
+  "알림 끄기": "Turn off",
   "안 한 사람에게 보내기": "Send to people who haven't answered",
   "마감 전에 아직 답하지 않은 사람에게 보내 보세요.": "Send this to people who haven't answered before the deadline.",
 };

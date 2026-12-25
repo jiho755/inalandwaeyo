@@ -69,13 +69,15 @@ async function setup(o = {}) {
   await until(async () => (await fk(p, 's-ndl').count()) === 1);
   const order = await p.evaluate(() => [...document.querySelectorAll('main .srow')].map(e => e.dataset.fk).filter(k => ['s-lang', 's-ndl', 's-neve', 's-notify'].includes(k)));
   ok(order.join() === 's-lang,s-ndl,s-neve,s-notify', 'rows sit between 언어 and 알림 소리', order);
-  ok((await fk(p, 's-ndl').innerText()).replace(/\n/g, ' ') === '답장 마감 알림 켬' && (await fk(p, 's-neve').innerText()).replace(/\n/g, ' ') === '모임 전날 알림 켬', 'both default to 켬');
+  ok((await fk(p, 's-ndl').innerText()).replace(/\n/g, ' ') === '답장 마감 알림 전날 오후 7시' && (await fk(p, 's-neve').innerText()).replace(/\n/g, ' ') === '모임 전날 알림 전날 오후 7시', 'both default to 7 PM');
   ok((await fk(p, 's-ndl').locator('svg').count()) === 0, 'no chevron');
   const before = await p.evaluate(() => window.__rota.serRoot()), cloudBefore = cloud(store);
   ok(!before.includes('notify') && !(await local(p)).includes('notify') && !cloudBefore.includes('notify') && before === cloudBefore, 'no notify key by default');
   await openSheet(p, 's-ndl');
   const sheet = await p.locator('#sheet').innerText();
-  ok(sheet.includes('켬') && sheet.includes('끔') && sheet.includes('전날 저녁 7시'), 'chooser has 켬/끔 and the note', sheet);
+  const hrs = await p.locator('#sheet .hrs button').allInnerTexts();
+  ok(sheet.includes('전날 몇 시에 알려 드릴까요?') && hrs.length === 18 && hrs[0] === '오전 6시' && hrs[6] === '오후 12시' && hrs[17] === '오후 11시' && sheet.includes('알림 끄기') && (await p.locator('#sheet [aria-pressed=true]').allInnerTexts()).join() === '오후 7시', 'chooser has 6 AM to 11 PM, off, and the current time', [hrs, sheet]);
+  await p.waitForTimeout(400); await p.screenshot({ path: '/tmp/r-hours.png' });
   await closeSheet(p);
   await setNotify(p, 's-neve', 'off');
   await setNotify(p, 's-ndl', 'off');
@@ -84,14 +86,18 @@ async function setup(o = {}) {
   ok((await local(p)).includes('"notify":{"dl":false,"eve":false}'), 'saved on the phone', await local(p));
   await p.reload(); await p.waitForSelector('nav button'); await ready(p); await nav(p, 'settings');
   ok(await until(async () => (await fk(p, 's-ndl').count()) === 1) && (await fk(p, 's-ndl').innerText()).includes('끔') && (await fk(p, 's-neve').innerText()).includes('끔'), 'off survives reload');
-  await setNotify(p, 's-ndl', 'on');
+  await setNotify(p, 's-ndl', '19');
   ok(await until(() => JSON.stringify(JSON.parse(cloud(store)).notify) === '{"eve":false}'), 'only the off one is stored', cloud(store));
-  await setNotify(p, 's-neve', 'on');
-  ok(await until(() => cloud(store) === before) && await p.evaluate(() => window.__rota.serRoot()) === before && (await local(p)) === before, 'turned back on: JSON is byte-identical');
+  await setNotify(p, 's-neve', '9');
+  ok(await until(() => JSON.stringify(JSON.parse(cloud(store)).notify) === '{"eve":9}') && (await fk(p, 's-neve').innerText()).includes('전날 오전 9시'), 'another hour is stored and shown', cloud(store));
+  await p.reload(); await p.waitForSelector('nav button'); await ready(p); await nav(p, 'settings');
+  ok(await until(async () => (await fk(p, 's-neve').count()) === 1) && (await fk(p, 's-neve').innerText()).includes('전날 오전 9시'), 'the hour survives reload');
+  await setNotify(p, 's-neve', '19');
+  ok(await until(() => cloud(store) === before) && await p.evaluate(() => window.__rota.serRoot()) === before && (await local(p)) === before, 'back to 7 PM: JSON is byte-identical');
   const g = await p.evaluate(() => { const R = window.__rota, base = JSON.parse(R.serRoot());
-    const out = [{ dl: true, eve: 'no', x: false }, 'x', null, [], { dl: 0 }, { eve: false, dl: false, z: 1 }].map(n => { R.setRoot(Object.assign({}, base, { notify: n })); return JSON.stringify(R.getRoot().notify) || ''; });
+    const out = [{ dl: true, eve: 'no', x: false }, 'x', null, [], { dl: 0, eve: 24 }, { dl: '9', eve: 9.5 }, { eve: false, dl: 8, z: 1 }].map(n => { R.setRoot(Object.assign({}, base, { notify: n })); return JSON.stringify(R.getRoot().notify) || ''; });
     R.setRoot(base); return out; });
-  ok(g.join('|') === '||||' + '|{"dl":false,"eve":false}', 'garbage notify is dropped', g);
+  ok(g.join('|') === '|||||' + '|{"dl":8,"eve":false}', 'garbage notify is dropped', g);
   ok(p.errs.length === 0 && store.violations.length === 0, 'no errors (settings)', [p.errs, store.violations]);
 }
 
@@ -239,7 +245,10 @@ async function setup(o = {}) {
   await nav(p, 'settings');
   ok((await fk(p, 's-ndl').innerText()).includes('Reply deadline reminder') && (await fk(p, 's-neve').innerText()).includes('Day-before reminder'), 'English rows');
   await openSheet(p, 's-neve');
-  ok((await p.locator('#sheet').innerText()).includes('7 PM the day before'), 'English note');
+  ok((await p.locator('#sheet').innerText()).includes('What time the day before?') && (await p.locator('#sheet').innerText()).includes('7 PM') && (await fk(p, 's-neve').innerText()).includes('7 PM the day before'), 'English hours');
+  await p.evaluate(() => window.__rota.setPref('font', 'x')); await sleep(300);
+  ok(await p.evaluate(() => [...document.querySelectorAll('#sheet .hrs button')].every(b => b.scrollWidth <= b.clientWidth) && document.querySelector('#sheet .sh-in').scrollWidth <= document.querySelector('#sheet .sh-in').clientWidth), '320px, largest font: hours fit'); await p.waitForTimeout(300); await p.screenshot({ path: '/tmp/r-hours-en.png' });
+  await p.evaluate(() => window.__rota.setPref('font', 'm'));
   await closeSheet(p);
   ok((await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, '320px settings: no overflow');
   await p.evaluate(a => window.__openTab('off', a.pid, '', 'nudge'), a);

@@ -377,6 +377,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
 .cand .why{ grid-column:1; font-size:max(13px,0.8125rem); color:var(--acc-ink); }
 .cand[aria-pressed=true]{ background:var(--plum-soft); border-color:var(--plum-fill); }
 .cand .nm{ font-weight:500; grid-column:1; }
+.cand.hr{ grid-template-columns:minmax(0,1fr); text-align:center; font-weight:500; white-space:nowrap; padding-inline:4px; } .hrs{ display:grid; grid-template-columns:repeat(auto-fill,minmax(5.5rem,1fr)); gap:8px; }   /* 알림 시간 고르기 */
 .offhead{ font-size:max(13px,0.875rem); font-weight:600; color:var(--muted); margin-top:0.5rem; padding-top:0.625rem; border-top:1px solid var(--line); display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
 .offhead .oh{ font-weight:400; font-size:max(12px,0.8125rem); }
 .cand .offline{ grid-column:1; font-size:max(13px,0.8125rem); font-weight:600; color:light-dark(#b3261e,#ffb4ab); }
@@ -593,6 +594,7 @@ const KEY = 'rota.v1';
 /* ---------- 이 기기 설정: 화면 모드, 글자 크기, 시작 화면, 언어 (이 폰에만 저장해요) ---------- */
 const PREF_KEY = 'rota.prefs.v1', WEB_VERSION = '2026.12.25';
 const THEMES = ['system', 'light', 'dark'], FONTS = ['s', 'm', 'l', 'x'], STARTS = ['plan', 'off'], LANGS = ['ko', 'en'], COLORS = ['plum', 'navy', 'dusty', 'sand', 'ivory', 'white'];
+const NOTI_HOUR = 19, NOTI_HOURS = Array.from({ length: 18 }, (_, i) => i + 6);   // 전날 알림의 기본 시간과 고를 수 있는 시간(정시). functions/daily.js 와 같아요
 function readPrefs() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(PREF_KEY) || 'null'); } catch (e) { /* ignore */ }
@@ -917,8 +919,8 @@ function sanitizeRoot(raw) {
   if (notify) root.notify = notify;
   return root;
 }
-// 끈 알림만 남겨요. 둘 다 켜져 있으면 칸을 만들지 않아요(저장 해시 유지)
-function cleanNotify(o) { const n = {}; ['dl', 'eve'].forEach(k => { if (o && o[k] === false) n[k] = false; }); return Object.keys(n).length ? n : undefined; }
+// 전날 알림: 끄면 false, 시간을 바꾸면 그 시(6~23). 기본 시간이면 칸을 만들지 않아요(저장 해시 유지)
+function cleanNotify(o) { const n = {}; ['dl', 'eve'].forEach(k => { const v = o ? o[k] : undefined; if (v === false || (NOTI_HOURS.includes(v) && v !== NOTI_HOUR)) n[k] = v; }); return Object.keys(n).length ? n : undefined; }
 function blankRoot() { const t = newTeam(''); return { v: 2, cur: t.id, teams: [t], people: [] }; }
 // 손대지 않은 빈 자리 팀 (마지막 팀을 지웠거나 로그아웃한 뒤). 화면에서는 '팀 없음'으로 보이고, 팀 추가를 하면 이 팀을 바꿔 넣어요
 const isPlaceholder = t => !t.team.trim() && !t.members.length && !t.roles.length && !t.gone.length && !t.temps.length && !t.gatherSet && !Object.keys(t.polls).length && !Object.keys(t.plan).length && !Object.keys(t.published).length;
@@ -2145,7 +2147,7 @@ function viewSettings() {
   root.append(settingsGroup(T('일반'), [
     srow(T('시작 화면'), startLabel(prefs.start), { fk: 's-start', pop: true, onclick: () => openChoose(T('시작 화면'), STARTS.map(v => ({ v, label: startLabel(v) })), prefs.start, v => setPref('start', v), 'opt:') }),
     srow(T('언어'), langLabel(LANG), { fk: 's-lang', pop: true, onclick: () => openChoose(T('언어'), LANGS.map(v => ({ v, label: langLabel(v) })), LANG, v => setLang(v), 'opt:') }),
-    // 앱에서 로그인한 팀장에게만: 저녁에 오는 알림을 켜고 꺼요
+    // 앱에서 로그인한 팀장에게만: 전날 알림의 시간을 고르거나 꺼요
     native && sync.user ? [notifyRow('dl', T('답장 마감 알림'), 's-ndl'), notifyRow('eve', T('모임 전날 알림'), 's-neve')] : null,
     // 앱에서만: '답 알림'의 소리·진동을 고르는 폰 설정 화면을 바로 열어요
     native ? srow(T('알림 소리'), '', { fk: 's-notify', chev: true, onclick: openNotifySettings }) : null]));
@@ -2160,10 +2162,12 @@ function viewSettings() {
   return root;
 }
 function notifyRow(k, title, fk) {
-  const on = !(R.notify && R.notify[k] === false), label = v => v === 'on' ? T('켬') : T('끔');
-  return srow(title, label(on ? 'on' : 'off'), { fk, pop: true, onclick: () => openChoose(title, ['on', 'off'].map(v => ({ v, label: label(v), note: v === 'on' ? T('전날 저녁 7시') : null })), on ? 'on' : 'off', v => setNotify(k, v === 'on'), 'opt:') });
+  const v = R.notify ? R.notify[k] : undefined, cur = v === undefined ? NOTI_HOUR : v, time = x => timeKo(pad(x) + ':00');
+  const opt = (x, label) => h('button', { class: 'cand hr', fk: 'opt:' + (x === false ? 'off' : x), 'aria-pressed': x === cur ? 'true' : 'false', text: label, onclick: () => { closeSheet(); setNotify(k, x); } });
+  return srow(title, cur === false ? T('끔') : T('전날 {time}', { time: time(cur) }), { fk, pop: true, onclick: () => openSheet({ key: 'notify', title: () => title, body: () =>
+    h('div', { class: 'dlg-list' }, h('p', { class: 'hint', text: T('전날 몇 시에 알려 드릴까요?') }), h('div', { class: 'hrs' }, ...NOTI_HOURS.map(x => opt(x, time(x)))), opt(false, T('알림 끄기'))) }) });
 }
-function setNotify(k, on) { commitRoot(r => { const n = cleanNotify(Object.assign({}, r.notify, { [k]: on })); if (n) r.notify = n; else delete r.notify; }); }
+function setNotify(k, v) { commitRoot(r => { const n = cleanNotify(Object.assign({}, r.notify, { [k]: v })); if (n) r.notify = n; else delete r.notify; }); }
 const settingsGroup = (title, rows) => h('section', { class: 'sec' }, h('h2', { text: title }), h('div', { class: 'slist' }, ...rows));
 function srow(label, value, o) {
   o = o || {};

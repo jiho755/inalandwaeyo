@@ -115,7 +115,7 @@ test('마감 전날 알림의 모양', async () => {
     android: { priority: 'high', notification: { channelId: 'answers', tag: 'p1_dl' } },
     data: { tab: 'off', pollId: 'p1', month: '2027-01', act: 'nudge' }
   });
-  assert.deepEqual(f.docs.get('notifyState/daily'), { date: '2027-01-09', at: 'NOW' });
+  assert.deepEqual(f.docs.get('notifyState/daily'), { slot: '2027-01-09T19', at: 'NOW' });
 });
 
 test('모이는 날 전날 알림의 모양', async () => {
@@ -213,11 +213,37 @@ test('한 계정의 자료가 깨져도 다른 팀장에게는 보내고, 로그
   assert.deepEqual(logs, ['daily notice failed bad-json']);
 });
 
-test('같은 날 두 번째 실행은 보내지 않고, 다음 날은 다시 보내요', async () => {
+test('같은 시간의 두 번째 실행은 보내지 않고, 다음 날은 다시 보내요', async () => {
   const f = setup([team({ weekdays: [0, 1] })]);
   assert.equal(await f.run(), 1);
+  assert.equal(await f.run(NOW + 20e3), 0);
   assert.equal(await f.run(NOW + 3600e3), 0);
   assert.equal(f.sent.length, 1);
   assert.equal(await f.run(NOW + 24 * 3600e3), 1);
   assert.equal(f.sent[1].data.act, 'day-2027-01-11');
+});
+
+const at = hhmm => Date.parse(`2027-01-09T${hhmm}+09:00`);
+test('고른 시간에만 보내요', async () => {
+  const both = team({ deadline: { '2027-01': '2027-01-10' }, polls: { '2027-01': { id: 'p1', status: 'open' } } });
+  const f = setup([both], { root: { notify: { dl: 9, eve: 22 } } });
+  const got = {};
+  for (let h = 6; h <= 23; h++) { const n = await f.run(at(String(h).padStart(2, '0') + ':00:00')); if (n) got[h] = f.sent[f.sent.length - 1].data.act; }
+  assert.deepEqual(got, { 9: 'nudge', 22: 'day-2027-01-10' });
+  // 하나는 끄고 하나는 기본 시간
+  const g = setup([both], { root: { notify: { dl: false } } });
+  assert.equal(await g.run(at('09:00:00')), 0);
+  assert.equal(await g.run(at('19:00:00')), 1);
+  assert.equal(g.sent[0].data.act, 'day-2027-01-10');
+});
+test('몇 초 일찍 불려도 그 시간으로 보고, 이상한 값은 기본 시간이에요', async () => {
+  assert.equal(await setup([team()]).run(at('18:59:57')), 1);
+  assert.equal(await setup([team()]).run(at('19:40:00')), 1);
+  assert.equal(await setup([team()]).run(at('18:00:00')), 0);
+  for (const eve of [true, '9', 5, 24, 9.5, null, {}]) {
+    assert.equal(await setup([team()], { root: { notify: { eve } } }).run(), 1, String(eve));
+    assert.equal(await setup([team()], { root: { notify: { eve } } }).run(at('09:00:00')), 0, String(eve));
+  }
+  assert.equal(await setup([team()], { root: { notify: { eve: 6 } } }).run(at('06:00:00')), 1);
+  assert.equal(await setup([team()], { root: { notify: { eve: 23 } } }).run(at('23:00:05')), 1);
 });
