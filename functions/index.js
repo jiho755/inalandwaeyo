@@ -5,6 +5,7 @@ const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
 const { handleResponseWrite, handleNewMember, handleSwapWrite, dropTokens } = require('./notify');
+const { runDaily } = require('./daily');
 
 initializeApp();
 const region = functions.region('asia-northeast3');
@@ -23,3 +24,7 @@ exports.notifySwap = region.firestore.document('polls/{pollId}/swaps/{sid}')
     change.before.exists ? change.before.data() : null, change.after.exists ? change.after.data() : null));
 
 exports.dropPushTokens = region.auth.user().onDelete(user => dropTokens(deps(), user.uid));
+
+// 매일 저녁 7시(한국 시간): 답장 마감 전날 알림과 모이는 날 전날 알림
+exports.dailyNotices = region.runWith({ timeoutSeconds: 300, memory: '512MB', maxInstances: 1 })
+  .pubsub.schedule('0 19 * * *').timeZone('Asia/Seoul').onRun(() => runDaily(deps()));

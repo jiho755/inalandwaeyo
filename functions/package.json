@@ -4,7 +4,7 @@
   "main": "index.js",
   "engines": { "node": "22" },
   "scripts": {
-    "test": "node --test test/notify.test.js"
+    "test": "node --test test/notify.test.js test/daily.test.js"
   },
   "dependencies": {
     "firebase-admin": "^13.10.0",

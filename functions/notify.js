@@ -146,4 +146,4 @@ async function dropTokens({ db }, uid) {
   await Promise.all(snap.docs.map(d => d.ref.delete()));
 }
 
-module.exports = { handleResponseWrite, handleNewMember, handleSwapWrite, dropTokens, buildMessage, buildReanswerMessage, buildSwapMessage, swapEvent };
+module.exports = { send, handleResponseWrite, handleNewMember, handleSwapWrite, dropTokens, buildMessage, buildReanswerMessage, buildSwapMessage, swapEvent };
