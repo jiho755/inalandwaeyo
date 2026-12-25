@@ -1,13 +1,18 @@
 'use strict';
-// 전날 팀장 폰으로 보내는 알림이에요: 답장 마감 전날, 모이는 날 전날. 팀장이 고른 시간(정시)에 보내요.
+// 팀장 폰으로 미리 보내는 알림이에요: 답장 마감 전, 모이는 날 전. 팀장이 고른 며칠 전, 몇 시(정시)에 보내요.
 // 날짜와 배정 계산은 index.html 과 같아야 해요 (tests/daily-parity.test.mjs 가 맞춰 봐요).
 const { send } = require('./notify');
 
 const TITLE = '이날안돼요';
 const BODY_MAX = 500, CHUNK = 10;
-const HOUR = 19, FIRST = 6, LAST = 23;   // 기본 시간과 고를 수 있는 시간 (index.html 의 NOTI_* 와 같아요)
-// 설정의 알림 값: false 는 끔, 6~23 은 그 시, 없거나 이상하면 기본 시간
-const hourOf = v => (v === false ? null : Number.isInteger(v) && v >= FIRST && v <= LAST ? v : HOUR);
+const HOUR = 19;   // 기본은 1일 전 오후 7시 (index.html 의 NOTI_* 와 같아요)
+const isHour = h => Number.isInteger(h) && h >= 6 && h <= 23, isDay = d => Number.isInteger(d) && d >= 1 && d <= 7;
+// 설정의 알림 값: false 는 끔(null), 숫자는 1일 전 그 시, { d, h } 는 d일 전 h시, 없거나 이상하면 기본값
+function notiAt(v) {
+  if (v === false) return null;
+  const o = isHour(v) ? { d: 1, h: v } : v || {};
+  return isDay(o.d) && isHour(o.h) ? { d: o.d, h: o.h } : { d: 1, h: HOUR };
+}
 
 const obj = v => (v && typeof v === 'object' ? v : {});
 const arr = v => (Array.isArray(v) ? v : []);
@@ -69,12 +74,15 @@ function cap(body) {
   const c = Array.from(body);
   return c.length > BODY_MAX ? c.slice(0, BODY_MAX - 1).join('') + '…' : body;
 }
-function deadlineBody(t, month, deadline, names) {
-  const when = deadline.length > 10 ? ieyo('내일 ' + timeKo(deadline.slice(11, 16))) : '내일이에요';
+// '내일' 또는 '3일 뒤(1월 13일)'
+const dayWord = (d, date) => (d === 1 ? '내일' : `${d}일 뒤(${+date.slice(5, 7)}월 ${+date.slice(8, 10)}일)`);
+function deadlineBody(t, month, deadline, names, d = 1) {
+  const day = dayWord(d, deadline), when = deadline.length > 10 ? ieyo(day + ' ' + timeKo(deadline.slice(11, 16))) : day + (d === 1 ? '이에요' : '예요');
   const who = names.length > 3 ? `${names.slice(0, 3).join(', ')} 외 ${names.length - 3}명이` : `${names.join(', ')}님이`;
   return cap(`${prefix(t)}${Number(month.slice(5, 7))}월 답장 마감이 ${when}. ${who} 아직 답하지 않았어요.`);
 }
-function gatherBody(t, date) {
+function gatherBody(t, date, d = 1) {
+  const day = dayWord(d, date);
   let blanks = 0;
   const roles = [];
   slotsOn(t, date).forEach(({ role, slots }) => {
@@ -85,7 +93,7 @@ function gatherBody(t, date) {
     roles.push(`${String(role.name || '')} ${names.join(', ')}`);
   });
   const start = obj(t.time).start, place = String(t.place || '').trim();
-  let head = prefix(t) + (typeof start === 'string' && /^\d{2}:\d{2}$/.test(start) ? `내일 ${timeKo(start)}에 모여요.` : '내일은 모이는 날이에요.');
+  let head = prefix(t) + (typeof start === 'string' && /^\d{2}:\d{2}$/.test(start) ? `${day} ${timeKo(start)}에 모여요.` : `${day}${d === 1 ? '은' : '는'} 모이는 날이에요.`);
   if (place) head += ` 장소: ${place}.`;
   if (blanks) head += ` 빈자리가 ${blanks}개 있어요.`;
   return cap(roles.length ? head + '\n' + roles.join(' · ') : head);
@@ -99,7 +107,7 @@ const message = (tag, body, data) => ({
 /* ---------- 팀장 한 사람 ---------- */
 const pollIdOf = (t, month) => { const id = obj(own(t.polls, month)).id; return typeof id === 'string' && id && !id.includes('/') ? id : null; };
 
-async function deadlineMessage(db, uid, t, month, deadline) {
+async function deadlineMessage(db, uid, t, month, deadline, d) {
   const id = pollIdOf(t, month);
   if (!id || t.polls[month].status !== 'open') return null;
   const snap = await db.doc(`polls/${id}`).get();
@@ -122,27 +130,28 @@ async function deadlineMessage(db, uid, t, month, deadline) {
     .sort((a, b) => rank(a) - rank(b))
     .map(k => String(members[k]));
   if (!names.length) return null;
-  return message(`${id}_dl`, deadlineBody(t, month, deadline, names), { tab: 'off', pollId: id, month, act: 'nudge' });
+  return message(`${id}_dl`, deadlineBody(t, month, deadline, names, d), { tab: 'off', pollId: id, month, act: 'nudge' });
 }
-function gatherMessage(t, date) {
+function gatherMessage(t, date, d) {
   const month = monthOf(date), dates = monthDates(t, month);
   if (!dates.includes(date)) return null;
   // 그 달에 아무도 배정하지 않은 팀(쓰지 않는 팀)은 조르지 않아요
   if (!dates.some(d => slotsOn(t, d).some(r => r.slots.some(s => nameOfSlot(t, s))))) return null;
   const data = { tab: 'plan', month, team: String(t.id), act: 'day-' + date }, id = pollIdOf(t, month);
   if (id) data.pollId = id;
-  return message(`${t.id}_eve`, gatherBody(t, date), data);
+  return message(`${t.id}_eve`, gatherBody(t, date, d), data);
 }
 function parseRoot(json) {
   // 해석 오류 글에는 자료 내용(이름)이 섞일 수 있어서 바꿔서 던져요
   try { return obj(JSON.parse(json)); } catch (e) { throw Object.assign(new Error('bad leader json'), { code: 'bad-json' }); }
 }
-async function noticeLeader(deps, uid, tomorrow, hour) {
+async function noticeLeader(deps, uid, today, hour) {
   const snap = await deps.db.doc(`leaders/${uid}`).get();
   if (!snap.exists) return 0;
   const root = parseRoot(obj(snap.data()).json);
   if (root.v !== 2 || !Array.isArray(root.teams)) return 0;
-  const notify = obj(root.notify), dl = hourOf(notify.dl) === hour, eve = hourOf(notify.eve) === hour;
+  const due = v => { const at = notiAt(v); return at && at.h === hour ? { d: at.d, date: addDays(today, at.d) } : null; };
+  const notify = obj(root.notify), dl = due(notify.dl), eve = due(notify.eve);
   if (!dl && !eve) return 0;
   let count = 0;
   const push = async m => { if (m) { await send(deps, uid, m); count++; } };
@@ -150,11 +159,11 @@ async function noticeLeader(deps, uid, tomorrow, hour) {
     if (!t || typeof t !== 'object' || t.sample) continue;
     if (dl) {
       for (const [month, deadline] of Object.entries(obj(t.deadline))) {
-        if (!/^\d{4}-\d{2}$/.test(month) || typeof deadline !== 'string' || deadline.slice(0, 10) !== tomorrow) continue;
-        await push(await deadlineMessage(deps.db, uid, t, month, deadline));
+        if (!/^\d{4}-\d{2}$/.test(month) || typeof deadline !== 'string' || deadline.slice(0, 10) !== dl.date) continue;
+        await push(await deadlineMessage(deps.db, uid, t, month, deadline, dl.d));
       }
     }
-    if (eve) await push(gatherMessage(t, tomorrow));
+    if (eve) await push(gatherMessage(t, eve.date, eve.d));
   }
   return count;
 }
@@ -163,7 +172,7 @@ async function noticeLeader(deps, uid, tomorrow, hour) {
 async function runDaily(deps, nowMs = Date.now()) {
   const { db, FieldValue } = deps;
   const kst = new Date(nowMs + 2 * 60e3 + 9 * 3600e3).toISOString();   // 몇 초 일찍 불려도 그 시로 봐요
-  const slot = kst.slice(0, 13), hour = +kst.slice(11, 13), tomorrow = addDays(kst.slice(0, 10), 1);
+  const slot = kst.slice(0, 13), hour = +kst.slice(11, 13), today = kst.slice(0, 10);
   // 예약 실행이 겹치거나 다시 돼도 한 시간에 한 번만 보내요
   const stateRef = db.doc('notifyState/daily');
   const first = await db.runTransaction(async tx => {
@@ -178,7 +187,7 @@ async function runDaily(deps, nowMs = Date.now()) {
   let total = 0;
   for (let i = 0; i < uids.length; i += CHUNK) {
     await Promise.all(uids.slice(i, i + CHUNK).map(async uid => {
-      try { const n = await noticeLeader(deps, uid, tomorrow, hour); total += n; }
+      try { const n = await noticeLeader(deps, uid, today, hour); total += n; }
       catch (e) { console.error('daily notice failed', e.code || e.message); }   // 한 계정이 잘못돼도 나머지는 보내요
     }));
   }

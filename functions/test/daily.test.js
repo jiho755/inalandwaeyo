@@ -247,3 +247,26 @@ test('몇 초 일찍 불려도 그 시간으로 보고, 이상한 값은 기본 
   assert.equal(await setup([team()], { root: { notify: { eve: 6 } } }).run(at('06:00:00')), 1);
   assert.equal(await setup([team()], { root: { notify: { eve: 23 } } }).run(at('23:00:05')), 1);
 });
+
+test('며칠 전에 알릴지 고를 수 있어요', async () => {
+  const both = team({ deadline: { '2027-01': '2027-01-10' }, polls: { '2027-01': { id: 'p1', status: 'open' } } });
+  const f = setup([both], { root: { notify: { dl: { d: 3, h: 9 }, eve: { d: 7, h: 20 } } } });
+  const got = [];
+  for (let day = 1; day <= 10; day++) for (let h = 6; h <= 23; h++) {
+    const n = await f.run(Date.parse(`2027-01-${String(day).padStart(2, '0')}T${String(h).padStart(2, '0')}:00:00+09:00`));
+    if (n) got.push(day + '일 ' + h + '시 ' + f.sent[f.sent.length - 1].data.act);
+  }
+  // 1월 10일 마감은 7일에, 일요일(3·10·17일) 모임은 7일 전 일요일에
+  assert.deepEqual(got, ['3일 20시 day-2027-01-10', '7일 9시 nudge', '10일 20시 day-2027-01-17']);
+  assert.equal(f.bodies()[1], '[미디어팀] 1월 답장 마감이 3일 뒤(1월 10일)예요. 김서연, 이도윤, 박지우님이 아직 답하지 않았어요.');
+  assert.match(f.bodies()[0], /^\[미디어팀\] 7일 뒤\(1월 10일\)는 모이는 날이에요\. 빈자리가 3개 있어요\.\n/);
+});
+test('며칠 뒤 문구: 시간이 있을 때, 달이 바뀔 때, 이상한 값', async () => {
+  const t = team({ time: { start: '09:00', end: '10:00' }, place: '본당' });
+  assert.match(gatherBody(t, '2027-01-10', 2), /^\[미디어팀\] 2일 뒤\(1월 10일\) 오전 9시에 모여요\. 장소: 본당\./);
+  assert.equal(deadlineBody(t, '2027-01', '2026-12-28T18:00', ['김서연'], 5), '[미디어팀] 1월 답장 마감이 5일 뒤(12월 28일) 오후 6시예요. 김서연님이 아직 답하지 않았어요.');
+  const f = setup([team({ plan: { '2027-01-03': { r1: [{ m: 'a' }] } } })], { root: { notify: { eve: { d: 4, h: 19 } } } });
+  assert.equal(await f.run(Date.parse('2026-12-30T19:00:00+09:00')), 1);
+  assert.equal(f.sent[0].data.act, 'day-2027-01-03');
+  for (const eve of [{ d: 0, h: 19 }, { d: 8, h: 9 }, { d: 2 }, { h: 9 }, { d: 2, h: 5 }, { d: '2', h: 9 }, [2, 9]]) assert.equal(await setup([team()], { root: { notify: { eve } } }).run(), 1, JSON.stringify(eve));
+});

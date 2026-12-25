@@ -20,7 +20,7 @@ android/            팀장용 안드로이드 앱 (웹뷰로 위 index.html을 �
 tools/              묶는 도구: package.json, build.mjs, leader-entry.js, member-entry.js
 tests/              playwright 시험 (페이지에는 안 올라가요)
 firestore.rules     Firestore 보안 규칙 (main 에 올리면 자동 배포, 비밀 값이 없으면 Firebase 콘솔에 붙여 넣기)
-functions/          Cloud Functions: 팀장 폰 알림. 답이 오면(notify.js), 팀장이 고른 시간에 내일 마감·내일 모임(daily.js) (firebase.json, .firebaserc 와 함께)
+functions/          Cloud Functions: 팀장 폰 알림. 답이 오면(notify.js), 팀장이 고른 날과 시간에 다가오는 마감·모임(daily.js) (firebase.json, .firebaserc 와 함께)
 .nojekyll           GitHub Pages가 파일을 그대로 올리게 하는 빈 파일
 ```
 
@@ -65,11 +65,11 @@ npm run build
 - 배포 앱: `com.zihozium.mateunjari`, 이름 "이날안돼요". 서명 키는 저장소에 두지 않고 환경 변수(`MATEUNJARI_KEYSTORE_PATH`, `MATEUNJARI_KEYSTORE_PASSWORD`, `MATEUNJARI_KEY_ALIAS`, `MATEUNJARI_KEY_PASSWORD`)로만 받아요. 없으면 `assembleRelease`는 일부러 멈춰요. 배포 키를 만들면 그 SHA-1도 Firebase에 등록해요.
 - 로그인: `index.html`의 `WEB_CLIENT_ID`(웹 클라이언트 ID, 공개 값)로 앱이 구글 idToken을 받고, 웹 페이지가 `signInWithCredential`로 Firebase에 로그인해요. nonce는 쓰지 않아요.
 
-## 알림 (팀원이 모두 답하면, 마감 전날, 모이는 날 전날)
+## 알림 (팀원이 모두 답하면, 마감 전, 모이는 날 전)
 
 앱을 꺼 둬도 알림이 와요. 함수(`functions/`, Node 22, 서울 리전)가 답이 저장될 때마다 확인하고, `pushTokens/{uid}/tokens`에 적힌 팀장 폰으로 FCM 알림을 보내요. 같은 명단에는 한 번만 보내요(`notifyState`).
 
-아침 6시부터 밤 11시까지 매시 정각(한국 시간)에 `dailyNotices`가 돌면서 그 시간을 고른 팀장을 확인해요(`functions/daily.js`, 기본은 오후 7시). 내일이 답장 마감인데 답하지 않은 사람이 있거나, 내일이 모이는 날이면 팀장 폰으로 알려요. 팀장 계정 자료(`leaders/{uid}`)를 읽어 계산하고, 고른 시간과 끔은 같은 자료의 `notify`(`{dl, eve}`: 끔 `false`, 시 6~23, 기본이면 없음)에 있어요. 알림의 `act`(`nudge`, `day-날짜`)를 앱 1.3.8부터 웹에 넘겨서 재촉 문구나 그날 배정을 바로 열어요.
+아침 6시부터 밤 11시까지 매시 정각(한국 시간)에 `dailyNotices`가 돌면서 그 시간을 고른 팀장을 확인해요(`functions/daily.js`, 기본은 1일 전 오후 7시). 고른 날수 뒤가 답장 마감인데 답하지 않은 사람이 있거나, 모이는 날이면 팀장 폰으로 알려요. 팀장 계정 자료(`leaders/{uid}`)를 읽어 계산하고, 고른 시간과 끔은 같은 자료의 `notify`(`{dl, eve}`: 끔 `false`, 1일 전이면 시 6~23, 더 일찍이면 `{d: 2~7, h: 시}`, 기본이면 없음)에 있어요. 알림의 `act`(`nudge`, `day-날짜`)를 앱 1.3.8부터 웹에 넘겨서 재촉 문구나 그날 배정을 바로 열어요.
 
 처음 한 번 해 둘 일:
 

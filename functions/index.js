@@ -25,6 +25,6 @@ exports.notifySwap = region.firestore.document('polls/{pollId}/swaps/{sid}')
 
 exports.dropPushTokens = region.auth.user().onDelete(user => dropTokens(deps(), user.uid));
 
-// 아침 6시부터 밤 11시까지 매시 정각(한국 시간): 그 시간을 고른 팀장에게 답장 마감 전날·모이는 날 전날 알림
+// 아침 6시부터 밤 11시까지 매시 정각(한국 시간): 그 시간을 고른 팀장에게 답장 마감 전·모이는 날 전 알림
 exports.dailyNotices = region.runWith({ timeoutSeconds: 300, memory: '512MB', maxInstances: 1 })
   .pubsub.schedule('0 6-23 * * *').timeZone('Asia/Seoul').onRun(() => runDaily(deps()));

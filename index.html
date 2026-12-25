@@ -377,7 +377,10 @@ html::-webkit-scrollbar, body::-webkit-scrollbar{ display:none; }
 .cand .why{ grid-column:1; font-size:max(13px,0.8125rem); color:var(--acc-ink); }
 .cand[aria-pressed=true]{ background:var(--plum-soft); border-color:var(--plum-fill); }
 .cand .nm{ font-weight:500; grid-column:1; }
-.cand.hr{ grid-template-columns:minmax(0,1fr); text-align:center; font-weight:500; white-space:nowrap; padding-inline:4px; } .hrs{ display:grid; grid-template-columns:repeat(auto-fill,minmax(5.5rem,1fr)); gap:8px; }   /* 알림 시간 고르기 */
+.noti{ display:grid; gap:0.75rem; --wh:max(44px,2.75rem); } .noti-acts{ display:grid; grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr)); gap:8px; margin-top:0.5rem; }   /* 미리 알림: 돌려서 고르기 */
+.wheels{ position:relative; display:grid; grid-template-columns:1fr 1fr; } .wheels::before{ content:''; position:absolute; inset:var(--wh) 0 auto; height:var(--wh); border-radius:0.75rem; background:var(--plum-soft); }
+.wheel{ position:relative; height:calc(var(--wh)*3); padding-block:var(--wh); box-sizing:border-box; overflow-y:auto; scroll-snap-type:y mandatory; overscroll-behavior:contain; touch-action:pan-y; scrollbar-width:none; border-radius:0.75rem; } .wheel::-webkit-scrollbar{ display:none; }
+.wh-i{ height:var(--wh); display:grid; place-items:center; scroll-snap-align:center; color:var(--muted); font-size:min(1rem,5.9vw); white-space:nowrap; cursor:pointer; } .wh-i.on{ color:var(--plum); font-size:min(1.1875rem,6.2vw); font-weight:600; }
 .offhead{ font-size:max(13px,0.875rem); font-weight:600; color:var(--muted); margin-top:0.5rem; padding-top:0.625rem; border-top:1px solid var(--line); display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
 .offhead .oh{ font-weight:400; font-size:max(12px,0.8125rem); }
 .cand .offline{ grid-column:1; font-size:max(13px,0.8125rem); font-weight:600; color:light-dark(#b3261e,#ffb4ab); }
@@ -594,7 +597,7 @@ const KEY = 'rota.v1';
 /* ---------- 이 기기 설정: 화면 모드, 글자 크기, 시작 화면, 언어 (이 폰에만 저장해요) ---------- */
 const PREF_KEY = 'rota.prefs.v1', WEB_VERSION = '2026.12.25';
 const THEMES = ['system', 'light', 'dark'], FONTS = ['s', 'm', 'l', 'x'], STARTS = ['plan', 'off'], LANGS = ['ko', 'en'], COLORS = ['plum', 'navy', 'dusty', 'sand', 'ivory', 'white'];
-const NOTI_HOUR = 19, NOTI_HOURS = Array.from({ length: 18 }, (_, i) => i + 6);   // 전날 알림의 기본 시간과 고를 수 있는 시간(정시). functions/daily.js 와 같아요
+const NOTI_HOUR = 19, NOTI_HOURS = Array.from({ length: 18 }, (_, i) => i + 6), NOTI_DAYS = [1, 2, 3, 4, 5, 6, 7];   // 미리 알림: 기본은 1일 전 오후 7시, 고를 수 있는 시(정시)와 며칠 전. functions/daily.js 와 같아요
 function readPrefs() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(PREF_KEY) || 'null'); } catch (e) { /* ignore */ }
@@ -919,8 +922,13 @@ function sanitizeRoot(raw) {
   if (notify) root.notify = notify;
   return root;
 }
-// 전날 알림: 끄면 false, 시간을 바꾸면 그 시(6~23). 기본 시간이면 칸을 만들지 않아요(저장 해시 유지)
-function cleanNotify(o) { const n = {}; ['dl', 'eve'].forEach(k => { const v = o ? o[k] : undefined; if (v === false || (NOTI_HOURS.includes(v) && v !== NOTI_HOUR)) n[k] = v; }); return Object.keys(n).length ? n : undefined; }
+// 미리 알림 값: 끄면 false, 1일 전이면 그 시(6~23), 더 일찍이면 { d, h }. 기본값이면 칸을 만들지 않아요(저장 해시 유지)
+function notiAt(v) {
+  if (v === false) return false;
+  const o = NOTI_HOURS.includes(v) ? { d: 1, h: v } : v || {};
+  return NOTI_DAYS.includes(o.d) && NOTI_HOURS.includes(o.h) ? { d: o.d, h: o.h } : { d: 1, h: NOTI_HOUR };
+}
+function cleanNotify(o) { const n = {}; ['dl', 'eve'].forEach(k => { const v = notiAt(o ? o[k] : undefined); if (!v) n[k] = false; else if (v.d > 1) n[k] = v; else if (v.h !== NOTI_HOUR) n[k] = v.h; }); return Object.keys(n).length ? n : undefined; }
 function blankRoot() { const t = newTeam(''); return { v: 2, cur: t.id, teams: [t], people: [] }; }
 // 손대지 않은 빈 자리 팀 (마지막 팀을 지웠거나 로그아웃한 뒤). 화면에서는 '팀 없음'으로 보이고, 팀 추가를 하면 이 팀을 바꿔 넣어요
 const isPlaceholder = t => !t.team.trim() && !t.members.length && !t.roles.length && !t.gone.length && !t.temps.length && !t.gatherSet && !Object.keys(t.polls).length && !Object.keys(t.plan).length && !Object.keys(t.published).length;
@@ -1441,7 +1449,7 @@ function dragSheet() {
   ['pointerup', 'pointercancel'].forEach(t => head.addEventListener(t, end));
   // 목록이 맨 위에 있을 때 아래로 끌면 시트가 따라 내려와요
   let t0 = null;
-  sc.addEventListener('touchstart', e => { t0 = e.touches.length === 1 && sc.scrollTop <= 0 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+  sc.addEventListener('touchstart', e => { t0 = e.touches.length === 1 && sc.scrollTop <= 0 && !e.target.closest('.wheel') ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
   sc.addEventListener('touchmove', e => {
     const p = e.touches[0];
     if (t0 && !SH.g) { const dy = p.clientY - t0.y; if (dy > 6 && dy > Math.abs(p.clientX - t0.x) && sc.scrollTop <= 0) start(p.clientY); else if (Math.abs(dy) > 6) t0 = null; }
@@ -2147,8 +2155,8 @@ function viewSettings() {
   root.append(settingsGroup(T('일반'), [
     srow(T('시작 화면'), startLabel(prefs.start), { fk: 's-start', pop: true, onclick: () => openChoose(T('시작 화면'), STARTS.map(v => ({ v, label: startLabel(v) })), prefs.start, v => setPref('start', v), 'opt:') }),
     srow(T('언어'), langLabel(LANG), { fk: 's-lang', pop: true, onclick: () => openChoose(T('언어'), LANGS.map(v => ({ v, label: langLabel(v) })), LANG, v => setLang(v), 'opt:') }),
-    // 앱에서 로그인한 팀장에게만: 전날 알림의 시간을 고르거나 꺼요
-    native && sync.user ? [notifyRow('dl', T('답장 마감 알림'), 's-ndl'), notifyRow('eve', T('모임 전날 알림'), 's-neve')] : null,
+    // 앱에서 로그인한 팀장에게만: 미리 알림이 올 날과 시간을 고르거나 꺼요
+    native && sync.user ? [notifyRow('dl', T('답장 마감 알림'), 's-ndl'), notifyRow('eve', T('모임 알림'), 's-neve')] : null,
     // 앱에서만: '답 알림'의 소리·진동을 고르는 폰 설정 화면을 바로 열어요
     native ? srow(T('알림 소리'), '', { fk: 's-notify', chev: true, onclick: openNotifySettings }) : null]));
   root.append(lockGroup());
@@ -2162,10 +2170,30 @@ function viewSettings() {
   return root;
 }
 function notifyRow(k, title, fk) {
-  const v = R.notify ? R.notify[k] : undefined, cur = v === undefined ? NOTI_HOUR : v, time = x => timeKo(pad(x) + ':00');
-  const opt = (x, label) => h('button', { class: 'cand hr', fk: 'opt:' + (x === false ? 'off' : x), 'aria-pressed': x === cur ? 'true' : 'false', text: label, onclick: () => { closeSheet(); setNotify(k, x); } });
-  return srow(title, cur === false ? T('끔') : T('전날 {time}', { time: time(cur) }), { fk, pop: true, onclick: () => openSheet({ key: 'notify', title: () => title, body: () =>
-    h('div', { class: 'dlg-list' }, h('p', { class: 'hint', text: T('전날 몇 시에 알려 드릴까요?') }), h('div', { class: 'hrs' }, ...NOTI_HOURS.map(x => opt(x, time(x)))), opt(false, T('알림 끄기'))) }) });
+  const cur = notiAt(R.notify ? R.notify[k] : undefined), time = x => timeKo(pad(x) + ':00'), days = n => T('{n}일 전', { n });
+  const open = () => {
+    const p = Object.assign({}, cur || notiAt());   // 돌려서 고른 값. 저장을 눌러야 바뀌어요
+    openSheet({ key: 'notify', title: () => title, body: () => h('div', { class: 'noti' }, h('p', { class: 'hint', text: T('며칠 전, 몇 시에 알려 드릴까요?') }),
+      h('div', { class: 'wheels' },
+        wheel(T('며칠 전'), 'nd', NOTI_DAYS.map(days), NOTI_DAYS.indexOf(p.d), i => { p.d = NOTI_DAYS[i]; }),
+        wheel(T('시간'), 'nh', NOTI_HOURS.map(time), NOTI_HOURS.indexOf(p.h), i => { p.h = NOTI_HOURS[i]; })),
+      h('div', { class: 'noti-acts' }, cur ? h('button', { class: 'btn ghost', fk: 'nt-off', text: T('알림 끄기'), onclick: () => { closeSheet(); setNotify(k, false); } }) : null,
+        h('button', { class: 'btn fill', fk: 'nt-ok', text: T('저장'), onclick: () => { closeSheet(); setNotify(k, p); } }))) });
+  };
+  return srow(title, cur ? T('{days} {time}', { days: days(cur.d), time: time(cur.h) }) : T('끔'), { fk, pop: true, onclick: open });
+}
+/* 위아래로 돌려서 고르는 칸. 가운데에 온 항목이 바뀔 때마다 pick(차례)를 불러요 */
+function wheel(label, fk, items, at, pick) {
+  const step = () => rows[0].getBoundingClientRect().height || 1, turn = i => el.scrollTo({ top: i * step(), behavior: calm() ? 'auto' : 'smooth' });
+  const rows = items.map((text, i) => h('div', { class: 'wh-i', role: 'option', text, onclick: () => turn(i) }));
+  const mark = i => rows.forEach((r, n) => { r.classList.toggle('on', n === i); r.setAttribute('aria-selected', n === i ? 'true' : 'false'); });
+  const el = h('div', { class: 'wheel', role: 'listbox', tabindex: '0', fk, 'aria-label': label, onkeydown: e => {
+    const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); turn(Math.min(items.length - 1, Math.max(0, at + d))); }
+  } }, ...rows);
+  mark(at);
+  el.addEventListener('scroll', () => { const i = Math.min(items.length - 1, Math.max(0, Math.round(el.scrollTop / step()))); if (i !== at) { at = i; mark(i); pick(i); } });
+  queueMicrotask(() => { el.scrollTop = at * step(); });   // 화면에 붙은 다음에 자리를 맞춰요
+  return el;
 }
 function setNotify(k, v) { commitRoot(r => { const n = cleanNotify(Object.assign({}, r.notify, { [k]: v })); if (n) r.notify = n; else delete r.notify; }); }
 const settingsGroup = (title, rows) => h('section', { class: 'sec' }, h('h2', { text: title }), h('div', { class: 'slist' }, ...rows));

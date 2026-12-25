@@ -7,5 +7,5 @@
     <string name="share_title">공유하기</string>
     <string name="biometric_cancel">취소</string>
     <string name="push_channel_name">답 알림</string>
-    <string name="push_channel_desc">팀원 답, 대타 요청, 답장 마감 전날, 모이는 날 전날에 알려요</string>
+    <string name="push_channel_desc">팀원 답, 대타 요청, 다가오는 답장 마감과 모이는 날을 알려요</string>
 </resources>

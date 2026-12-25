@@ -31,7 +31,10 @@ const ready = p => until(() => p.evaluate(() => window.__rota.sync.ready));
 const local = p => p.evaluate(() => localStorage.getItem('rota.v2') || localStorage.getItem('rota.v1'));
 const cloud = store => { const d = store.get('leaders/u1'); return d ? d.json : ''; };
 const saved = async (p, store) => until(async () => cloud(store) === await p.evaluate(() => window.__rota.serRoot()));
-const setNotify = async (p, row, v) => { await openSheet(p, row); await fk(p, 'opt:' + v).click(); await p.waitForFunction(() => document.getElementById('sheet').hidden); };
+// 휠을 돌려 가운데에 맞추고 저장해요
+const spin = (p, k, i) => p.evaluate(async ([k, i]) => { const w = document.querySelector('#sheet [data-fk=' + k + ']'); w.scrollTop = i * w.firstElementChild.getBoundingClientRect().height; await new Promise(r => setTimeout(r, 120)); }, [k, i]);
+const wheelOn = p => p.evaluate(() => [...document.querySelectorAll('#sheet .wheel')].map(w => [w.querySelector('.on').textContent, Math.round(w.scrollTop / w.firstElementChild.getBoundingClientRect().height)]).flat().join());
+const setNotify = async (p, row, d, h) => { await openSheet(p, row); if (d) { await spin(p, 'nd', d - 1); await spin(p, 'nh', h - 6); } await fk(p, d ? 'nt-ok' : 'nt-off').click(); await p.waitForFunction(() => document.getElementById('sheet').hidden); };
 let rid = 0;
 const answer = (store, pid, mid, name) => store.handle(null, 'write', { ops: [{ op: 'set', path: 'polls/' + pid + '/responses/' + mid, data: { name, off: [], at: { $st: ++rid } } }] });
 
@@ -69,35 +72,43 @@ async function setup(o = {}) {
   await until(async () => (await fk(p, 's-ndl').count()) === 1);
   const order = await p.evaluate(() => [...document.querySelectorAll('main .srow')].map(e => e.dataset.fk).filter(k => ['s-lang', 's-ndl', 's-neve', 's-notify'].includes(k)));
   ok(order.join() === 's-lang,s-ndl,s-neve,s-notify', 'rows sit between 언어 and 알림 소리', order);
-  ok((await fk(p, 's-ndl').innerText()).replace(/\n/g, ' ') === '답장 마감 알림 전날 오후 7시' && (await fk(p, 's-neve').innerText()).replace(/\n/g, ' ') === '모임 전날 알림 전날 오후 7시', 'both default to 7 PM');
+  ok((await fk(p, 's-ndl').innerText()).replace(/\n/g, ' ') === '답장 마감 알림 1일 전 오후 7시' && (await fk(p, 's-neve').innerText()).replace(/\n/g, ' ') === '모임 알림 1일 전 오후 7시', 'both default to the day before, 7 PM');
   ok((await fk(p, 's-ndl').locator('svg').count()) === 0, 'no chevron');
   const before = await p.evaluate(() => window.__rota.serRoot()), cloudBefore = cloud(store);
   ok(!before.includes('notify') && !(await local(p)).includes('notify') && !cloudBefore.includes('notify') && before === cloudBefore, 'no notify key by default');
   await openSheet(p, 's-ndl');
   const sheet = await p.locator('#sheet').innerText();
-  const hrs = await p.locator('#sheet .hrs button').allInnerTexts();
-  ok(sheet.includes('전날 몇 시에 알려 드릴까요?') && hrs.length === 18 && hrs[0] === '오전 6시' && hrs[6] === '오후 12시' && hrs[17] === '오후 11시' && sheet.includes('알림 끄기') && (await p.locator('#sheet [aria-pressed=true]').allInnerTexts()).join() === '오후 7시', 'chooser has 6 AM to 11 PM, off, and the current time', [hrs, sheet]);
+  const items = await p.evaluate(() => [...document.querySelectorAll('#sheet .wheel')].map(w => [...w.children].map(x => x.textContent)));
+  ok(items[0].join() === '1일 전,2일 전,3일 전,4일 전,5일 전,6일 전,7일 전' && items[1].length === 18 && items[1][0] === '오전 6시' && items[1][17] === '오후 11시' && sheet.includes('며칠 전, 몇 시에 알려 드릴까요?') && sheet.includes('알림 끄기') && (await wheelOn(p)) === '1일 전,0,오후 7시,13', 'wheels: 1 to 7 days, 6 AM to 11 PM, on the current value', [items, await wheelOn(p)]);
+  // 화면이 뒤에서 다시 그려져도 돌려 둔 자리가 그대로예요
+  await spin(p, 'nd', 4); await spin(p, 'nh', 2); await p.evaluate(() => window.__rota.bgRender()); await sleep(200); ok((await wheelOn(p)) === '5일 전,4,오전 8시,2', 'a background redraw keeps the wheels', await wheelOn(p));
+  await fk(p, 'nh').focus(); await p.keyboard.press('ArrowDown'); await sleep(500); await p.locator('#sheet .wh-i', { hasText: '4일 전' }).click(); await sleep(500); ok((await wheelOn(p)) === '4일 전,3,오전 9시,3', 'arrow keys and tapping an item turn the wheel', await wheelOn(p));
   await p.waitForTimeout(400); await p.screenshot({ path: '/tmp/r-hours.png' });
   await closeSheet(p);
-  await setNotify(p, 's-neve', 'off');
-  await setNotify(p, 's-ndl', 'off');
+  ok(!(await local(p)).includes('notify') && (await fk(p, 's-ndl').innerText()).includes('1일 전 오후 7시'), 'closing without 저장 changes nothing');
+  await setNotify(p, 's-neve');
+  await setNotify(p, 's-ndl');
   ok((await fk(p, 's-ndl').innerText()).includes('끔') && (await fk(p, 's-neve').innerText()).includes('끔'), 'values show 끔');
   ok(await until(() => { const j = cloud(store); return !!j && JSON.stringify(JSON.parse(j).notify) === '{"dl":false,"eve":false}'; }), 'both off saved to the cloud doc', cloud(store));
   ok((await local(p)).includes('"notify":{"dl":false,"eve":false}'), 'saved on the phone', await local(p));
   await p.reload(); await p.waitForSelector('nav button'); await ready(p); await nav(p, 'settings');
   ok(await until(async () => (await fk(p, 's-ndl').count()) === 1) && (await fk(p, 's-ndl').innerText()).includes('끔') && (await fk(p, 's-neve').innerText()).includes('끔'), 'off survives reload');
-  await setNotify(p, 's-ndl', '19');
+  await openSheet(p, 's-ndl'); ok((await fk(p, 'nt-off').count()) === 0 && (await wheelOn(p)) === '1일 전,0,오후 7시,13', 'when off: only 저장, starting from the default'); await closeSheet(p); await setNotify(p, 's-ndl', 1, 19);
   ok(await until(() => JSON.stringify(JSON.parse(cloud(store)).notify) === '{"eve":false}'), 'only the off one is stored', cloud(store));
-  await setNotify(p, 's-neve', '9');
-  ok(await until(() => JSON.stringify(JSON.parse(cloud(store)).notify) === '{"eve":9}') && (await fk(p, 's-neve').innerText()).includes('전날 오전 9시'), 'another hour is stored and shown', cloud(store));
+  await setNotify(p, 's-neve', 1, 9);
+  ok(await until(() => JSON.stringify(JSON.parse(cloud(store)).notify) === '{"eve":9}') && (await fk(p, 's-neve').innerText()).includes('1일 전 오전 9시'), 'another hour is stored and shown', cloud(store));
   await p.reload(); await p.waitForSelector('nav button'); await ready(p); await nav(p, 'settings');
-  ok(await until(async () => (await fk(p, 's-neve').count()) === 1) && (await fk(p, 's-neve').innerText()).includes('전날 오전 9시'), 'the hour survives reload');
-  await setNotify(p, 's-neve', '19');
+  ok(await until(async () => (await fk(p, 's-neve').count()) === 1) && (await fk(p, 's-neve').innerText()).includes('1일 전 오전 9시'), 'the hour survives reload');
+  await setNotify(p, 's-neve', 3, 20);
+  ok(await until(() => JSON.stringify(JSON.parse(cloud(store)).notify) === '{"eve":{"d":3,"h":20}}') && (await fk(p, 's-neve').innerText()).includes('3일 전 오후 8시'), 'days before are stored and shown', cloud(store));
+  await p.reload(); await p.waitForSelector('nav button'); await ready(p); await nav(p, 'settings'); await until(async () => (await fk(p, 's-neve').count()) === 1); await openSheet(p, 's-neve'); await sleep(200);
+  ok((await fk(p, 's-neve').innerText()).includes('3일 전 오후 8시') && (await wheelOn(p)) === '3일 전,2,오후 8시,14', 'survives reload, wheels start there', await wheelOn(p)); await closeSheet(p);
+  await setNotify(p, 's-neve', 1, 19);
   ok(await until(() => cloud(store) === before) && await p.evaluate(() => window.__rota.serRoot()) === before && (await local(p)) === before, 'back to 7 PM: JSON is byte-identical');
   const g = await p.evaluate(() => { const R = window.__rota, base = JSON.parse(R.serRoot());
-    const out = [{ dl: true, eve: 'no', x: false }, 'x', null, [], { dl: 0, eve: 24 }, { dl: '9', eve: 9.5 }, { eve: false, dl: 8, z: 1 }].map(n => { R.setRoot(Object.assign({}, base, { notify: n })); return JSON.stringify(R.getRoot().notify) || ''; });
+    const out = [{ dl: true, eve: 'no', x: false }, 'x', null, [], { dl: 0, eve: 24 }, { dl: '9', eve: 9.5 }, { dl: { d: 1, h: 19 }, eve: { d: 8, h: 9 } }, { dl: { d: 1, h: 9, x: 1 }, eve: { d: 2, h: 19, x: 1 } }, { eve: false, dl: 8, z: 1 }].map(n => { R.setRoot(Object.assign({}, base, { notify: n })); return JSON.stringify(R.getRoot().notify) || ''; });
     R.setRoot(base); return out; });
-  ok(g.join('|') === '|||||' + '|{"dl":8,"eve":false}', 'garbage notify is dropped', g);
+  ok(g.join('|') === '||||||' + '|{"dl":9,"eve":{"d":2,"h":19}}|{"dl":8,"eve":false}', 'garbage notify is dropped', g);
   ok(p.errs.length === 0 && store.violations.length === 0, 'no errors (settings)', [p.errs, store.violations]);
 }
 
@@ -243,11 +254,11 @@ async function setup(o = {}) {
   await p.evaluate(() => window.__rota.setLang('en'));
   await p.setViewportSize({ width: 320, height: 640 });
   await nav(p, 'settings');
-  ok((await fk(p, 's-ndl').innerText()).includes('Reply deadline reminder') && (await fk(p, 's-neve').innerText()).includes('Day-before reminder'), 'English rows');
+  ok((await fk(p, 's-ndl').innerText()).includes('Reply deadline reminder') && (await fk(p, 's-neve').innerText()).includes('Meeting day reminder'), 'English rows');
   await openSheet(p, 's-neve');
-  ok((await p.locator('#sheet').innerText()).includes('What time the day before?') && (await p.locator('#sheet').innerText()).includes('7 PM') && (await fk(p, 's-neve').innerText()).includes('7 PM the day before'), 'English hours');
+  { const x = await p.locator('#sheet').innerText(); ok(x.includes('How many days before, and what time?') && x.includes('1 day before') && x.includes('2 days before') && x.includes('7 PM') && (await fk(p, 's-neve').innerText()).includes('1 day before, 7 PM'), 'English wheels', x); }
   await p.evaluate(() => window.__rota.setPref('font', 'x')); await sleep(300);
-  ok(await p.evaluate(() => [...document.querySelectorAll('#sheet .hrs button')].every(b => b.scrollWidth <= b.clientWidth) && document.querySelector('#sheet .sh-in').scrollWidth <= document.querySelector('#sheet .sh-in').clientWidth), '320px, largest font: hours fit'); await p.waitForTimeout(300); await p.screenshot({ path: '/tmp/r-hours-en.png' });
+  ok((await wheelOn(p)).startsWith('1 day before,0,7 PM,13') && await p.evaluate(() => [...document.querySelectorAll('#sheet .wh-i, #sheet .btn, #sheet .wheel')].every(b => b.scrollWidth <= b.clientWidth) && document.querySelector('#sheet .sh-in').scrollWidth <= document.querySelector('#sheet .sh-in').clientWidth), '320px, largest font: wheels fit', await wheelOn(p)); await p.waitForTimeout(300); await p.screenshot({ path: '/tmp/r-hours-en.png' });
   await p.evaluate(() => window.__rota.setPref('font', 'm'));
   await closeSheet(p);
   ok((await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, '320px settings: no overflow');
