@@ -553,7 +553,7 @@ html.veil body > .app, html.veil #dlg, html.veil #sheet, html.veil #shdim, html.
 .stepline{ display:flex; gap:0.5rem; align-items:flex-start; padding:0.25rem 0; }
 .stepline .st{ flex:none; width:1.25rem; text-align:center; }
 /* 한눈에 보기: 한 달 배정표. 역할이 많으면 표만 옆으로 넘기고 날짜 칸은 붙어 있어요 */
-.mvrow{ display:flex; justify-content:flex-end; margin-top:0.5rem; }
+.mvrow{ display:flex; justify-content:flex-end; margin-top:0.5rem; } .mvrow + .cal{ margin-top:0.5rem; }
 .dlg-scroll.mv{ display:flex; flex-direction:column; overflow:hidden; }
 .mvwrap{ flex:0 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; border:1px solid var(--line); border-radius:0.75rem; }
 .mvtable{ border-collapse:separate; border-spacing:0; min-width:100%; font-size:max(13px,0.875rem); }
@@ -2006,6 +2006,7 @@ function viewPlan() {
   const swaps = activeSwaps(st, st.month).filter(s => slotKept(st, s));
   const sel = sheetOn('day') ? ui.pday : null;   // 지금 아래에 펼쳐 둔 날
   {
+    if (dates.length) mid.append(h('div', { class: 'mvrow' }, h('button', { class: 'btn ghost sm', fk: 'monthview', text: T('전체 일정 보기'), onclick: openMonthView })));
     mid.append(calGrid(st.month, d => {
       const n = +d.slice(8);
       if (!dates.includes(d)) {
@@ -2020,7 +2021,6 @@ function viewPlan() {
       return h('button', { class: calCls(d) + (sw ? ' swap' : ''), fk: 'cal:' + d, 'aria-pressed': d === sel ? 'true' : 'false', 'aria-haspopup': 'dialog', 'aria-label': lab + (sw ? T(', 대타 요청 있음') : ''), onclick: () => openDay(d) },
         h('span', { class: 'n', text: n }), h('span', { class: 's' + (bad ? ' vac' : '') }, txt, k.total && k.con ? h('span', { class: 'x', text: '!' }) : null));
     }));
-    if (dates.length) mid.append(h('div', { class: 'mvrow' }, h('button', { class: 'btn ghost sm', fk: 'monthview', text: T('전체 일정 보기'), onclick: openMonthView })));
     mid.append(planNote());
     if (!dates.length) mid.append(h('div', { class: 'empty-mid' }, h('p', { text: T('이 달에는 정한 날짜가 없어요.') }), h('p', { text: T('일정 취합 탭에서 요일을 정하고 팀원들의 참석 가능여부를 확인해 주세요.') })));
   }
