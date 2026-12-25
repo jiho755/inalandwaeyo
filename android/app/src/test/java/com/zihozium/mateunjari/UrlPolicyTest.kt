@@ -89,4 +89,19 @@ class UrlPolicyTest {
         assertEquals(UrlPolicy.START_URL + "#tab=off", UrlPolicy.startUrl("off", poll))
         assertEquals(UrlPolicy.Decision.STAY, UrlPolicy.decide(UrlPolicy.startUrl("plan", poll)))
     }
+
+    @Test fun noticeActTellsWhatToOpen() {
+        val poll = "Abcdefghij0123456789"
+        val home = UrlPolicy.START_URL
+        assertEquals("$home#tab=off&poll=$poll&act=nudge", UrlPolicy.startUrl("off", poll, null, "nudge"))
+        assertEquals("$home#tab=plan&poll=$poll&team=t_ab-1&act=day-2026-12-27", UrlPolicy.startUrl("plan", poll, "t_ab-1", "day-2026-12-27"))
+        assertEquals("$home#tab=plan&team=tm1&act=day-2026-12-27", UrlPolicy.startUrl("plan", null, "tm1", "day-2026-12-27"))
+        // 할 일이 없거나 이상하면 팀과 함께 빼요. 탭 말고는 모두 없어도 돼요
+        assertEquals("$home#tab=plan&poll=$poll", UrlPolicy.startUrl("plan", poll, "tm1", null))
+        assertEquals("$home#tab=off", UrlPolicy.startUrl("off", poll, "tm1", "nudge');alert(1)//"))
+        assertEquals("$home#tab=plan&act=day-2026-12-27", UrlPolicy.startUrl("plan", "x", "a b'", "day-2026-12-27"))
+        for (bad in listOf(null, "", "day-", "day-2026-1-1", "day-2026-12-27x", "nudge\n")) assertEquals(null, UrlPolicy.noticeAct(bad))
+        for (bad in listOf(null, "", "a'b", "a".repeat(41))) assertEquals(null, UrlPolicy.noticeTeam(bad))
+        assertEquals(UrlPolicy.Decision.STAY, UrlPolicy.decide(UrlPolicy.startUrl("plan", poll, "tm1", "day-2026-12-27")))
+    }
 }

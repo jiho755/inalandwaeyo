@@ -20,7 +20,7 @@ android/            팀장용 안드로이드 앱 (웹뷰로 위 index.html을 �
 tools/              묶는 도구: package.json, build.mjs, leader-entry.js, member-entry.js
 tests/              playwright 시험 (페이지에는 안 올라가요)
 firestore.rules     Firestore 보안 규칙 (main 에 올리면 자동 배포, 비밀 값이 없으면 Firebase 콘솔에 붙여 넣기)
-functions/          Cloud Functions: 팀원이 모두 답하면 팀장 폰에 알림 (firebase.json, .firebaserc 와 함께)
+functions/          Cloud Functions: 팀장 폰 알림. 답이 오면(notify.js), 매일 저녁 7시에 내일 마감·내일 모임(daily.js) (firebase.json, .firebaserc 와 함께)
 .nojekyll           GitHub Pages가 파일을 그대로 올리게 하는 빈 파일
 ```
 
@@ -58,22 +58,25 @@ npm run build
 
 ## 안드로이드 앱 (팀장용)
 
-`android/`는 Kotlin 웹뷰 앱이에요. 화면은 그대로 https://inalandwaeyo.zihozium.com/ 을 열고, 앱이 하는 일은 구글 로그인(Credential Manager), 복사, 공유하기, 뒤로 가기, 지문·얼굴 확인(`biometric`, androidx.biometric), 상태 표시줄 색(`theme`), 답 알림(`pushToken`, `pushPermission`)뿐이에요. 앱 버전은 1.3.7(versionCode 12)이에요. 1.3.6부터 폰 설정에서 고른 글씨체(갤럭시 글꼴)를 앱이 웹에 넘겨 줘요(`PhoneFont.kt`, 웹은 `font.js`). 켤 때 로딩 화면(`StartCover.kt`)은 1.3.5부터 앱이 직접 보여 주고, 웹의 로딩 화면은 브라우저와 예전 앱에서만 보여요. 웹은 예전 앱에서도 돌아가요(지문 항목만 숨겨져요). 팀원 페이지(`/r/`)는 앱 안에서 열지 않고 브라우저로 보내요. 웹 쪽 연결은 `index.html`의 `MateunjariNative`(앱 안에서만 생겨요)이고, 브라우저에서는 달라지는 게 없어요.
+`android/`는 Kotlin 웹뷰 앱이에요. 화면은 그대로 https://inalandwaeyo.zihozium.com/ 을 열고, 앱이 하는 일은 구글 로그인(Credential Manager), 복사, 공유하기, 뒤로 가기, 지문·얼굴 확인(`biometric`, androidx.biometric), 상태 표시줄 색(`theme`), 답 알림(`pushToken`, `pushPermission`)뿐이에요. 앱 버전은 1.3.8(versionCode 13)이에요. 1.3.6부터 폰 설정에서 고른 글씨체(갤럭시 글꼴)를 앱이 웹에 넘겨 줘요(`PhoneFont.kt`, 웹은 `font.js`). 켤 때 로딩 화면(`StartCover.kt`)은 1.3.5부터 앱이 직접 보여 주고, 웹의 로딩 화면은 브라우저와 예전 앱에서만 보여요. 웹은 예전 앱에서도 돌아가요(지문 항목만 숨겨져요). 팀원 페이지(`/r/`)는 앱 안에서 열지 않고 브라우저로 보내요. 웹 쪽 연결은 `index.html`의 `MateunjariNative`(앱 안에서만 생겨요)이고, 브라우저에서는 달라지는 게 없어요.
 
 - 만들기: 내 컴퓨터에는 안 깔아도 돼요. `android/`를 바꿔 올리면 GitHub Actions(`android.yml`)가 APK를 만들어 Artifacts의 `inalandwaeyo-test-apk`에 올려요. 직접 하려면 Android SDK와 Gradle 8.14.3으로 `cd android && gradle assembleDebug lintDebug testDebugUnitTest`.
 - 시험 앱: `com.zihozium.mateunjari.test`, 이름 "이날안돼요 시험". `android/test.keystore`(비밀번호 mateunjari-test, 별칭 test)로 서명해요. 시험 전용 키라서 저장소에 올려 뒀고, 배포에는 쓰지 않아요. 이 키의 SHA-1을 Firebase의 시험 앱에 등록해야 구글 로그인이 돼요.
 - 배포 앱: `com.zihozium.mateunjari`, 이름 "이날안돼요". 서명 키는 저장소에 두지 않고 환경 변수(`MATEUNJARI_KEYSTORE_PATH`, `MATEUNJARI_KEYSTORE_PASSWORD`, `MATEUNJARI_KEY_ALIAS`, `MATEUNJARI_KEY_PASSWORD`)로만 받아요. 없으면 `assembleRelease`는 일부러 멈춰요. 배포 키를 만들면 그 SHA-1도 Firebase에 등록해요.
 - 로그인: `index.html`의 `WEB_CLIENT_ID`(웹 클라이언트 ID, 공개 값)로 앱이 구글 idToken을 받고, 웹 페이지가 `signInWithCredential`로 Firebase에 로그인해요. nonce는 쓰지 않아요.
 
-## 답 알림 (팀원이 모두 답하면)
+## 알림 (팀원이 모두 답하면, 마감 전날, 모이는 날 전날)
 
 앱을 꺼 둬도 알림이 와요. 함수(`functions/`, Node 22, 서울 리전)가 답이 저장될 때마다 확인하고, `pushTokens/{uid}/tokens`에 적힌 팀장 폰으로 FCM 알림을 보내요. 같은 명단에는 한 번만 보내요(`notifyState`).
+
+매일 저녁 7시(한국 시간)에는 `dailyNotices`가 한 번 돌아요(`functions/daily.js`). 내일이 답장 마감인데 답하지 않은 사람이 있거나, 내일이 모이는 날이면 팀장 폰으로 알려요. 팀장 계정 자료(`leaders/{uid}`)를 읽어 계산하고, 설정에서 끈 알림(`notify`)은 보내지 않아요. 알림의 `act`(`nudge`, `day-날짜`)를 앱 1.3.8부터 웹에 넘겨서 재촉 문구나 그날 배정을 바로 열어요.
 
 처음 한 번 해 둘 일:
 
 1. Firebase 요금제를 Blaze로 바꿔요(함수 배포에 필요).
 2. Firebase 콘솔 > 프로젝트 설정에서 Android 앱 두 개(`com.zihozium.mateunjari`, `com.zihozium.mateunjari.test`)를 등록하고, **두 앱이 모두 들어 있는** `google-services.json`을 내려받아 `android/app/`에 넣어 올려요. 한쪽이 빠지면 그 앱의 빌드가 실패해요. 파일이 없어도 앱은 만들어지고, 알림만 꺼져요.
 3. 배포는 키 없이 GitHub 신원으로 로그인해요(Workload Identity Federation, 저장소 번호 1500236470에 묶임). Google Cloud Shell에서 배포 계정 github-deploy와 연결을 한 번 만들어 두면, functions·firestore.rules가 바뀔 때 "Firebase 배포"가 자동으로 올려요.
+4. 예약 실행(`dailyNotices`)을 올리려면 배포 계정 github-deploy에 "Cloud Scheduler 관리자"(`roles/cloudscheduler.admin`) 역할이 있어야 해요.
 
 ## 시험
 

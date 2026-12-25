@@ -354,7 +354,7 @@ const deletable = async (p) => { await tab(p, '설정'); await fk(p, 'delacct').
     const pg = await p.context().newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
     const r = await pg.goto(base + f);
     const t = await pg.locator('main').innerText();
-    ok(r.status() === 200 && t.includes(h1) && t.includes('zihocoffice@gmail.com') && t.includes(f === 'privacy.html' ? '2026년 12월 24일' : '2026년 12월 21일') && !/초안/.test(t), f + ' loads (Korean, contact, effective date)');
+    ok(r.status() === 200 && t.includes(h1) && t.includes('zihocoffice@gmail.com') && t.includes(f === 'privacy.html' ? '2026년 12월 25일' : '2026년 12월 21일') && !/초안/.test(t), f + ' loads (Korean, contact, effective date)');
     await pg.goto(base + f + '?lang=en'); const te = await pg.locator('main').innerText();
     ok(te.includes(en1) && !hangul(te.replace(/이날안돼요/g, '')), f + '?lang=en shows English only', te.slice(0, 80));
     ok(await pg.evaluate(() => window.__appBack() === true), f + ' defines __appBack');

@@ -19,11 +19,20 @@ object UrlPolicy {
     /** 알림이 가리키는 링크 번호. 영문·숫자 20~40자가 아니면 무시해요. */
     fun noticePoll(pollId: String?): String? = pollId?.takeIf { it.matches(Regex("[A-Za-z0-9]{20,40}")) }
 
-    /** 처음 열 주소. 알림으로 열었으면 웹이 그 탭을 열도록 알려 줘요. */
-    fun startUrl(tab: String?, pollId: String? = null): String {
+    /** 알림이 가리키는 팀. 영문·숫자·_- 40자까지가 아니면 무시해요. */
+    fun noticeTeam(team: String?): String? = team?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,40}")) }
+
+    /** 알림을 눌렀을 때 할 일: 재촉 문구 열기(nudge) 또는 그 날짜 열기(day-2026-12-27). 그 밖의 값은 무시해요. */
+    fun noticeAct(act: String?): String? =
+        act?.takeIf { it == "nudge" || it.matches(Regex("day-[0-9]{4}-[0-9]{2}-[0-9]{2}")) }
+
+    /** 처음 열 주소. 알림으로 열었으면 웹이 그 탭을 열도록 알려 줘요. 순서는 웹의 NOTICE_RE 와 같아요. */
+    fun startUrl(tab: String?, pollId: String? = null, team: String? = null, act: String? = null): String {
         val t = noticeTab(tab) ?: return START_URL
-        val poll = if (t == "plan") noticePoll(pollId) else null
-        return "$START_URL#tab=$t" + (poll?.let { "&poll=$it" } ?: "")
+        val a = noticeAct(act)
+        val poll = if (t == "plan" || a != null) noticePoll(pollId) else null
+        return "$START_URL#tab=$t" + (poll?.let { "&poll=$it" } ?: "") +
+            (a?.let { (noticeTeam(team)?.let { x -> "&team=$x" } ?: "") + "&act=$it" } ?: "")
     }
 
     private val externalSchemes = setOf("http", "https", "mailto", "tel")

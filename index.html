@@ -913,14 +913,18 @@ function sanitizeRoot(raw) {
     if (!pids.has(m.personId)) { pids.add(m.personId); people.push({ id: m.personId, name: m.name }); }
   }));
   teams.forEach(normalize);
-  return { v: 2, cur: teams[0] ? teams[0].id : '', teams, people };
+  const root = { v: 2, cur: teams[0] ? teams[0].id : '', teams, people }, notify = cleanNotify(raw.notify);
+  if (notify) root.notify = notify;
+  return root;
 }
+// 끈 알림만 남겨요. 둘 다 켜져 있으면 칸을 만들지 않아요(저장 해시 유지)
+function cleanNotify(o) { const n = {}; ['dl', 'eve'].forEach(k => { if (o && o[k] === false) n[k] = false; }); return Object.keys(n).length ? n : undefined; }
 function blankRoot() { const t = newTeam(''); return { v: 2, cur: t.id, teams: [t], people: [] }; }
 // 손대지 않은 빈 자리 팀 (마지막 팀을 지웠거나 로그아웃한 뒤). 화면에서는 '팀 없음'으로 보이고, 팀 추가를 하면 이 팀을 바꿔 넣어요
 const isPlaceholder = t => !t.team.trim() && !t.members.length && !t.roles.length && !t.gone.length && !t.temps.length && !t.gatherSet && !Object.keys(t.polls).length && !Object.keys(t.plan).length && !Object.keys(t.published).length;
 const noTeam = () => R.teams.length === 1 && isPlaceholder(R.teams[0]);
 const stripMonth = t => { const o = Object.assign({}, t); delete o.month; return o; };
-function serRoot(r) { r = r || R; return JSON.stringify({ v: 2, teams: r.teams.map(stripMonth), people: r.people }); }   // 클라우드와 이 폰에 저장하는 모양 (보고 있는 달·팀은 빠져요)
+function serRoot(r) { r = r || R; return JSON.stringify({ v: 2, teams: r.teams.map(stripMonth), people: r.people, notify: r.notify }); }   // 클라우드와 이 폰에 저장하는 모양 (보고 있는 달·팀은 빠져요)
 function readDev() { try { const o = JSON.parse(localStorage.getItem(DEV_KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
 function writeDev() { try { localStorage.setItem(DEV_KEY, JSON.stringify({ cur: R.cur, months: Object.fromEntries(R.teams.map(t => [t.id, t.month])) })); } catch (e) { /* ignore */ } }
 function applyDev(r) {
@@ -957,7 +961,7 @@ let state = null;
 // 약관·개인정보 화면에서 돌아오면(링크든 뒤로 가기든) 설정 탭을 다시 열어요
 const BACK_TAB_KEY = 'rota.backtab';
 const backToSettings = (() => { try { const t = +sessionStorage.getItem(BACK_TAB_KEY) || 0; sessionStorage.removeItem(BACK_TAB_KEY); return t && Date.now() - t < 30 * 60 * 1000; } catch (e) { return false; } })();
-const NOTICE_RE = /^#tab=(off|plan)(?:&poll=([A-Za-z0-9]{20,40}))?$/;
+const NOTICE_RE = /^#tab=(off|plan)(?:&poll=([A-Za-z0-9]{20,40}))?(?:&team=([A-Za-z0-9_-]{1,40}))?(?:&act=(nudge|day-\d{4}-\d{2}-\d{2}))?$/;
 const fromNotice = NOTICE_RE.exec(location.hash);   // 알림을 눌러 앱이 열렸어요
 const ui = { tab: fromNotice ? fromNotice[1] : backToSettings ? 'settings' : prefs.start === 'off' ? 'off' : 'plan', oplan: '', lnote: '', sel: null, note: '', attn: false, tnote: '', onote: '', oattn: false, nt: null, peopleTeam: null, reorder: false, search: '', rfilter: '', tmpMonth: null, pday: null, gnote: null, swopen: {} };
 let drag = null;   // 팀 순서 바꾸기에서 끄는 중인 카드
@@ -2141,6 +2145,8 @@ function viewSettings() {
   root.append(settingsGroup(T('일반'), [
     srow(T('시작 화면'), startLabel(prefs.start), { fk: 's-start', pop: true, onclick: () => openChoose(T('시작 화면'), STARTS.map(v => ({ v, label: startLabel(v) })), prefs.start, v => setPref('start', v), 'opt:') }),
     srow(T('언어'), langLabel(LANG), { fk: 's-lang', pop: true, onclick: () => openChoose(T('언어'), LANGS.map(v => ({ v, label: langLabel(v) })), LANG, v => setLang(v), 'opt:') }),
+    // 앱에서 로그인한 팀장에게만: 저녁에 오는 알림을 켜고 꺼요
+    native && sync.user ? [notifyRow('dl', T('답장 마감 알림'), 's-ndl'), notifyRow('eve', T('모임 전날 알림'), 's-neve')] : null,
     // 앱에서만: '답 알림'의 소리·진동을 고르는 폰 설정 화면을 바로 열어요
     native ? srow(T('알림 소리'), '', { fk: 's-notify', chev: true, onclick: openNotifySettings }) : null]));
   root.append(lockGroup());
@@ -2153,6 +2159,11 @@ function viewSettings() {
     srow(T('버전 정보'), T('웹 {web}', { web: WEB_VERSION }) + (ver ? ' · ' + T('앱 {app}', { app: ver }) : ''), { fk: 's-version' })]));
   return root;
 }
+function notifyRow(k, title, fk) {
+  const on = !(R.notify && R.notify[k] === false), label = v => v === 'on' ? T('켬') : T('끔');
+  return srow(title, label(on ? 'on' : 'off'), { fk, pop: true, onclick: () => openChoose(title, ['on', 'off'].map(v => ({ v, label: label(v), note: v === 'on' ? T('전날 저녁 7시') : null })), on ? 'on' : 'off', v => setNotify(k, v === 'on'), 'opt:') });
+}
+function setNotify(k, on) { commitRoot(r => { const n = cleanNotify(Object.assign({}, r.notify, { [k]: on })); if (n) r.notify = n; else delete r.notify; }); }
 const settingsGroup = (title, rows) => h('section', { class: 'sec' }, h('h2', { text: title }), h('div', { class: 'slist' }, ...rows));
 function srow(label, value, o) {
   o = o || {};
@@ -2249,14 +2260,72 @@ function showPoll(pid) {
   for (const t of R.teams) for (const month of Object.keys(t.polls)) if (t.polls[month].id === pid) { setCur(t.id); state.month = month; writeDev(); return true; }
   return false;
 }
-window.__openTab = (tab, pollId) => { if (tab !== 'off' && tab !== 'plan') return false; leaveNew(() => { if (tab === 'plan' && pollId) showPoll(pollId); go(tab); }); return true; };
+/* 알림에서 이어서 할 일 (한 번에 하나). 화면이 비면 안 한 사람에게 보낼 글이나 그날 배정을 열어요 */
+const PEND_MS = 120000, PEND_STEP = 200, PEND_ANSWER_MS = 6000;
+let pend = null;
+function dropPend() { if (pend) clearTimeout(pend.timer); pend = null; }
+// 손으로 탭·팀·달을 바꿨는지 봐요 (팀을 아직 못 찾은 동안에는 탭만 봐요)
+const pendMoved = () => ui.tab !== pend.tab || !!(pend.tid && (R.cur !== pend.tid || state.month !== pend.month));
+function pendPick(p) {
+  const t = p.day && p.team ? teamById(p.team) : null;
+  if (t) setCur(t.id); else if (!p.pid || !showPoll(p.pid)) return false;
+  if (p.day) { state.month = monthOf(p.day); writeDev(); }
+  p.tid = R.cur; p.month = state.month;
+  return true;
+}
+// 할 일이 있는 알림이면 true. 모양이 틀린 act는 없는 것으로 봐요
+function startPend(tab, pid, team, act) {
+  const m = /^day-(\d{4}-\d{2}-\d{2})$/.exec(act || ''), at = m && new Date(m[1] + 'T00:00:00Z');
+  const day = tab === 'plan' && at && !isNaN(at) && at.toISOString().slice(0, 10) === m[1] ? m[1] : '';
+  if (!day && !(tab === 'off' && act === 'nudge')) return false;
+  const p = { tab, pid, team, day, tid: '', month: '', until: performance.now() + PEND_MS, freeAt: 0, timer: 0 };
+  pendPick(p);   // 이 폰에 아직 없는 팀이나 링크면 계정 자료를 받은 뒤에 다시 찾아요
+  p.cur0 = R.cur; p.month0 = state.month;
+  pend = p; p.timer = setTimeout(pendTick, PEND_STEP);
+  return true;
+}
+const screenFree = () => !locked && !dlg.open && !sheetOn() && !$('splash') && !document.hidden && !document.documentElement.classList.contains('veil') && !ui.nt && !tourEl;
+function pendTick() {
+  const p = pend; if (!p) return;
+  const now = performance.now();
+  if (now > p.until || ui.tab !== p.tab) return dropPend();
+  if (!p.tid) {   // 계정 자료를 받기 전이라 팀이 아직 없을 수 있어요
+    if (pendPick(p)) bgRender();
+    else if (sync.ready || (sync.known && !sync.user) || R.cur !== p.cur0 || state.month !== p.month0) return dropPend();
+  } else if (pendMoved()) return dropPend();
+  if (p.tid && sync.known && (!sync.user || sync.ready) && screenFree()) {
+    p.freeAt = p.freeAt || now;
+    if (p.day) { dropPend(); if (monthDates(state, state.month).includes(p.day)) openDay(p.day); return; }
+    const month = state.month, poll = state.polls[month];
+    if (!poll || live.counts[poll.id] != null || live.err[poll.id] || now - p.freeAt >= PEND_ANSWER_MS) {
+      dropPend();
+      if (pollOpenNow(month) && state.members.some(m => !isAnswered(state, m.id, month))) nudgeDialog(state, month);
+      return;
+    }
+  } else p.freeAt = 0;
+  p.timer = setTimeout(pendTick, PEND_STEP);
+}
+function nudgeDialog(st, month) {
+  const text = nudgeText(st, month), again = () => copyOut(text, T('안 한 사람에게 보낼 글을 복사했어요.'), 'off');
+  const acts = [h('button', { class: 'btn ghost', text: T('닫기'), onclick: closeDlg })];
+  if (native) acts.push(h('button', { class: 'btn ghost', fk: 'nudgeapp', text: T('공유하기'), onclick: () => { closeDlg(); native.call('share', { text }).catch(again); } }));
+  openDlg(T('안 한 사람에게 보내기'), h('div', { id: 'nudgeDlg', style: 'display:grid;gap:8px' }, h('p', { text: T('마감 전에 아직 답하지 않은 사람에게 보내 보세요.') }), h('pre', { class: 'pre', text })), acts.concat([
+    h('button', { class: 'btn fill', fk: 'nudgecopy', text: T('문구 복사'), onclick: () => { closeDlg(); again(); } })]));
+}
+window.__openTab = (tab, pollId, teamId, act) => {
+  if (tab !== 'off' && tab !== 'plan') return false;
+  dropPend();
+  if (dlg.open && $('nudgeDlg')) closeDlg();   // 앞 알림이 연 창은 닫아요
+  leaveNew(() => { closeSheet(true); if (!startPend(tab, pollId, teamId, act) && tab === 'plan' && pollId) showPoll(pollId); go(tab); });
+  return true;
+};
 const openHashTab = () => {
   const m = NOTICE_RE.exec(location.hash);
   if (!m) return null;
   try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { /* ignore */ }
   return m;
 };
-window.addEventListener('hashchange', () => { const m = openHashTab(); if (m) window.__openTab(m[1], m[2]); });
+window.addEventListener('hashchange', () => { const m = openHashTab(); if (m) window.__openTab(m[1], m[2], m[3], m[4]); });
 
 /* ---- backend: Firebase를 건드리는 곳은 여기뿐이에요 ---- */
 const backend = (() => {
@@ -4612,6 +4681,7 @@ function restoreTyped(el, old) {
 }
 function render() {
   if (rendering) { renderAgain = true; return; }
+  if (pend && pendMoved()) dropPend();   // 손으로 다른 곳에 갔으면 알림에서 하려던 일은 그만둬요
   endDrag(false);   // 끄는 중에 화면을 새로 그려야 하면 끌기는 없던 일로 해요
   // _typing인 칸의 change: 시에서 분으로 넘어가는 순간에는 activeElement가 비어 있어서 focusout으로만 따져요
   const ev = window.event;
@@ -4671,7 +4741,7 @@ window.__rota = {
   setState: s => { setRoot(applyDev(sanitizeRoot(s) || blankRoot())); render(); },
   sync, setStatus, bgRender, getMeta: () => meta, live, applyResponse, pollShareText, buildPollDoc, pollLink, randomAlnum, dlMs, deadlineInfo, flush, reconcile, buildAssignments, changedPeople
 };
-{ const m = openHashTab(); if (m && m[1] === 'plan' && m[2]) showPoll(m[2]); }
+{ const m = openHashTab(); if (m && !startPend(m[1], m[2], m[3], m[4]) && m[1] === 'plan' && m[2]) showPoll(m[2]); }
 applyPrefs();
 render();
 startLockAtLoad();
