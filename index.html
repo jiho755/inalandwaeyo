@@ -238,7 +238,7 @@ textarea{ min-height:6rem; resize:vertical; }
 .rolechips{ display:flex; flex-wrap:wrap; gap:0.375rem; margin-top:0.5rem; }
 /* 배정표: 정한 날짜가 없으면 달력 아래 남는 자리 한가운데에 안내를, 공유 상태와 공유 버튼은 화면 맨 아래에 둬요 */
 .empty-mid{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0.5rem; text-align:center; color:var(--muted); }
-.empty-mid p + p{ margin-top:0.625rem; }
+.empty-mid p{ text-wrap:balance; } .empty-mid p + p{ margin-top:0.625rem; }
 .planbot{ margin-top:auto; padding-top:1rem; }
 .planbot > .btn{ width:100%; margin-top:0.75rem; }
 /* 칸 이름 줄: 오른쪽 끝에 작은 '초기화' 버튼 */
@@ -2029,6 +2029,9 @@ function viewPlan() {
   if (canShare) bot.push(h('button', { class: 'btn primary', fk: 'share', disabled: live.busy ? true : null, onclick: shareResult }, icon('share'), T('배정결과 공유')));
   // 공유 상태와 배정결과 공유 버튼은 화면 맨 아래에 둬요. 내용이 길면 화면 전체가 넘어가고 버튼은 내용 끝에 있어요
   const bar = planPollBar(); if (bar.childNodes.length) bot.unshift(...bar.childNodes);
+  // 날짜만 정해 둔 달: 답도 배정도 없으면 빈 아래쪽에 다음에 할 일을 알려 줘요 (지난 달은 빼요)
+  if (!bot.length && dates.some(d => d >= todayStr()) && !dates.some(d => st.roles.some(r => getSlots(st, d, r).some(x => x.m != null))))
+    mid.append(h('div', { class: 'empty-mid' }, h('p', { text: T('아직 답한 팀원이 없어요.') }), h('p', { text: T('일정 취합 탭에서 팀원들에게 링크를 공유하고 안 되는 날을 모아 주세요.') })));
   root.classList.add('fillv');
   root.append(head[head.length - 1], ...mid.childNodes, ...(bot.length ? [h('div', { class: 'planbot' }, bot)] : []));
   return root;

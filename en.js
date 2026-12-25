@@ -42,6 +42,8 @@ window.ROTA_EN = {
   "{names}님은 링크에서 안 되는 날을 골라 주세요.": "{names}: please pick the days you can't make it in the link.",
   "팀 관리 탭에서 역할과 팀원을 먼저 추가해 주세요.": "Add roles and members in the Teams tab first.",
   "이 달에는 정한 날짜가 없어요.": "No dates are set for this month.",
+  "아직 답한 팀원이 없어요.": "No one has answered yet.",
+  "일정 취합 탭에서 팀원들에게 링크를 공유하고 안 되는 날을 모아 주세요.": "Share the link in the Availability tab to collect the days members can't make it.",
   "빈자리 {n}곳이 남았어요.": p => p.n==1?'1 open slot is left.':'{n} open slots are left.',
   "빈자리 없이 모두 채웠어요.": "Every slot is filled.",
   "잠근 {n}곳은 그대로 뒀어요.": p => p.n==1?'Left 1 locked slot as it was.':'Left {n} locked slots as they were.',
