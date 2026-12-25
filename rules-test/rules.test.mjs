@@ -517,6 +517,45 @@ describe('responses', () => {
 });
 
 /* ---------- leaders, pushTokens ---------- */
+describe('polls: 날짜별 메모', () => {
+  test('배정 결과와 함께 올릴 수 있고, 목록 모양이 아니거나 31개를 넘으면 거절', async () => {
+    await assertSucceeds(setDoc(pollRef(owner), pollDoc({ memos: { [D1]: '특송 있음, 30분 일찍' } })));
+    await assertFails(setDoc(pollRef(owner), pollDoc({ memos: '메모' })));
+    await assertFails(setDoc(pollRef(owner), pollDoc({ memos: Object.fromEntries(Array.from({ length: 32 }, (_, i) => ['d' + i, 'x'])) })));
+    await assertFails(setDoc(pollRef(anon), pollDoc({ memos: { [D1]: '남이 적은 메모' } })));
+  });
+});
+
+describe('acks: 배정 확인했어요', () => {
+  const ackRef = (db, mid) => doc(db, 'polls', PID, 'acks', mid);
+  const ack = (over = {}) => ({ duty: '1a2b3c', at: serverTimestamp(), ...over });
+  test('공유한 뒤에는 로그인 없이 쓰고, 배정이 바뀌면 다시 쓸 수 있다', async () => {
+    await assertSucceeds(setDoc(ackRef(anon, 'm1'), ack()));
+    await assertSucceeds(setDoc(ackRef(anon, 'm1'), ack({ duty: 'zz9' })));
+  });
+  test('명단에 없는 사람, 답을 받는 중인 링크, 없는 링크는 거절', async () => {
+    await assertFails(setDoc(ackRef(anon, 'm9'), ack()));
+    await assertFails(setDoc(doc(anon, 'polls', 'Zz' + PID, 'acks', 'm1'), ack()));
+    await env.withSecurityRulesDisabled(c => setDoc(pollRef(c.firestore()), pollDoc({ status: 'open' })));
+    await assertFails(setDoc(ackRef(anon, 'm1'), ack()));
+  });
+  test('모양이 틀리면 거절', async () => {
+    await assertFails(setDoc(ackRef(anon, 'm1'), ack({ name: '민수' })));
+    await assertFails(setDoc(ackRef(anon, 'm1'), { duty: '1a2b3c' }));
+    await assertFails(setDoc(ackRef(anon, 'm1'), ack({ duty: '' })));
+    await assertFails(setDoc(ackRef(anon, 'm1'), ack({ duty: 'a'.repeat(17) })));
+    await assertFails(setDoc(ackRef(anon, 'm1'), ack({ duty: '카메라' })));
+    await assertFails(setDoc(ackRef(anon, 'm1'), ack({ at: Timestamp.fromMillis(Date.now() - 60000) })));
+  });
+  test('읽기와 지우기는 팀장 본인만', async () => {
+    await assertSucceeds(setDoc(ackRef(anon, 'm1'), ack()));
+    const list = db => getDocs(collection(db, 'polls', PID, 'acks'));
+    for (const db of [anon, other]) { await assertFails(getDoc(ackRef(db, 'm1'))); await assertFails(list(db)); await assertFails(deleteDoc(ackRef(db, 'm1'))); }
+    assert.equal((await assertSucceeds(list(owner))).size, 1);
+    await assertSucceeds(deleteDoc(ackRef(owner, 'm1')));
+  });
+});
+
 describe('leaders', () => {
   const data = () => ({ json: '{}', rev: 1, updatedAt: serverTimestamp() });
   test('본인만 쓰고 읽고 지운다', async () => {
