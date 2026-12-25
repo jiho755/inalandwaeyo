@@ -169,6 +169,7 @@ input[type=text],input[type=date],input[type=time],input[type=datetime-local],te
   width:100%; min-height:max(44px,2.75rem); padding:0.5rem 0.75rem; font-size:max(16px,1rem); background:var(--surface); border:1px solid var(--line); border-radius:0.75rem;
 }
 textarea{ min-height:6rem; resize:vertical; }
+#askcard .one{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }   /* 이름이 길면 줄을 넘기지 않고 줄여요 */
 .linkrow{ display:flex; align-items:center; gap:0.5rem; width:100%; min-height:max(44px,2.75rem); margin-top:0.5rem; padding:0.5rem 0.75rem; background:var(--surface); border:1px solid var(--line); border-radius:0.75rem; cursor:pointer; font:inherit; font-size:0.9375rem; text-align:left; color:var(--text); }
 .linkrow .lt{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .linkrow svg{ flex:none; color:var(--muted); }
@@ -1698,7 +1699,7 @@ function nudgeText(st, month) {
   const un = st.members.filter(m => !isAnswered(st, m.id, month)).map(m => m.name);
   return [T('[{team}] {mon} 답을 아직 못 받았어요.', { team: teamName(st), mon: monthName(pm.m) })].concat(dlLine, [T('{names}님은 링크에서 안 되는 날을 골라 주세요.', { names: un.join(', ') }), pollLink(p.id)]).join('\n');
 }
-function go(tab) { closeSheet(true); ui.askH = null; ui.tmenu = false; if (tab === 'people' && ui.tab === 'people') ui.peopleTeam = null; ui.search = ''; ui.rfilter = ''; ui.reorder = false; endDrag(false); if (tab !== ui.tab) ui.pday = null; ferr.id = null; ferr.text = ''; ui.tab = tab; ui.gnote = null; ui.note = ''; ui.onote = ''; ui.tnote = ''; render(); toTop(); }
+function go(tab) { closeSheet(true); ui.tmenu = false; if (tab === 'people' && ui.tab === 'people') ui.peopleTeam = null; ui.search = ''; ui.rfilter = ''; ui.reorder = false; endDrag(false); if (tab !== ui.tab) ui.pday = null; ferr.id = null; ferr.text = ''; ui.tab = tab; ui.gnote = null; ui.note = ''; ui.onote = ''; ui.tnote = ''; render(); toTop(); }
 
 /* ---------- 배정표 ---------- */
 // 빈자리의 역할을 맡을 수 있는 팀원이 아예 없으면 이유를 덧붙여요
@@ -3340,13 +3341,13 @@ async function syncPoll(tid, month) {
   const p = st && st.polls[month];
   if (!p || !sync.user || !sync.ready) return;
   const doc = buildPollDoc(month, st);
-  if (!doc.dates.length) { live.msg[key] = T('이 달에는 정한 날짜가 없어서 링크 내용을 갱신하지 못했어요.'); if (ui.tab === 'off') bgRender(); return; }
+  if (!doc.dates.length) { live.msg[key] = T('이 달에는 정한 날짜가 없어요.'); if (ui.tab === 'off') bgRender(); return; }
   const hh = hash(JSON.stringify(doc));
   if (live.hash[p.id] === hh) return;
   try { await backend.pollUpdate(p.id, doc); live.hash[p.id] = hh; live.msg[key] = ''; }
   catch (e) {
     if (e.code === 'not-found') { stopWatch(p.id); delete st.polls[month]; save(); live.msg[key] = ''; ui.onote = T('다른 곳에서 링크가 지워져서 이 달 링크를 정리했어요.'); ui.oattn = true; }
-    else { live.msg[key] = e.code === 'network' ? T('인터넷이 끊겨 링크 내용을 아직 갱신하지 못했어요.') : T('링크 내용을 갱신하지 못했어요. {reason}', { reason: errText(e) }); clearTimeout(live.timers[key]); live.timers[key] = setTimeout(() => syncPoll(tid, month), e.code === 'network' ? 15000 : 60000); }
+    else { live.msg[key] = e.code === 'network' ? T('인터넷이 돌아오면 다시 해 볼게요.') : errText(e); clearTimeout(live.timers[key]); live.timers[key] = setTimeout(() => syncPoll(tid, month), e.code === 'network' ? 15000 : 60000); }
   }
   bgRender();
 }
@@ -4297,19 +4298,13 @@ function linkSection() {
   if (dli) sec.append(h('p', { class: 'hint' + (dli.left <= 0 ? ' attn' : ''), id: 'dlstatus', style: 'margin:6px 0 0' }, dateEl(dlDate(st.deadline[month])), (dlTime(st.deadline[month]) ? ' ' + timeKo(dlTime(st.deadline[month])) : '') + ' · ' + dli.label));
   const done = st.members.filter(m => isAnswered(st, m.id, month)), un = st.members.filter(m => !isAnswered(st, m.id, month));
   const allIn = st.members.length > 0 && !un.length, fin = !!p && p.status === 'confirmed';
-  // 지금 상황을 배정표의 '배정 결과를 공유했어요.' 와 같은 모양의 카드 하나에 모아 보여 줘요
-  const statusCard = (title, ...more) => {
-    const l = [h('h3', { text: title })];
-    if (!st.members.length) l.push(h('p', { class: 'hint', text: T('아직 들어온 팀원이 없어요. 팀원이 링크에서 이름을 적고 답하면 여기에 나타나요.') }));
-    else {
-      l.push(h('p', { text: T('{total}명 중 {n}명 답했어요', { total: st.members.length, n: done.length }) }));
-      if (un.length) l.push(h('p', { class: 'hint attn', text: T('아직 안 한 사람: {names}', { names: un.map(m => m.name).join(', ') }) }));
-      else if (!fin) l.push(h('p', { class: 'hint', text: T('배정표 메뉴로 이동해서 역할에 맞는 팀원을 설정해 주세요.') }));
-    }
-    return h('section', { class: 'card', id: 'askcard' }, l, more.filter(Boolean));
-  };
+  // 지금 상황을 배정표의 '배정 결과를 공유했어요.' 와 같은 모양의 카드 하나에, 늘 두 줄(제목과 한 줄)로 보여 줘요
+  const total = st.members.length, names = un.map(m => m.name), count = (allIn ? T('{n}명 모두 답했어요', { n: total }) : T('{total}명 중 {n}명 답했어요', { total, n: done.length })) + '.';
+  const left = allIn ? [T('배정표 메뉴에서 팀원을 설정해 주세요.')]
+    : [T('아직 안 한 사람: {names}', { names: names.length > 4 ? T('{names} 외 {n}명', { names: names.slice(0, 3).join(', '), n: names.length - 3 }) : names.join(', ') }), 'attn one'];
+  const statusCard = ([title, [text, cls]], btn) => h('section', { class: 'card', id: 'askcard' }, h('h3', { text: title }), h('p', { class: 'hint' + (cls ? ' ' + cls : ''), text }), btn || null);
   if (!p) {
-    if (done.length) sec.append(statusCard(allIn ? T('모두 답했어요.') : T('답 받는 중이에요.')));
+    if (done.length) sec.append(statusCard([count, left]));
     // 안내 문구와 링크 만들기 버튼은 한 묶음으로 붙이고(4px), 위 내용과는 36px 띄워요
     sec.append(h('p', { class: 'hint', style: 'margin-top:36px', text: T('링크를 단톡방에 보내면 팀원이 달력에서 안 되는 날을 눌러 답해요.') }));
     if (st.sample) sec.append(h('p', { class: 'hint attn', style: 'margin-top:6px', text: T('예시 팀에서는 링크를 만들 수 없어요. 새로 시작해서 우리 팀을 만든 뒤에 눌러 주세요.') }));
@@ -4317,20 +4312,18 @@ function linkSection() {
     return sec;
   }
   const open = pollOpenNow(month), n = live.counts[p.id];
-  // 배정 결과를 공유한 뒤에 고친 게 있으면 '공유했어요'는 보여 주지 않아요. 팀원이 모두 답했으면 '답 받는 중이에요.' 대신 모두 답했다고 해요
-  const shared = fin && !editedSince(month), err = live.err[p.id], msg = live.msg[lk(st.id, month)], hint = (t, attn) => h('p', { class: 'hint' + (attn ? ' attn' : ''), text: t });
-  const title = shared ? T('배정 결과를 공유했어요.') : fin ? T('더 이상 답을 받지 않아요.') : !open ? T('마감돼서 더 이상 답을 받지 않아요.') : allIn ? T('모두 답했어요.') : T('답 받는 중이에요.');
-  // 링크를 만들거나 복사한 뒤 날짜·팀원이 바뀐 때만 다시 보내라고 안내해요
-  const redo = pollChangeLines(st, month).length > 0, card = statusCard(title,
-    shared ? hint(T('더 이상 답을 받지 않아요.')) : null,
-    n == null && err ? hint(T('답을 불러오지 못했어요. 인터넷을 확인해 주세요.')) : null,
-    err ? hint(err === 'permission-denied' ? T('답을 읽을 권한이 없어요. 로그아웃했다가 다시 로그인해 보세요.') : T('실시간 답을 받지 못하고 있어요. 인터넷이 돌아오면 이어서 받아요.'), true) : null,
-    msg ? hint(msg, true) : null,
-    redo ? h('p', { class: 'hint attn', id: 'redohint', role: 'status', style: 'margin-top:0.5rem', text: T('수정된 정보가 있어요. 아래 링크를 복사한 뒤 단톡방에 다시 공유해 주세요.') }) : null,
-    open && un.length ? h('button', { class: 'btn ghost wide', style: 'margin-top:0.75rem', fk: 'nudge', onclick: () => copyOut(nudgeText(st, month), T('안 한 사람에게 보낼 글을 복사했어요.'), 'off') }, icon('copy'), T('안 한 사람에게 보낼 문구 복사')) : null);
-  // 링크를 눌러 복사하면 안내가 사라져요. 카드 높이는 이 화면을 떠날 때까지 그대로 둬서 누른 링크 칸이 움직이지 않아요
-  if (ui.askH && ui.askH.id === p.id) card.style.minHeight = ui.askH.h + 'px';
-  sec.append(card, h('button', { class: 'linkrow', id: 'linkbox', fk: 'linkrow', style: 'margin-top:0.75rem', 'aria-label': T('링크와 문구 복사'), onclick: () => { const c = $('askcard'); if (c && redo) ui.askH = { id: p.id, h: c.offsetHeight }; copyLink(month, '', 'off'); } }, h('span', { class: 'lt', text: pollLink(p.id) }), icon('copy', 'sm')));
+  // 위에서부터 먼저 맞는 것 하나만: 오류 → 다시 보내야 함 → 지금 상황. 배정 결과를 공유한 뒤에 고친 게 있으면 '공유했어요'는 보여 주지 않아요
+  const err = live.err[p.id], msg = live.msg[lk(st.id, month)];
+  const now = err === 'permission-denied' ? [T('답을 읽을 권한이 없어요.'), [T('로그아웃했다가 다시 로그인해 보세요.'), 'attn']]
+    : err ? [n == null ? T('답을 불러오지 못했어요.') : T('새 답을 받지 못하고 있어요.'), [T('인터넷이 돌아오면 이어서 받아요.'), 'attn']]
+    : msg ? [T('링크 내용을 갱신하지 못했어요.'), [msg, 'attn']]
+    : pollChangeLines(st, month).length ? [T('수정된 정보가 있어요.'), [T('아래 링크를 복사해 다시 공유해 주세요.'), 'attn redo']]   // 링크를 만들거나 복사한 뒤 날짜·팀원이 바뀐 때만
+    : fin && !editedSince(month) ? [T('배정 결과를 공유했어요.'), [T('더 이상 답을 받지 않아요.')]]
+    : fin ? [T('더 이상 답을 받지 않아요.'), [count]]
+    : !total ? [T('아직 들어온 팀원이 없어요.'), [T('링크에서 이름을 적고 답하면 여기에 나와요.')]]
+    : [open ? count : T('마감됐어요. {count}', { count }), left];
+  sec.append(statusCard(now, open && un.length ? h('button', { class: 'btn ghost wide', style: 'margin-top:0.75rem', fk: 'nudge', onclick: () => copyOut(nudgeText(st, month), T('안 한 사람에게 보낼 글을 복사했어요.'), 'off') }, icon('copy'), T('안 한 사람에게 보낼 문구 복사')) : null),
+    h('button', { class: 'linkrow', id: 'linkbox', fk: 'linkrow', style: 'margin-top:0.75rem', 'aria-label': T('링크와 문구 복사'), onclick: () => copyLink(month, '', 'off') }, h('span', { class: 'lt', text: pollLink(p.id) }), icon('copy', 'sm')));
   sec.append(h('div', { class: 'stack' },
     h('button', { class: 'btn link danger', style: 'justify-self:center', fk: 'dellink', disabled: live.busy ? true : null, text: T('링크 삭제'), onclick: askDeletePoll })));
   const pd = pendingSection(p.id); if (pd) sec.append(pd);

@@ -135,9 +135,9 @@ await p.keyboard.press('Escape');
   }
   await nav(q, '일정 취합'); await q.locator('button[data-fk=mklink]').click(); await q.waitForSelector('dialog[open]'); await closeDlg(q);
   // 링크 칸 위 안내: 만든 직후에는 없고, 날짜·팀원이 바뀌면 보여요
-  const HINT = '수정된 정보가 있어요. 아래 링크를 복사한 뒤 단톡방에 다시 공유해 주세요.';
+  const HINT = '아래 링크를 복사해 다시 공유해 주세요.';
   const stub = () => q.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); });
-  const hint = () => q.locator('#redohint').count();
+  const hint = () => q.locator('#askcard .redo').count();
   const bline = () => q.evaluate(() => { const s = window.__rota.getState(); return s.polls[s.month].base; });
   const copyRow = async () => { await stub(); await q.locator('#linkbox').click(); await q.waitForFunction(() => window.__copied); return q.evaluate(() => window.__copied); };
   const change = fn => q.evaluate(fn).then(async () => { await nav(q, '배정표'); await nav(q, '일정 취합'); });
@@ -146,9 +146,9 @@ await p.keyboard.press('Escape');
   ok(!(await body()).includes('답을 불러오는 중'), 'no loading text');
   const extra = await q.evaluate(() => { const s = window.__rota.getState(); return s.month + '-' + ['04', '05'].find(d => new Date(s.month + '-' + d).getDay() !== 0); });
   await change(`(() => { const s = window.__rota.getState(); s.extra[s.month] = ['${extra}']; })()`);
-  ok(await hint() === 1 && (await q.locator('#redohint').innerText()) === HINT && await q.locator('#redohint').evaluate(e => e.className === 'hint attn'), 'added date: hint shows');
-  ok(await q.locator('#askcard #redohint').count() === 1 && await slot(), 'the hint is inside the status card');
-  await q.locator('#redohint').evaluate(e => e.scrollIntoView({ block: 'center' })); await q.waitForTimeout(3200); await q.screenshot({ path: SHOT + 'off-link-hint.png' });
+  ok(await hint() === 1 && (await q.locator('#askcard .redo').innerText()) === HINT && await q.locator('#askcard .redo').evaluate(e => e.className === 'hint attn redo'), 'added date: hint shows');
+  ok(await q.locator('#askcard .redo').count() === 1 && await slot(), 'the hint is inside the status card');
+  await q.locator('#askcard .redo').evaluate(e => e.scrollIntoView({ block: 'center' })); await q.waitForTimeout(3200); await q.screenshot({ path: SHOT + 'off-link-hint.png' });
   const c1 = await copyRow(), day = +extra.slice(8);
   ok(new RegExp('\n수정된 정보가 있어요\.\n추가된 날: \\d+/' + day + '\\(.\\)\nhttp').test(c1) && !c1.includes('새 팀원'), 'copied text lists the added date', c1);
   await q.waitForTimeout(300);
@@ -170,7 +170,7 @@ await p.keyboard.press('Escape');
   ok(!(await q.locator('button[data-fk=plansendlink], button[data-fk=planmklink], #linknote').count()) && !(await q.locator('button[data-fk=share]').count()), '배정표: no answer-link button, no share before any answer');
   // 공유를 마친 달에는 없어요
   const share = await q.evaluate(() => { const R = window.__rota, s = R.getState(); s.polls[s.month].status = 'confirmed'; return R.pollShareText(s.month); });
-  await nav(q, '일정 취합'); ok(!(await q.locator('#redohint').count()) && await slot(), 'confirmed: no hint, link field stays in place');
+  await nav(q, '일정 취합'); ok(!(await q.locator('#askcard .redo').count()) && await slot(), 'confirmed: no hint, link field stays in place');
   await nav(q, '배정표'); ok(!(await q.locator('button[data-fk=plansendlink], button[data-fk=planmklink]').count()), 'confirmed month: no link button');
   ok(share.includes('배정이 나왔어요.\n링크에서 내 배정 날짜를 확인 후 캘린더 앱에 저장해 주세요.'), 'confirmed link share text', share);
   await nav(q, '팀 관리'); if (!(await q.locator('button[data-fk=teamdel]').count())) await q.locator('.tcard', { hasText: '안내팀' }).click();

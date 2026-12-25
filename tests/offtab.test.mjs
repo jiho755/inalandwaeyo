@@ -86,8 +86,8 @@ await back(lp, r2, true);
 await lp.locator('.chip.mc', { hasText: '윤서아' }).click(); await lp.locator('button', { hasText: '다 돼요' }).last().click();
 await lp.locator('.chip.mc', { hasText: '조은우' }).click(); await lp.locator('button', { hasText: '다 돼요' }).last().click();
 t = await main(lp);
-ok(/8명 중 8명 답했어요/.test(t) && t.includes('모두 답했어요') && (await lp.locator('button[data-fk=nudge]').count()) === 0, 'all answered: no nudge button');
-ok(!t.includes('답 받는 중이에요') && !/\bnull\b/.test(t), 'all answered: no "답 받는 중이에요", no stray null', t.slice(0, 200));
+ok(t.includes('8명 모두 답했어요.') && (await lp.locator('button[data-fk=nudge]').count()) === 0, 'all answered: no nudge button');
+ok(t.includes('배정표 메뉴에서 팀원을 설정해 주세요.') && !/\bnull\b/.test(t), 'all answered: no "답 받는 중이에요", no stray null', t.slice(0, 200));
 await closeSheet(lp); await shot(lp, 'c-all-light');
 
 /* 3. 확정 */

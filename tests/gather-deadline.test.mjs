@@ -130,7 +130,7 @@ async function leader(opts = {}) {
   await sleep(1300);
   await setDl(p, '2026-12-17', '12:01');
   await p.clock.runFor(60 * 1000 + 1500);
-  ok(await until(async () => (await p.locator('#dlstatus').innerText()).endsWith('마감 지남')) && (await main(p)).includes('마감돼서 더 이상 답을 받지 않아요'), 'leader status flips to 마감 지남 by itself');
+  ok(await until(async () => (await p.locator('#dlstatus').innerText()).endsWith('마감 지남')) && (await main(p)).includes('마감됐어요. '), 'leader status flips to 마감 지남 by itself');
   ok((await p.locator('button[data-fk=nudge]').count()) === 0, 'nudge button gone once closed');
   // 공유한 뒤에는 답 다시 받기 단추도, 새 마감 창도 없어요
   await tab(p, '배정표'); await p.evaluate(() => window.__rota.fillMonth());
