@@ -4,7 +4,7 @@ const functions = require('firebase-functions/v1');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
-const { handleResponseWrite, handleNewMember, handleSwapWrite, dropTokens } = require('./notify');
+const { handleResponseWrite, handleNewMember, handleSwapWrite, handleAckWrite, dropTokens } = require('./notify');
 const { runDaily } = require('./daily');
 const { playClient, handleClaim, refreshSubs, dropSub } = require('./billing');
 
@@ -25,6 +25,10 @@ exports.notifyAllAnswered = region.firestore.document('polls/{pollId}/responses/
 exports.notifySwap = region.firestore.document('polls/{pollId}/swaps/{sid}')
   .onWrite((change, context) => handleSwapWrite(deps(), context.params.pollId, context.params.sid,
     change.before.exists ? change.before.data() : null, change.after.exists ? change.after.data() : null));
+
+// 맡은 사람이 모두 '배정 확인했어요'를 누르면 알려요
+exports.notifyAllAcked = region.firestore.document('polls/{pollId}/acks/{mid}')
+  .onWrite((change, context) => handleAckWrite(deps(), context.params.pollId, change.after.exists ? change.after.data() : null));
 
 // 계정을 지우면 알림 토큰과 구독 기록을 지워요. 하나가 실패해도 다른 하나는 지워요
 exports.dropPushTokens = region.auth.user().onDelete(async user => {

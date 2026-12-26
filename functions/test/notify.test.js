@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { handleResponseWrite, handleNewMember, handleSwapWrite, dropTokens, buildSwapMessage, swapEvent } = require('../notify');
+const { handleResponseWrite, handleNewMember, handleSwapWrite, handleAckWrite, dutySig, dropTokens, buildSwapMessage, swapEvent } = require('../notify');
 
 // 메모리에서 도는 가짜 admin. 트랜잭션은 한 번에 하나씩 처리해요.
 function fake({ fail = {}, throwSend = false } = {}) {
@@ -265,4 +265,83 @@ test('내용과 시각이 그대로인 쓰기, 명단 밖 사람, 지운 답은 
   assert.equal(await handleResponseWrite(f, 'p1', { rid: 'zz', before: null, after: { off: [], at: 2 } }), false);
   assert.equal(await handleResponseWrite(f, 'p1', { rid: 'a', before: { off: [], at: 1 }, after: null }), false);
   assert.equal(f.sent.length, 1);
+});
+
+/* ---------- 배정 확인 ---------- */
+const slot = (role, id) => ({ role, memberId: id, name: id });
+function ackSetup(o, over = {}) {
+  const f = setup(o, { status: 'confirmed', members: { a: '가', b: '나', c: '다' },
+    assignments: { '2027-01-03': [slot('음향', 'a'), slot('영상', 'b')], '2027-01-10': [slot('음향', 'b'), slot('영상', null)] }, ...over });
+  f.now = () => Date.parse('2026-12-26T06:00:00Z');
+  f.ack = async (id, duty = dutySig(f.docs.get('polls/p1').assignments, id)) => {
+    const d = { duty, at: 'NOW' }; f.docs.set('polls/p1/acks/' + id, d); return handleAckWrite(f, 'p1', d);
+  };
+  return f;
+}
+
+test('맡은 사람이 모두 배정을 확인하면 한 번 알려요 (맡은 자리가 없는 사람은 안 기다려요)', async () => {
+  const f = ackSetup();
+  assert.equal(await f.ack('a'), false);
+  assert.equal(await f.ack('b'), true);
+  assert.deepEqual(f.sent, [{
+    tokens: ['tok-1'],
+    notification: { title: '이날안돼요', body: '[미디어팀] 1월 배정을 맡은 2명이 모두 확인했어요.' },
+    android: { priority: 'high', notification: { channelId: 'answers', tag: 'p1_ack' } },
+    data: { tab: 'plan', pollId: 'p1', month: '2027-01' }
+  }]);
+  assert.equal(await f.ack('b'), false, '다른 폰에서 또 눌러도');
+  f.now = () => Date.parse('2027-01-05T06:00:00Z');
+  assert.equal(await f.ack('b'), false, '첫 날이 지난 뒤에 또 눌러도');
+  assert.equal(f.sent.length, 1);
+});
+
+test('마지막 두 확인이 동시에 와도 한 번만 보내요', async () => {
+  const f = ackSetup();
+  assert.deepEqual((await Promise.all([f.ack('a'), f.ack('b')])).filter(Boolean).length, 1);
+  assert.equal(f.sent.length, 1);
+});
+
+test('배정이 바뀌면 바뀐 사람이 다시 확인했을 때 또 알려요', async () => {
+  const f = ackSetup();
+  await f.ack('a'); await f.ack('b');
+  const p = f.docs.get('polls/p1');
+  f.docs.set('polls/p1', { ...p, assignments: { ...p.assignments, '2027-01-10': [slot('음향', 'c')] } });
+  assert.equal(await f.ack('c'), false, 'b 의 배정도 바뀌었어요');
+  assert.equal(await f.ack('b'), true);
+  assert.equal(f.sent.length, 2);
+  assert.match(f.sent[1].notification.body, /맡은 3명이/);
+});
+
+test('지난 날에만 맡았던 사람은 기다리지 않아요. 모두 지났거나, 답 받는 중이거나, 지운 확인은 알리지 않아요', async () => {
+  const f = ackSetup();
+  f.now = () => Date.parse('2027-01-03T15:30:00Z');   // 한국은 1월 4일
+  assert.equal(await f.ack('b'), true);
+  assert.match(f.sent[0].notification.body, /맡은 1명이/);
+  const g = ackSetup();
+  g.now = () => Date.parse('2027-02-01T00:00:00Z');
+  await g.ack('a'); await g.ack('b');
+  const h = ackSetup({}, { status: 'open' });
+  await h.ack('a'); await h.ack('b');
+  const k = ackSetup();
+  k.docs.set('polls/p1/acks/a', { duty: dutySig(k.docs.get('polls/p1').assignments, 'a') });
+  k.docs.set('polls/p1/acks/b', { duty: dutySig(k.docs.get('polls/p1').assignments, 'b') });
+  assert.equal(await handleAckWrite(k, 'p1', null), false);
+  assert.equal(await handleAckWrite(k, 'nope', { duty: 'x' }), false);
+  assert.equal(g.sent.length + h.sent.length + k.sent.length, 0);
+});
+
+test('배정 확인 알림도 보내지 못하면 다음에 다시 시도하고, 모두 답함 기록은 그대로 둬요', async () => {
+  const f = ackSetup({ throwSend: true });
+  f.docs.set('notifyState/p1', { done: true, sig: 'a,b,c' });
+  await f.ack('a');
+  await assert.rejects(f.ack('b'));
+  const st = f.docs.get('notifyState/p1');
+  assert.deepEqual([st.done, st.sig, st.ackSig], [true, 'a,b,c', '']);
+});
+
+test('배정 표시 계산은 팀장 앱, 팀원 화면, 서버가 똑같아요', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const of = file => /\nfunction dutySig\(assign, id\) \{[\s\S]*?\n\}/.exec(fs.readFileSync(path.join(__dirname, file), 'utf8'))[0];
+  assert.equal(of('../notify.js'), of('../../index.html'));
+  assert.equal(of('../notify.js'), of('../../r/index.html'));
 });
