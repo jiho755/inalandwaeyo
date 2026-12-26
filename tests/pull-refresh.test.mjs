@@ -21,7 +21,8 @@ const gets = () => store.reads || 0;
 /* ===== 당기기 ===== */
 for (const [i, name] of [[0, '배정표'], [1, '일정 취합'], [2, '팀 관리'], [3, '설정']]) {
   await nav(p, i); await p.evaluate(() => { window.scrollTo(0, 0); const s = document.querySelector('.fscroll'); if (s) s.scrollTop = 0; window.__mark = 0; });
-  const m = await d.drag(300, 180, { mid: () => ptr(p) }); const g = await ptr(p);
+  const y0 = await p.evaluate(() => [300, 230, 120].find(y => !document.elementFromPoint(195, y).closest('input,textarea')));   // 입력칸에서 시작하면 당기지 않아요
+  const m = await d.drag(y0, 180, { mid: () => ptr(p) }); const g = await ptr(p);
   ok(m.y > 20 && m.o === 1 && g.go, name + ': pulling shows the circle, letting go refreshes', [m, g]);
   if (i === 0) await p.screenshot({ path: '/tmp/ptr-0.png' });
   ok(await until(async () => { const x = await ptr(p); return x.o === 0 && !x.go; }), name + ': circle goes away');
