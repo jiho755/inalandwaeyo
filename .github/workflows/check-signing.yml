@@ -1,0 +1,41 @@
+name: 스토어 앱 서명 등록 확인
+
+# Firebase에 어떤 앱과 지문(SHA-1)이 등록돼 있는지 읽기만 해요. 지문은 비밀이 아니에요
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/check-signing.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Google Cloud 로그인 (키 없이)
+        uses: google-github-actions/auth@v2.1.10
+        with:
+          workload_identity_provider: projects/544560953810/locations/global/workloadIdentityPools/github/providers/github-provider
+          service_account: github-deploy@service-rota-f45ef.iam.gserviceaccount.com
+          create_credentials_file: true
+          export_environment_variables: true
+
+      - name: 등록된 지문 보기
+        run: |
+          set -uo pipefail
+          T=$(gcloud auth print-access-token); echo "::add-mask::$T"
+          P=service-rota-f45ef; API="https://firebase.googleapis.com/v1beta1/projects/$P"
+          get() { curl -sS -H "Authorization: Bearer $T" -H "x-goog-user-project: $P" "$1"; }
+          get "$API/androidApps?pageSize=100" > apps.json
+          jq -r '.error.message // empty' apps.json
+          jq -r '.apps[]? | [.appId, .packageName, .displayName] | @tsv' apps.json | while IFS=$'\t' read -r id pkg name; do
+            echo "== $pkg ($name)"
+            get "$API/androidApps/$id/sha" | jq -r '.error.message // (.certificates[]? | .certType + " " + .shaHash)'
+            get "$API/androidApps/$id/config" | jq -r '.configFileContents // empty' | base64 -d 2>/dev/null | jq -r --arg p "$pkg" '.client[] | select(.client_info.android_client_info.package_name==$p) | .oauth_client[] | "  oauth type " + (.client_type|tostring) + " " + (.android_info.certificate_hash // .client_id)'
+          done
