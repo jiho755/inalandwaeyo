@@ -6,10 +6,13 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
 const { handleResponseWrite, handleNewMember, handleSwapWrite, dropTokens } = require('./notify');
 const { runDaily } = require('./daily');
+const { playClient, handleClaim, refreshSubs, dropSub } = require('./billing');
 
 initializeApp();
 const region = functions.region('asia-northeast3');
 const deps = () => ({ db: getFirestore(), messaging: getMessaging(), FieldValue });
+let play;
+const billing = () => ({ db: getFirestore(), FieldValue, play: play || (play = playClient()), now: Date.now });
 
 exports.notifyAllAnswered = region.firestore.document('polls/{pollId}/responses/{rid}')
   .onWrite((change, context) => Promise.all([
@@ -23,7 +26,20 @@ exports.notifySwap = region.firestore.document('polls/{pollId}/swaps/{sid}')
   .onWrite((change, context) => handleSwapWrite(deps(), context.params.pollId, context.params.sid,
     change.before.exists ? change.before.data() : null, change.after.exists ? change.after.data() : null));
 
-exports.dropPushTokens = region.auth.user().onDelete(user => dropTokens(deps(), user.uid));
+// 계정을 지우면 알림 토큰과 구독 기록을 지워요. 하나가 실패해도 다른 하나는 지워요
+exports.dropPushTokens = region.auth.user().onDelete(async user => {
+  const results = await Promise.allSettled([dropTokens(deps(), user.uid), dropSub(billing(), user.uid)]);
+  const failed = results.find(r => r.status === 'rejected');
+  if (failed) throw failed.reason;
+});
+
+// 앱이 올린 구매를 구글 플레이에 확인해요
+exports.claimSub = region.firestore.document('subClaims/{uid}')
+  .onWrite((change, context) => handleClaim(billing(), context.params.uid, change.after.exists ? change.after.data() : null));
+
+// 매시간 끝날 때가 된 구독과 하루 넘게 안 본 구독을 다시 확인해요
+exports.refreshSubs = region.runWith({ timeoutSeconds: 300, maxInstances: 1 })
+  .pubsub.schedule('25 * * * *').timeZone('Asia/Seoul').onRun(() => refreshSubs(billing()));
 
 // 아침 6시부터 밤 11시까지 매시 정각(한국 시간): 그 시간을 고른 팀장에게 답장 마감 전·모이는 날 전 알림
 exports.dailyNotices = region.runWith({ timeoutSeconds: 300, memory: '512MB', maxInstances: 1 })

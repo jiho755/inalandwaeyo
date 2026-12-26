@@ -584,3 +584,95 @@ describe('pushTokens', () => {
     await assertSucceeds(deleteDoc(ref(owner)));
   });
 });
+
+/* ---------- 대타 요청 끄기 (swap) ---------- */
+describe('polls: swap', () => {
+  const off = () => seedPoll({ swap: false });
+  test('팀장은 swap 이 있는 링크를 만들고 고칠 수 있고, bool 이 아니면 거절', async () => {
+    await assertSucceeds(setDoc(pollRef(owner), pollDoc({ swap: false })));
+    await assertSucceeds(setDoc(pollRef(owner), pollDoc({ swap: true })));
+    await assertSucceeds(setDoc(pollRef(owner), pollDoc()));
+    await assertFails(setDoc(pollRef(owner), pollDoc({ swap: 'no' })));
+    await assertFails(setDoc(pollRef(owner), pollDoc({ swap: null })));
+  });
+  test('swap 이 없거나 true 면 요청할 수 있다', async () => {
+    await assertSucceeds(create(anon));
+    await seedPoll({ swap: true });
+    await assertSucceeds(create(anon, { sid: swapId(D1, 'm2', SND), req: { role: SND, from: 'm2', fromName: '지영' } }));
+  });
+  test('swap 이 false 면 새 요청은 거절', async () => {
+    await off();
+    await assertFails(create(anon));
+    await assertFails(create(anon, { reason: '가족 행사' }));
+  });
+  test('swap 이 false 면 끝난 요청을 다시 열 수 없다', async () => {
+    await off();
+    for (const over of [{ status: 'cancelled' }, { ...PENDING, status: 'done' }, { expiresAt: expired() }]) {
+      await seedSwap(over);
+      await assertFails(create(anon, { key: KEY2 }));
+    }
+  });
+  test('swap 이 false 여도 이미 있는 요청은 수락·승인·거절·닫기·취소가 된다', async () => {
+    await off();
+    await seedSwap();
+    await assertSucceeds(accept(anon));
+    await assertSucceeds(decide(owner, 'open'));
+    await assertSucceeds(decide(owner, 'cancelled'));
+    await seedSwap();
+    await assertSucceeds(cancel(anon));
+    await seedSwap(PENDING);
+    await assertSucceeds(updateDoc(swapRef(owner), { status: 'done', decidedAt: serverTimestamp() }));
+  });
+});
+
+/* ---------- 구독 ---------- */
+describe('subs, subClaims, subTokens', () => {
+  const password = () => env.authenticatedContext(OWNER, { firebase: { sign_in_provider: 'password' } }).firestore();
+  const sub = () => ({ plan: 'monthly', state: 'active', until: Timestamp.fromMillis(dayUtc(D1)), renews: true, trial: false, checkedAt: serverTimestamp(), claimAt: null, error: null });
+  const claim = (over = {}) => ({ token: 't'.repeat(100), at: serverTimestamp(), ...over });
+  const subRef = db => doc(db, 'subs', OWNER);
+  const claimRef = db => doc(db, 'subClaims', OWNER);
+
+  test('subs 는 팀장 본인만 읽는다', async () => {
+    await assertSucceeds(getDoc(subRef(owner)));   // 아직 없어도 읽기는 돼요
+    await seed(db => setDoc(subRef(db), sub()));
+    await assertSucceeds(getDoc(subRef(owner)));
+    for (const db of [other, anon, password()]) await assertFails(getDoc(subRef(db)));
+    await assertFails(getDocs(collection(owner, 'subs')));
+  });
+  test('subs 는 아무도 쓰거나 지우지 못한다', async () => {
+    await assertFails(setDoc(subRef(owner), sub()));
+    await seed(db => setDoc(subRef(db), sub()));
+    await assertFails(updateDoc(subRef(owner), { until: Timestamp.fromMillis(dayUtc(D2)) }));
+    await assertFails(deleteDoc(subRef(owner)));
+  });
+  test('subClaims 는 팀장 본인이 만들고 다시 쓸 수 있다 (토큰 20~2000자)', async () => {
+    await assertSucceeds(setDoc(claimRef(owner), claim({ token: 't'.repeat(20) })));
+    await assertSucceeds(setDoc(claimRef(owner), claim({ token: 't'.repeat(2000) })));
+  });
+  test('subClaims 의 모양이 틀리면 거절', async () => {
+    for (const bad of [claim({ token: 't'.repeat(19) }), claim({ token: 't'.repeat(2001) }), claim({ token: 123 }),
+      claim({ at: Timestamp.fromMillis(Date.now() - 60000) }), claim({ extra: 1 }), { token: 't'.repeat(100) }, { at: serverTimestamp() }]) {
+      await assertFails(setDoc(claimRef(owner), bad));
+    }
+  });
+  test('subClaims 는 남이 쓸 수 없고, 아무도 읽거나 지우지 못한다', async () => {
+    for (const db of [other, anon, password()]) await assertFails(setDoc(claimRef(db), claim()));
+    await assertSucceeds(setDoc(claimRef(owner), claim()));
+    for (const db of [owner, other, anon]) {
+      await assertFails(getDoc(claimRef(db)));
+      await assertFails(deleteDoc(claimRef(db)));
+    }
+    await assertFails(getDocs(collection(owner, 'subClaims')));
+  });
+  test('subTokens 는 모두 거절', async () => {
+    const ref = db => doc(db, 'subTokens', 'a'.repeat(64));
+    await seed(db => setDoc(ref(db), { uid: OWNER, token: 't'.repeat(100), at: serverTimestamp() }));
+    for (const db of [owner, anon]) {
+      await assertFails(getDoc(ref(db)));
+      await assertFails(setDoc(ref(db), { uid: OWNER }));
+      await assertFails(deleteDoc(ref(db)));
+      await assertFails(getDocs(query(collection(db, 'subTokens'), where('uid', '==', OWNER))));
+    }
+  });
+});
