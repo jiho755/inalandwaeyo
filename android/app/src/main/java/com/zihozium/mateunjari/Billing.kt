@@ -1,7 +1,6 @@
 package com.zihozium.mateunjari
 
 import android.app.Activity
-import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.android.billingclient.api.BillingClient
@@ -17,7 +16,6 @@ import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
-import java.security.MessageDigest
 
 /** Play 없이 시험할 수 있는 판단들. */
 object BillingRules {
@@ -29,15 +27,6 @@ object BillingRules {
 
     /** offerId 가 null 이면 기본 요금제예요. */
     data class Offer(val basePlanId: String, val offerId: String?, val token: String, val phases: List<Phase>)
-
-    /** 가진 구독. plan 은 이 기기에서 산 것만 알 수 있어요 (Play 는 요금제를 알려 주지 않아요). */
-    data class Owned(val token: String, val pending: Boolean, val plan: String?)
-
-    sealed class Action {
-        object New : Action()
-        data class Change(val oldToken: String) : Action()
-        object AlreadyOwned : Action()
-    }
 
     /** Play 는 받을 수 있는 혜택만 돌려줘요. 무료 체험이 있으면 그것, 없으면 기본 요금제. */
     fun chooseOffer(offers: List<Offer>, plan: String): Offer? {
@@ -52,13 +41,6 @@ object BillingRules {
         val paid = offer.phases.lastOrNull { it.micros > 0 } ?: return@mapNotNull null
         val free = offer.phases.firstOrNull { it.micros == 0L }
         BillingPlan(plan, paid.price, paid.micros, paid.currency, free?.period)
-    }
-
-    fun decide(owned: Owned?, plan: String): Action = when {
-        owned == null -> Action.New
-        // 결제를 기다리는 구독은 바꿀 수 없어요
-        owned.pending || owned.plan == plan -> Action.AlreadyOwned
-        else -> Action.Change(owned.token)
     }
 
     /** 성공이면 null. */
@@ -119,33 +101,13 @@ class Billing(private val activity: Activity) : PurchasesUpdatedListener {
         val c = connect()
         val details = product(c)
         val offer = BillingRules.chooseOffer(offers(details), plan) ?: throw Failed("no-product")
-        val before = owned(c).firstOrNull { state(it) != null }
-        val action = BillingRules.decide(
-            before?.let { BillingRules.Owned(it.purchaseToken, state(it) == "pending", knownPlan(it.purchaseToken)) },
-            plan
-        )
-        if (action == BillingRules.Action.AlreadyOwned) throw Failed("already-owned")
+        // 이미 이 구글 계정에 구독이 있으면 결제 창을 띄우지 않아요. 두 번 결제되지 않게, 웹이 purchases 로 찾아서 켜요
+        if (owned(c).any { state(it) != null }) throw Failed("already-owned")
 
         val item = BillingFlowParams.ProductDetailsParams.newBuilder()
             .setProductDetails(details)
             .setOfferToken(offer.token)
         val flow = BillingFlowParams.newBuilder().setObfuscatedAccountId(account)
-        if (action is BillingRules.Action.Change) {
-            // 같은 상품 안에서 요금제를 바꿀 때 Play 는 WITH_TIME_PRORATION 을 받지 않아요.
-            // CHARGE_FULL_PRICE 는 새 요금을 바로 받고 남은 기간을 더해 줘요
-            item.setSubscriptionProductReplacementParams(
-                BillingFlowParams.ProductDetailsParams.SubscriptionProductReplacementParams.newBuilder()
-                    .setOldProductId(BillingRules.PRODUCT)
-                    .setReplacementMode(
-                        BillingFlowParams.ProductDetailsParams.SubscriptionProductReplacementParams
-                            .ReplacementMode.CHARGE_FULL_PRICE
-                    )
-                    .build()
-            )
-            flow.setSubscriptionUpdateParams(
-                BillingFlowParams.SubscriptionUpdateParams.newBuilder().setOldPurchaseToken(action.oldToken).build()
-            )
-        }
         flow.setProductDetailsParamsList(listOf(item.build()))
 
         if (closed || activity.isFinishing) throw Failed("error")
@@ -158,14 +120,9 @@ class Billing(private val activity: Activity) : PurchasesUpdatedListener {
 
         if (update != null) check(update.result)
         val bought = update?.purchases?.firstOrNull { BillingRules.PRODUCT in it.products }
-            ?: owned(c).firstOrNull { state(it) != null && it.purchaseToken != before?.purchaseToken }
+            ?: owned(c).firstOrNull { state(it) != null }
             ?: throw Failed(if (update == null) "cancelled" else "error")
-        // 요금제 바꾸기의 결제가 아직이면 예전 토큰이 그대로 살아 있어요
-        if (bought.pendingPurchaseUpdate?.products?.contains(BillingRules.PRODUCT) == true) {
-            return BridgeMessage.buyReply(id, bought.purchaseToken, "pending")
-        }
         val state = state(bought) ?: throw Failed("error")
-        remember(bought.purchaseToken, plan)
         return BridgeMessage.buyReply(id, bought.purchaseToken, state)
     }
 
@@ -285,19 +242,6 @@ class Billing(private val activity: Activity) : PurchasesUpdatedListener {
         Purchase.PurchaseState.PENDING -> "pending"
         else -> null
     }
-
-    // 산 요금제를 기억해 둬요. 토큰은 해시로만 남겨요
-    private fun prefs() = activity.getSharedPreferences("billing", Context.MODE_PRIVATE)
-
-    private fun hash(token: String): String =
-        MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") { "%02x".format(it) }
-
-    private fun remember(token: String, plan: String) {
-        prefs().edit().putString("token", hash(token)).putString("plan", plan).apply()
-    }
-
-    private fun knownPlan(token: String): String? =
-        if (prefs().getString("token", null) == hash(token)) prefs().getString("plan", null) else null
 
     private companion object {
         const val TIMEOUT_MS = 15_000L

@@ -1,9 +1,7 @@
 package com.zihozium.mateunjari
 
 import com.android.billingclient.api.BillingClient.BillingResponseCode
-import com.zihozium.mateunjari.BillingRules.Action
 import com.zihozium.mateunjari.BillingRules.Offer
-import com.zihozium.mateunjari.BillingRules.Owned
 import com.zihozium.mateunjari.BillingRules.Phase
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -38,15 +36,6 @@ class BillingTest {
             BillingRules.plans(offers)
         )
         assertTrue(BillingRules.plans(emptyList()).isEmpty())
-    }
-
-    @Test fun decidesWhatBuyDoes() {
-        assertEquals(Action.New, BillingRules.decide(null, "monthly"))
-        assertEquals(Action.AlreadyOwned, BillingRules.decide(Owned("t", false, "monthly"), "monthly"))
-        assertEquals(Action.Change("t"), BillingRules.decide(Owned("t", false, "monthly"), "yearly"))
-        // 다른 기기에서 샀으면 요금제를 몰라서 Play 에 맡겨요
-        assertEquals(Action.Change("t"), BillingRules.decide(Owned("t", false, null), "monthly"))
-        assertEquals(Action.AlreadyOwned, BillingRules.decide(Owned("t", true, null), "yearly"))
     }
 
     @Test fun mapsResponseCodes() {
