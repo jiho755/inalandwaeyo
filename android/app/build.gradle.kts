@@ -107,6 +107,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation(platform("com.google.firebase:firebase-bom:33.16.0"))
     implementation("com.google.firebase:firebase-messaging")
+    // 구독 결제용. 아직 화면에서는 쓰지 않아요. Play Console은 이 라이브러리가 든 파일이 올라와 있어야 구독 상품을 만들게 해 줘요
+    implementation("com.android.billingclient:billing:9.1.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
