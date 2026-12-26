@@ -1,0 +1,35 @@
+name: 플레이 연결 준비
+
+# 구독을 확인하는 데 쓰는 서버 계정과 API를 봐요
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/play-setup.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  setup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Google Cloud 로그인 (키 없이)
+        uses: google-github-actions/auth@v2.1.10
+        with:
+          workload_identity_provider: projects/544560953810/locations/global/workloadIdentityPools/github/providers/github-provider
+          service_account: github-deploy@service-rota-f45ef.iam.gserviceaccount.com
+          create_credentials_file: true
+          export_environment_variables: true
+
+      - name: 준비
+        run: |
+          set -uo pipefail
+          P=service-rota-f45ef
+          echo "RESULT functions:"; gcloud functions list --project $P --format='value(name,serviceConfig.serviceAccountEmail,serviceAccountEmail,runtime,environment)' 2>&1 | sed 's/^/RESULT  /'
+          gcloud services enable androidpublisher.googleapis.com --project $P 2>&1 | sed 's/^/RESULT enable /'; echo "RESULT enable exit ${PIPESTATUS[0]}"
+          gcloud services list --enabled --project $P --filter=androidpublisher --format='value(config.name)' 2>&1 | sed 's/^/RESULT enabled /'
