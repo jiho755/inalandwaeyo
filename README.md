@@ -36,6 +36,7 @@ functions/          Cloud Functions: 팀장 폰 알림. 답이 오면(notify.js)
 - 지운 팀원은 `gone`에 이름이 남아서 지난 달 기록에 그대로 보여요. 임시 멤버는 `temps`에 한 달 단위로 들어가요.
 - 예전 자료(팀 하나)는 열 때 팀 하나로 옮겨져요. 옮기기 전 자료는 이 폰에 `rota.backup.premigration`으로 한 번 남아요.
 - 보고 있는 팀과 달은 이 폰에만 저장돼요(`rota.dev.v1`), 클라우드에는 안 올라가요.
+- '날짜별로 못 하는 팀원'을 어디까지 봤는지도 이 폰에만 저장돼요(`rota.offseen.v1`). 빨간 점은 폰마다 따로 사라져요.
 
 ## Firebase 설정 (처음 한 번)
 
@@ -95,6 +96,7 @@ node tests/teams3.test.mjs          # 임시 멤버, 두 기기 충돌(v2), 360p
 node tests/offtab.test.mjs         # 일정 취합 탭: 링크로만 받기, 재촉 문구, 직접 고치기
 node tests/sheets.test.mjs         # 아래에서 올라오는 시트(날짜 상세·모이는 날·직접 고치기·설정)와 움직임
 node tests/offsheet.test.mjs       # 날짜별로 못 하는 팀원 시트: 끌어서 펼치기·닫기, 공유한 뒤 수정하면 안내 숨기기
+node tests/off-seen.test.mjs       # 날짜별로 못 하는 팀원의 빨간 점: 열어 보면 사라지고, 못 하는 날이 새로 생기면 다시
 node tests/fixes-1225.test.mjs     # 배정표 아래쪽 배치, 모이는 요일 기본값, 초기화 버튼, 뱃지, 팀 추가, 비밀번호 화면
 node tests/choice-splash.test.mjs  # 어느 자료를 쓸까요(고르고 확인·초기화), 로딩 화면, 테마 색상, 링크 칸 자리
 node tests/teamscreen-share.test.mjs # 팀 추가 화면, 역할, 모든 날에 적용, 링크 창/줄, 배정결과 공유

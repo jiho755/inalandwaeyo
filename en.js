@@ -123,6 +123,7 @@ window.ROTA_EN = {
   "배정표에 들어 있어요": "On the schedule",
   "못 하는 사람이 없어요": "Nobody is off",
   "날짜별로 못 하는 팀원": "Who can't make it, by date",
+  "새 답이 있어요": "New answers",
   "설정": "Settings",
   "시스템 설정 따르기": "Follow system",
   "라이트": "Light",

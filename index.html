@@ -1046,6 +1046,23 @@ function countsFor(st, month) {
 }
 const isOff = (st, id, date) => (st.off[id] || []).includes(date);
 const offCount = (st, id, month) => monthDates(st, month).filter(d => isOff(st, id, d)).length;
+// '날짜별로 못 하는 팀원'에서 이미 본 답 (팀·달마다 '팀원 id:날짜'). 보기만 해도 저장본이 달라지지 않게 이 폰에만 적어요
+const OFFSEEN_KEY = 'rota.offseen.v1', OFFSEEN_MAX = 60;
+let offSeen = (() => { try { const o = JSON.parse(localStorage.getItem(OFFSEEN_KEY) || 'null'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } })();
+const offPairs = st => { const ds = monthDates(st, st.month); return st.members.flatMap(m => ds.filter(d => isOff(st, m.id, d)).map(d => m.id + ':' + d)); };
+function putOffSeen(k, list) {
+  if ((Array.isArray(offSeen[k]) ? offSeen[k] : []).join() === list.join()) return;
+  delete offSeen[k]; if (list.length) offSeen[k] = list;
+  Object.keys(offSeen).slice(0, -OFFSEEN_MAX).forEach(x => { delete offSeen[x]; });
+  try { localStorage.setItem(OFFSEEN_KEY, JSON.stringify(offSeen)); } catch (e) { /* ignore */ }
+}
+const markOffSeen = st => putOffSeen(st.id + '|' + st.month, offPairs(st));
+// 아직 안 본 '못 하는 날'이 있는지. 없어진 답은 본 목록에서도 빼서, 나중에 다시 못 한다고 하면 또 알려요
+function offFresh(st) {
+  const k = st.id + '|' + st.month, now = offPairs(st), seen = (Array.isArray(offSeen[k]) ? offSeen[k] : []).filter(x => now.includes(x));
+  putOffSeen(k, seen);
+  return now.some(x => !seen.includes(x));
+}
 const isAnswered = (st, id, month) => (st.answered[month] || []).includes(id) || (st.off[id] || []).some(d => monthOf(d) === month);
 function markAnswered(s, id) { const k = s.month; if (!(s.answered[k] || []).includes(id)) s.answered[k] = (s.answered[k] || []).concat(id); }
 
@@ -2255,10 +2272,10 @@ function viewOff() {
   // '직접 고치기'가 열려 있으면 안내는 그 안에 보여요
   if (!sheetOn('hand')) root.append(...offNote('margin:8px 0 0'));
 
-  // 날짜별로 못 하는 팀원, 직접 고치기: 누르면 아래에서 올라와요. 안 되는 팀원이 있으면 줄 오른쪽 위에 빨간 점
+  // 날짜별로 못 하는 팀원, 직접 고치기: 누르면 아래에서 올라와요. 아직 안 본 답이 있으면 줄 오른쪽 위에 빨간 점
   const ansN = st.members.filter(m => isAnswered(st, m.id, st.month)).length, offN = st.members.filter(m => offCount(st, m.id, st.month)).length;
   root.append(h('section', { class: 'sec', style: 'margin-top:calc(1.75rem + 6px)' }, h('h2', { text: T('받은 답 확인') }), h('div', { class: 'slist offlist' },
-    dates.length ? srow(T('날짜별로 못 하는 팀원'), offN ? ppl(offN) : T('없음'), { fk: 'offdays', pop: true, dot: offN > 0, onclick: openOffDays }) : null,
+    dates.length ? srow(T('날짜별로 못 하는 팀원'), offN ? ppl(offN) : T('없음'), { fk: 'offdays', pop: true, dot: offFresh(st), onclick: openOffDays }) : null,
     srow(T('팀장이 직접 고치기'), T('{n}/{total}명 답함', { n: ansN, total: st.members.length }), { fk: 'hand', pop: true, onclick: openHand }))));
   return root;
 }
@@ -2291,7 +2308,7 @@ function handBody() {
     dates.length ? grid : null, ...offNote('margin:8px 0 0'),
     h('button', { class: 'btn ghost wide', style: 'margin-top:8px', text: T('{name}님은 다 돼요', { name: sel.name }), fk: 'allok', onclick: () => allOk(sel) }));
 }
-function openOffDays() { openSheet({ key: 'offdays', title: () => T('날짜별로 못 하는 팀원'), body: offDaysBody, max: 0.5, fixed: true }); }
+function openOffDays() { openSheet({ key: 'offdays', title: () => T('날짜별로 못 하는 팀원'), body: offDaysBody, max: 0.5, fixed: true, onClose: render }); }
 function offDaysBody() {
   const st = state, dates = monthDates(st, st.month);
   if (ui.tab !== 'off' || !dates.length) return null;
@@ -2306,6 +2323,7 @@ function offDaysBody() {
     box.append(h('div', { class: 'sumrow' }, h('div', { class: 'd' }, dateEl(d)),
       out.length ? names : h('div', { class: 'w none', text: T('못 하는 사람이 없어요') })));
   });
+  markOffSeen(st);   // 열어 봤으니 빨간 점을 지워요 (열어 둔 사이에 온 답도)
   return box;
 }
 
@@ -2371,7 +2389,7 @@ function setNotify(k, v) { commitRoot(r => { const n = cleanNotify(Object.assign
 const settingsGroup = (title, rows) => h('section', { class: 'sec' }, h('h2', { text: title }), h('div', { class: 'slist' }, ...rows));
 function srow(label, value, o) {
   o = o || {};
-  const kids = [h('span', { class: 'sl', text: label }), value ? h('span', { class: 'sv' + (o.attn ? ' attn' : ''), id: o.vid }, value) : null, o.chev ? icon('right', 'sm') : null];
+  const kids = [h('span', { class: 'sl', text: label }), value ? h('span', { class: 'sv' + (o.attn ? ' attn' : ''), id: o.vid }, value) : null, o.dot ? h('span', { class: 'sr', text: T('새 답이 있어요') }) : null, o.chev ? icon('right', 'sm') : null];
   if (o.href) return h('a', { class: 'srow', href: o.href, fk: o.fk, onclick: o.onclick }, ...kids);
   if (o.onclick) return h('button', { type: 'button', class: 'srow' + (o.danger ? ' danger' : '') + (o.dot ? ' rdot' : ''), fk: o.fk, disabled: o.disabled ? true : null, 'aria-haspopup': o.pop ? 'dialog' : null, onclick: o.onclick }, ...kids);
   return h('div', { class: 'srow' + (o.danger ? ' danger' : ''), fk: o.fk }, ...kids);
@@ -3856,7 +3874,7 @@ function wipeLocal(allBackups) {
   const oldUid = meta.uid;
   setRoot(applyDev(blankRoot())); meta = { base: hash(serRoot()) }; lastHash = meta.base;
   try {
-    [KEY, DEV_KEY, PRE_KEY, META_KEY].forEach(k => localStorage.removeItem(k));
+    [KEY, DEV_KEY, PRE_KEY, META_KEY, OFFSEEN_KEY].forEach(k => localStorage.removeItem(k)); offSeen = {};
     Object.keys(localStorage).forEach(k => { if (k.startsWith('rota.backup.') && (allBackups || k === 'rota.backup.local' || (oldUid && k === 'rota.backup.' + oldUid))) localStorage.removeItem(k); });
   } catch (e) { /* ignore */ }
   writeMeta(); save();
