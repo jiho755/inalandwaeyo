@@ -76,6 +76,28 @@ for (const [w, scheme, font, lang] of [[390, 'light', 'm', 'ko'], [360, 'dark', 
   store.putSub('u1', { until: NOW - 3600e3 }); await sleep(200); ok(await x.ev(() => window.__rota.isPlus()), 'renewal being checked: stays on for a few hours'); store.putSub('u1', { until: NOW - 7 * 3600e3 }); await sleep(200); ok(!(await x.ev(() => window.__rota.isPlus())), 'but not longer');
   ok(!x.p.errs.length && !store.violations.length, 'no errors', [x.p.errs, store.violations]);
 }
+/* ===== 3-1. Play 스토어에서 해지하고 돌아오면 바로 바뀌어요 ===== */
+{
+  const store = makeStore(), T0 = 'tok_' + 'a'.repeat(30); let play = { until: NOW + 20 * DAY }, asks = 0, slow = 50;
+  store.docs.set('subClaims/u1', { data: { token: T0, at: { $ts: NOW - DAY } }, version: 1 });
+  store.putSub('u1', { until: NOW + 20 * DAY, claimAt: NOW - DAY });
+  store.onClaim = (uid, c) => { asks++; setTimeout(() => store.putSub(uid, { ...play, claimAt: c.at.$ts }), slow); };
+  const x = await dev({ store, nx: { billingInfo: { ok: true, plans: PLANS(null) }, purchases: { ok: true, purchases: [] } } });
+  ok(await until(() => asks === 1), 'opening the app asks the server once', asks); ok(store.get('subClaims/u1').token === T0, 'the token stays the same');
+  await x.nav(3); await until(() => x.ev(() => !window.__rota.plus.asking)); await x.fk('s-plus').click(); await sleep(400); ok(asks === 1, 'opening the screen right after does not ask again', asks);
+  ok((await x.sheet()).includes('이용 중 · 다음 결제 1월 6일'), 'still on', await x.sheet());
+  play = { state: 'canceled', until: NOW + 20 * DAY, renews: false }; slow = 700;
+  await x.ev(() => { document.addEventListener('click', e => { if (e.target.closest('[data-fk=plusmanage]')) e.preventDefault(); }); }); await x.fk('plusmanage').click(); ok(await x.ev(() => window.__rota.plus.away), 'going to Play');
+  await x.ev(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  ok(await until(async () => (await x.sheet()).includes('구독 상태를 확인하고 있어요…')), 'back from Play: says it is checking');
+  ok(await until(async () => (await x.sheet()).includes('해지함 · 1월 6일까지')) && asks === 2, 'then shows the cancellation', [asks, await x.sheet()]);
+  await closeSheet(x.p); ok((await x.fk('s-plus').innerText()).includes('해지함 · 1월 6일까지'), 'settings row too');
+  await x.ev(() => { document.dispatchEvent(new Event('visibilitychange')); }); await sleep(300); ok(asks === 2, 'just switching apps does not ask every time', asks);
+  await x.ev(() => { window.__rota.plus.asked -= 11 * 60e3; }); play = { state: 'expired', until: NOW - 1000, renews: false }; await x.ev(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  ok(await until(async () => (await x.fk('s-plus').innerText()).includes('무료 이용 중')) && asks === 3, 'coming back later finds that it ended', asks);
+  await x.ev(() => { window.__rota.plus.asked = 0; }); await x.fk('s-plus').click(); await sleep(300); ok(asks === 3, 'nothing to ask once it has ended', asks);
+  ok(!x.p.errs.length && !store.violations.length, 'no errors', [x.p.errs, store.violations]); await x.d.ctx.close();
+}
 /* ===== 4. 실패와 복원 ===== */
 {
   const store = makeStore(), x = await dev({ store, nx: { billingInfo: { ok: true, plans: PLANS('P1M') }, purchases: { ok: true, purchases: [] } } }); await createTeam(x.p, { name: '미디어팀', roles: ['방송'], members: NAMES }); await until(() => x.ev(() => window.__rota.plus.store)); await x.nav(3); await x.fk('s-plus').click(); await x.p.waitForSelector('[data-fk=plusbuy]');

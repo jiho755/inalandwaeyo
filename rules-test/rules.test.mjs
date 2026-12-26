@@ -650,6 +650,12 @@ describe('subs, subClaims, subTokens', () => {
     await assertSucceeds(setDoc(claimRef(owner), claim({ token: 't'.repeat(20) })));
     await assertSucceeds(setDoc(claimRef(owner), claim({ token: 't'.repeat(2000) })));
   });
+  test('이미 적은 subClaims 는 시각만 새로 적을 수 있다 (구독 다시 확인)', async () => {
+    await assertFails(updateDoc(claimRef(owner), { at: serverTimestamp() }));   // 산 적이 없으면 안 돼요
+    await assertSucceeds(setDoc(claimRef(owner), claim()));
+    await assertSucceeds(updateDoc(claimRef(owner), { at: serverTimestamp() }));
+    for (const db of [other, anon]) await assertFails(updateDoc(claimRef(db), { at: serverTimestamp() }));
+  });
   test('subClaims 의 모양이 틀리면 거절', async () => {
     for (const bad of [claim({ token: 't'.repeat(19) }), claim({ token: 't'.repeat(2001) }), claim({ token: 123 }),
       claim({ at: Timestamp.fromMillis(Date.now() - 60000) }), claim({ extra: 1 }), { token: 't'.repeat(100) }, { at: serverTimestamp() }]) {

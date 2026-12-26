@@ -2684,6 +2684,8 @@ const backend = (() => {
     leaderDelete(uid) { init(); return run(F.deleteDoc(F.doc(db, 'leaders', uid))); },
     // 구독: 산 것(토큰)을 적으면 서버가 Google에 확인하고 subs/{uid}에 결과를 적어요
     subClaim(uid, token) { init(); return run(F.setDoc(F.doc(db, 'subClaims', uid), { token, at: F.serverTimestamp() })); },
+    // 시각만 다시 적으면 서버가 같은 구독을 Google에 다시 물어봐요
+    subRefresh(uid) { init(); return run(F.updateDoc(F.doc(db, 'subClaims', uid), { at: F.serverTimestamp() })); },
     subWatch(uid, cb, onErr) {
       init(); const ms = t => (t && t.toMillis ? t.toMillis() : 0);
       return F.onSnapshot(F.doc(db, 'subs', uid), s => { const d = s.exists() ? s.data() : null; cb(d && { plan: d.plan || null, state: String(d.state || 'none'), until: ms(d.until), renews: d.renews === true, trial: d.trial === true, claimAt: ms(d.claimAt), error: d.error || null }); }, e => onErr(norm(e)));
@@ -2811,7 +2813,7 @@ const PLUS_KEY = 'rota.plus.v1', PLUS_SLACK = 6 * 3600e3, PLUS_PKG = 'com.zihozi
 const PLUS_MANAGE = 'https://play.google.com/store/account/subscriptions?sku=plus&package=' + PLUS_PKG, PLUS_APP = 'https://play.google.com/store/apps/details?id=' + PLUS_PKG;
 const plusSaved = (() => { try { const o = JSON.parse(localStorage.getItem(PLUS_KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } })();
 // store: 이 앱에서 구독 상품이 보이는지, doc: 서버가 적은 구독, loaded: 이번에 서버에서 받았는지, wait: 서버 답을 기다리는 곳들
-const plus = { live: PLUS_LIVE, store: plusSaved.store === true, uid: plusSaved.uid || null, doc: plusSaved.doc || null, loaded: false, off: null, plans: null, err: '', pick: 'monthly', busy: '', note: '', attn: false, why: '', then: null, wait: [], was: null };
+const plus = { live: PLUS_LIVE, store: plusSaved.store === true, uid: plusSaved.uid || null, doc: plusSaved.doc || null, loaded: false, off: null, plans: null, err: '', pick: 'monthly', busy: '', note: '', attn: false, why: '', then: null, wait: [], was: null, asked: 0, asking: false, away: false };
 const plusKeep = () => { try { localStorage.setItem(PLUS_KEY, JSON.stringify({ store: plus.store, uid: plus.uid, doc: plus.doc })); } catch (e) { /* ignore */ } };
 const plusGate = () => plus.live || plus.store;
 function isPlus() {   // 자동으로 이어지는 구독은 새 기간을 확인하는 동안 끊기지 않게 조금 기다려 줘요
@@ -2828,11 +2830,25 @@ function plusPaint() { plusApply(); if (sheetOn('plus')) paintSheet(); bgRender(
 function plusStart(user) {
   if (plus.off) { plus.off(); plus.off = null; }
   if (plus.uid !== (user ? user.uid : null)) { plus.doc = null; plus.uid = user ? user.uid : null; }
-  plus.loaded = false; plus.busy = ''; plus.note = ''; plusKeep();
+  plus.loaded = false; plus.busy = ''; plus.note = ''; plus.asked = 0; plus.asking = plus.away = false; plusKeep();
   if (!user) { plus.then = null; return; }
-  plus.off = backend.subWatch(user.uid, d => { plus.doc = d; plus.loaded = true; plusKeep(); plus.wait.splice(0).forEach(f => f()); plusPaint(); }, () => { plus.loaded = true; plus.wait.splice(0).forEach(f => f()); });
+  plus.off = backend.subWatch(user.uid, d => { const first = !plus.loaded; plus.doc = d; plus.loaded = true; plusKeep(); plus.wait.splice(0).forEach(f => f()); plusPaint(); if (first) plusAsk(0); }, () => { plus.loaded = true; plus.wait.splice(0).forEach(f => f()); });
   if (native) setTimeout(plusStoreCheck, 1500);
 }
+// 해지, 다시 구독, 환불은 Play 스토어에서 일어나서 앱이 몰라요. 앱을 열 때, 플러스 화면을 열 때, Play에서 돌아왔을 때 서버가 다시 확인하게 해요
+async function plusAsk(gap) {
+  const d = plus.doc, uid = plus.uid;
+  if (!sync.user || !plus.loaded || plus.busy || plus.asking || navigator.onLine === false || !d || !['active', 'grace', 'canceled', 'hold', 'paused', 'pending'].includes(d.state) || Date.now() - plus.asked < gap) return;
+  const before = d.claimAt || 0, end = Date.now() + 20000;
+  plus.asked = Date.now(); plus.asking = true; if (sheetOn('plus')) paintSheet();
+  try {
+    await backend.subRefresh(uid);
+    while (Date.now() < end && plus.uid === uid && !(plus.doc && (plus.doc.claimAt || 0) > before)) await new Promise(ok => { plus.wait.push(ok); setTimeout(ok, 1000); });
+  } catch (e) { /* 매시간 서버가 다시 봐요 */ }
+  if (plus.uid !== uid) return;
+  plus.asking = false; if (sheetOn('plus')) paintSheet();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { const gap = plus.away ? 0 : 10 * 60e3; plus.away = false; plusAsk(gap); } });
 // 구독 상품이 보이는 앱인지 보고, 이 폰의 스토어 계정에 있는 구독을 서버에 다시 알려요 (폰을 바꿨거나 확인이 끊겼을 때)
 async function plusStoreCheck() {
   if (!await plusLoad(true) || !sync.user || isPlus()) return;
@@ -2906,6 +2922,7 @@ function openPlus(why, then) {
   plus.why = why || ''; plus.then = then || null; if (!plus.busy) plusSay('');
   openSheet({ key: 'plus', title: () => T('플러스'), body: plusBody, max: 0.94, onClose: () => { if (!plus.busy) plus.then = null; render(); } });
   if (native && !plus.plans) plusLoad();
+  plusAsk(10000);
 }
 const plusDay = ms => { const d = new Date(ms); return labelD(ymd(d.getFullYear(), d.getMonth() + 1, d.getDate())); };
 function plusStatus() {
@@ -2923,7 +2940,9 @@ function plusBody() {
     .map(([i, t, d]) => h('li', {}, icon(i), h('div', {}, h('b', { text: t }), h('span', { text: d }))))));
   const note = plus.note ? h('p', { class: 'note' + (plus.attn ? ' attn' : ''), role: 'status', text: plus.note }) : null;
   const link = (t, href, fk) => h('a', { class: 'btn fill wide', href, fk, target: native ? null : '_blank', rel: 'noopener', text: t });
-  if (has) { body.append(h('p', { class: 'ps', text: plusStatus() }), link(T('Play 스토어에서 관리하기'), PLUS_MANAGE, 'plusmanage')); if (!plus.doc.renews) body.append(h('p', { class: 'hint', text: T('그 뒤에도 자료는 그대로 남아요.') })); return body; }
+  if (has) {
+    const manage = link(T('Play 스토어에서 관리하기'), PLUS_MANAGE, 'plusmanage'); manage.addEventListener('click', () => { plus.away = true; });
+    body.append(h('p', { class: 'ps', role: 'status', text: plus.asking ? T('구독 상태를 확인하고 있어요…') : plusStatus() }), manage); if (!plus.doc.renews) body.append(h('p', { class: 'hint', text: T('그 뒤에도 자료는 그대로 남아요.') })); return body; }
   if (!native) { body.append(h('p', { text: T('구독은 안드로이드 앱에서 할 수 있어요. 한 번 구독하면 여기서도 그대로 쓸 수 있어요.') })); if (plus.live) body.append(link(T('Play 스토어에서 앱 보기'), PLUS_APP, 'plusapp')); return body; }
   if (!sync.user) { body.append(h('p', { text: T('구독은 구글 계정에 저장돼요. 먼저 로그인해 주세요.') }), h('button', { class: 'btn fill wide', fk: 'pluslogin', text: T('구글로 로그인'), onclick: () => { const w = plus.why, f = plus.then; plus.then = null; closeSheet(true); go('settings'); startSignIn(() => needPlus(w, f || (() => {}))); } })); return body; }
   if (!plus.plans || plus.err) {

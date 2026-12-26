@@ -341,6 +341,16 @@ test('다시 되면 retry 는 지우고, claim 의 오류는 남겨요', async (
   assert.equal(f.sub('b').error, 'other-account');
 });
 
+test('같은 토큰으로 다시 물으면 Play에서 해지한 것이 바로 보여요', async () => {
+  const f = setup({ t1: api() });
+  await f.claim('u1', 't1');
+  assert.deepEqual([f.sub('u1').state, f.sub('u1').renews], ['active', true]);
+  f.answers.t1 = api({ state: 'CANCELED', renews: false });
+  f.clock += 60e3;
+  await f.claim('u1', 't1', f.clock);
+  assert.deepEqual([f.sub('u1').state, f.sub('u1').renews, f.sub('u1').claimAt.toMillis()], ['canceled', false, f.clock]);
+});
+
 test('살 때 구글에 묻지 못한 구매는 매시간 다시 물어서 켜요', async () => {
   const f = setup({ t1: 401 });
   f.docs.set('subClaims/u1', { token: 't1', at: ts(NOW) });

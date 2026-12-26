@@ -592,6 +592,7 @@ window.ROTA_EN = {
   "못 하는 날을 피해 한 달을 한 번에 채워요.": "Fills the month at once, skipping days people can't make.",
   "팀원이 링크로 대타를 구하고, 팀장은 승인만 해요.": "Members find a sub through the link. You just approve.",
   "Play 스토어에서 관리하기": "Manage in Play Store",
+  "구독 상태를 확인하고 있어요…": "Checking your subscription…",
   "그 뒤에도 자료는 그대로 남아요.": "Your data stays after that.",
   "구독은 안드로이드 앱에서 할 수 있어요. 한 번 구독하면 여기서도 그대로 쓸 수 있어요.": "You can subscribe in the Android app. Once you do, it works here too.",
   "Play 스토어에서 앱 보기": "See the app in Play Store",
