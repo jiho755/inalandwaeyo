@@ -168,7 +168,7 @@ export function makeStore() {
       const ex = docs.get(o.path);
       if (o.op === 'delete') { after.delete(o.path); continue; }
       if (o.op === 'update' && !ex) return { error: 'not-found' };
-      const data = o.op === 'update' ? { ...ex.data, ...resolve(o.data) } : resolve(o.data);
+      const data = o.op === 'update' || (o.op === 'merge' && ex) ? { ...ex.data, ...resolve(o.data) } : resolve(o.data);
       full.set(o, data); after.set(o.path, { data });
     }
     for (const o of ops) {

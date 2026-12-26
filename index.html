@@ -2692,7 +2692,7 @@ const backend = (() => {
     // 구독: 산 것(토큰)을 적으면 서버가 Google에 확인하고 subs/{uid}에 결과를 적어요
     subClaim(uid, token) { init(); return run(F.setDoc(F.doc(db, 'subClaims', uid), { token, at: F.serverTimestamp() })); },
     // 시각만 다시 적으면 서버가 같은 구독을 Google에 다시 물어봐요
-    subRefresh(uid) { init(); return run(F.updateDoc(F.doc(db, 'subClaims', uid), { at: F.serverTimestamp() })); },
+    subRefresh(uid) { init(); return run(F.setDoc(F.doc(db, 'subClaims', uid), { at: F.serverTimestamp() }, { merge: true })); },
     subWatch(uid, cb, onErr) {
       init(); const ms = t => (t && t.toMillis ? t.toMillis() : 0);
       return F.onSnapshot(F.doc(db, 'subs', uid), s => { const d = s.exists() ? s.data() : null; cb(d && { plan: d.plan || null, state: String(d.state || 'none'), until: ms(d.until), renews: d.renews === true, trial: d.trial === true, claimAt: ms(d.claimAt), error: d.error || null }); }, e => onErr(norm(e)));
