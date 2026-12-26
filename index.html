@@ -32,7 +32,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#5b2a4e">
 <script src="font.js" async></script>
-<link rel="preload" href="vendor/firebase-leader.js" as="script">
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <style>
 :root{
   color-scheme: light dark;
@@ -625,8 +625,7 @@ html.veil body > .app, html.veil #dlg, html.veil #sheet, html.veil #shdim, html.
 <div id="shdim" hidden></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle" hidden></div>
 <dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
-<script src="vendor/firebase-leader.js"></script>
-<script src="en.js"></script>
+<script>if (document.documentElement.lang === 'en') document.write('<script src="en.js"><\/script>');</script>
 <script>
 (() => {
 'use strict';
@@ -648,7 +647,8 @@ const deviceLang = () => /^en/i.test((navigator.languages && navigator.languages
 let LANG = prefs.lang || deviceLang();
 
 /* ---------- 말: 한국어 문장이 곧 열쇠예요. 영어 사전(en.js)에 없으면 한국어 그대로 보여요 ---------- */
-const EN = window.ROTA_EN || {};
+let EN = window.ROTA_EN || {};   // 영어 사전은 영어로 쓸 때만 받아요
+const loadEn = () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'en.js'; s.onload = () => { EN = window.ROTA_EN || {}; ok(); }; s.onerror = () => { s.remove(); no(); }; document.head.append(s); });
 const missingKeys = new Set();
 function T(ko, p) {
   let s = ko;
@@ -2456,7 +2456,10 @@ function applyPrefs() {
   if (native) native.call('theme', { mode: prefs.theme, bg: hexOf(getComputedStyle(document.body).backgroundColor) }, 3000).catch(() => { /* 예전 앱은 이 기능이 없어요 */ });
 }
 function setPref(k, v) { prefs[k] = v; writePrefs(); applyPrefs(); render(); }
-function setLang(l) { prefs.lang = l; writePrefs(); LANG = l; DOW = l === 'en' ? DOW_EN : DOW_KO; applyPrefs(); render(); }
+function setLang(l) {
+  if (l === 'en' && !window.ROTA_EN) return loadEn().then(() => setLang(l), () => toast(T('인터넷에 연결되어 있지 않아요.')));
+  prefs.lang = l; writePrefs(); LANG = l; DOW = l === 'en' ? DOW_EN : DOW_KO; applyPrefs(); render();
+}
 const appVersion = () => { const m = /MateunjariApp\/([\w.-]+)/.exec(navigator.userAgent || ''); return m ? m[1] : null; };
 const infoUrl = page => page + (isEn() ? '?lang=en' : '');
 const LOCK_SKIP_KEY = 'rota.lock.skip';
@@ -2589,11 +2592,19 @@ const openHashTab = () => {
 };
 window.addEventListener('hashchange', () => { const m = openHashTab(); if (m) window.__openTab(m[1], m[2], m[3], m[4]); });
 
+/* Firebase 묶음은 첫 화면을 그린 다음에 받아요. 먼저 받으면 그만큼 화면이 늦게 나와요. sdk 는 받았거나 못 받았을 때 끝나요 */
+let sdkBusy = !window.__FB_OVERRIDE && !window.FB;
+const sdk = !sdkBusy ? Promise.resolve() : new Promise(ok => {
+  let asked = false;
+  const get = () => { if (asked) return; asked = true; const s = document.createElement('script'); s.src = 'vendor/firebase-leader.js'; s.onload = s.onerror = () => { sdkBusy = false; ok(); }; document.head.append(s); };
+  if (document.readyState === 'complete') get(); else { window.addEventListener('load', () => setTimeout(get, 0), { once: true }); setTimeout(get, 3000); }
+});
 /* ---- backend: Firebase를 건드리는 곳은 여기뿐이에요 ---- */
 const backend = (() => {
   let F = null, auth = null, db = null, tried = false, failed = false;
   const init = () => {
     if (tried) return !failed;
+    if (sdkBusy) return false;   // 아직 받는 중
     tried = true;
     try {
       F = window.__FB_OVERRIDE || window.FB;
@@ -2632,7 +2643,7 @@ const backend = (() => {
   });
   const stale = () => Object.assign(new Error('stale'), { code: 'stale' });
   return {
-    get available() { return init(); },
+    get available() { return sdkBusy || init(); },
     onAuth(cb) {
       if (!init()) return () => {};
       return F.onAuthStateChanged(auth, u => cb(u ? { uid: u.uid, email: u.email || '', google: (u.providerData || []).some(p => p && p.providerId === 'google.com') } : null));
@@ -3462,6 +3473,7 @@ function showInAppHelp() {
 }
 async function startSignIn(after) {
   sync.note = '';
+  if (sdkBusy) await sdk;
   if (!backend.available) { sync.note = T('이 기기에서는 로그인을 쓸 수 없어요. 인터넷에 연결된 뒤 다시 열어 주세요.'); render(); return; }
   if (inAppBrowser()) { showInAppHelp(); return; }
   sync.after = after || null; sync.signingIn = true; render();
@@ -3502,7 +3514,8 @@ async function doLogout2() {
   sync.note = T('로그아웃했어요. 이 폰의 자료를 지웠어요.');
   render();
 }
-function startCloud() {
+async function startCloud() {
+  if (sdkBusy) { await sdk; bgRender(); }
   setTimeout(() => { if (!sync.known) { sync.known = true; bgRender(); } }, 4000);   // 확인이 늦어져도 4초 뒤에는 버튼을 보여 줘요
   backend.onAuth(u => { const first = !sync.known; sync.known = true; sync.user = u && u.google ? u : null; if (u && !u.google) backend.signOut().catch(() => {}); plusStart(sync.user); if (sync.user) { reconcile(); syncPush(); askPushPermission(); } else { sync.ready = false; sync.status = 'off'; bgRender(); } if (first && sync.user) bgRender(); });
 }
@@ -3518,7 +3531,7 @@ function rewatch() {   // 듣기를 새로 붙여요. 받아 둔 것은 그대�
   const p = state.polls[state.month];
   const got = p ? new Promise(ok => { live.once = { pid: p.id, ok }; setTimeout(ok, 4000); }) : null;
   ensureWatchers();
-  R.teams.forEach(t => Object.keys(t.polls).forEach(m => schedulePoll(t.id, m)));
+  R.teams.forEach(t => Object.keys(t.polls).forEach(m => { if (livePoll(t.id, m)) schedulePoll(t.id, m); }));
   return got;
 }
 async function newWeb() {   // 서버의 화면 파일이 지금 연 것보다 새것인지
@@ -3642,9 +3655,13 @@ async function syncPoll(tid, month) {
   }
   bgRender();
 }
+// 지난 달 링크의 답은 그 달을 보고 있을 때만 지켜봐요. 다 지켜보면 앱을 열 때마다 옛날 답까지 모두 다시 받아요
+const livePoll = (tid, month) => month >= kstToday().slice(0, 7) || (tid === R.cur && month === state.month);
 function ensureWatchers() {
-  R.teams.forEach(t => Object.keys(t.polls).forEach(month => { const p = t.polls[month]; if (sync.user && !live.unsub[p.id]) startWatch(p.id, t.id, month); }));
+  R.teams.forEach(t => Object.keys(t.polls).forEach(month => { const p = t.polls[month]; if (sync.user && !live.unsub[p.id] && livePoll(t.id, month)) startWatch(p.id, t.id, month); }));
 }
+// 화면을 그린 뒤: 지난 달을 보고 있으면 그 달 답도 지켜봐요 (이번 달부터는 ensureWatchers 가 이미 해요)
+function watchShown() { const m = state.month, p = state.polls[m]; if (p && m < kstToday().slice(0, 7) && sync.user && sync.ready && !live.busy && !live.unsub[p.id] && !live.err[p.id]) startWatch(p.id, state.id, m); }
 function startWatch(pid, tid, month) {
   watchSwaps(pid, tid, month);
   if (live.unsub[pid]) return;
@@ -5309,10 +5326,15 @@ const DT = 'input[type=date],input[type=time],input[type=datetime-local]';
 const isDT = el => !!(el && el.matches && el.matches(DT) && inUI(el));
 let press = false, pressT = 0;   // press: 누른 뒤 click이 나가기 전까지
 const mustWait = () => !!drag || press || !!(composing && composing === document.activeElement && inUI(composing)) || isDT(document.activeElement);
+let bgSoon = 0;   // 한꺼번에 들어온 소식(저장 상태, 답, 대타…)은 모아서 한 번만 그려요
 function bgRender() {
   if (mustWait()) { renderQueued = true; return; }
-  render();
+  if (bgSoon) return;
+  const id = bgSoon = ++bgCount, go = () => { if (bgSoon !== id) return; bgSoon = 0; if (mustWait()) renderQueued = true; else render(); };
+  if (!document.hidden) requestAnimationFrame(go);
+  setTimeout(go, document.hidden ? 0 : 60);
 }
+let bgCount = 0;
 const flushQueued = () => setTimeout(() => { if (renderQueued && !mustWait()) { renderQueued = false; render(); } }, 0);
 /* 칸을 벗어나며 저장(change)할 때 바로 다시 그리면, 누른 버튼이 click 전에 사라져요. 저장은 바로 하고 그리기만 click 뒤로 미뤄요.
    터치에서는 pointerup 뒤에 칸이 벗어나므로 click(없으면 잠시 뒤)까지를 누르는 중으로 봐요 */
@@ -5343,6 +5365,7 @@ function restoreTyped(el, old) {
 }
 function render() {
   if (rendering) { renderAgain = true; return; }
+  bgSoon = 0;
   if (pend && pendMoved()) dropPend();   // 손으로 다른 곳에 갔으면 알림에서 하려던 일은 그만둬요
   endDrag(false);   // 끄는 중에 화면을 새로 그려야 하면 끌기는 없던 일로 해요
   // _typing인 칸의 change: 시에서 분으로 넘어가는 순간에는 activeElement가 비어 있어서 focusout으로만 따져요
@@ -5382,7 +5405,8 @@ function render() {
   } finally { rendering = false; sameScreen = false; }
   // 같은 화면인데 칸이 사라졌으면(접기 등) 적던 값은 여기서 저장해요
   typed.forEach((old, key) => { if (old.value !== old.base && !document.getElementById(key) && !byFk(key)) old.el.dispatchEvent(new Event('change')); });
-  if (renderAgain) { renderAgain = false; render(); }
+  if (renderAgain) { renderAgain = false; render(); return; }
+  watchShown();
 }
 
 /* 로딩 화면은 사라지는 시간까지 더해 1초예요 (그동안 계정 자료를 준비해요). 앱은 StartCover.kt */
@@ -5413,6 +5437,7 @@ let dlSig = '';
 const dlSigNow = () => { const st = state, m = st.month, i = deadlineInfo(st, m); return i ? i.label + '|' + pollOpenNow(m, st) : ''; };
 dlSig = dlSigNow();
 setInterval(() => {
+  if (document.hidden) return;   // 화면이 꺼져 있거나 다른 앱을 보는 동안에는 쉬어요
   freeTick();
   const g = dlSigNow(); if (g === dlSig) return;
   const ae = document.activeElement;

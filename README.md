@@ -94,6 +94,13 @@ npm run build
 - 상품은 `tools/play-products.mjs`(작업 "플레이 구독 상품")가 만들어요. 이미 있는 것과 가격은 건드리지 않아요.
 - Play Console의 사용자 및 권한에 두 계정이 있어야 해요: `service-rota-f45ef@appspot.gserviceaccount.com`(재무 데이터·주문 보기, 주문 및 정기 결제 관리), `github-deploy@…`(스토어 등록정보 관리, 테스트 트랙으로 출시).
 
+## 여는 속도
+
+- 첫 화면은 이 폰에 저장된 자료로 바로 그리고, Firebase 묶음(`vendor/firebase-leader.js`)은 그다음에 받아요(`sdk`). 그동안 로그인 자리는 비워 둬요.
+- 영어 사전(`en.js`)은 영어로 쓸 때만 받아요.
+- 묶음을 다시 만들면(`tools/build.mjs`) 우리가 안 쓰는 정규식 묶음(re2js, 약 150KB)은 저절로 빠져요. 새 Firebase 기능을 쓰면 `tools/leader-entry.js`에도 적어야 해요 (`tests/sdk-parts.test.mjs`가 봐요).
+- 지난 달 링크의 답은 그 달을 볼 때만 받아요. 저절로 다시 그리기(`bgRender`)는 모아서 한 번만 해요.
+
 ## 시험
 
 ```

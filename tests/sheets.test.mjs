@@ -74,11 +74,12 @@ for (const [w, h, font] of [[390, 844, 'm'], [320, 640, 'x']]) {
 /* ===== 설정 ===== */
 {
   const { page: p } = await mk(); await tab(p, '설정');
+  await p.waitForTimeout(200);   // 저절로 다시 그리는 것이 끝난 뒤에 재요
   for (const k of ['s-theme', 's-font', 's-start', 's-lang']) ok(await fk(p, k).evaluate(e => { const v = e.querySelector('.sv').getBoundingClientRect(), r = e.getBoundingClientRect(); return !e.querySelector('svg') && Math.abs(r.right - v.right - parseFloat(getComputedStyle(e).paddingRight)) <= 1; }), 'settings ' + k + ': no arrow, value at the right edge');
   ok((await fk(p, 's-lock').locator('svg').count()) === 1, 'settings: other rows keep the arrow');
   await fk(p, 's-font').click(); ok(await sheetOpen(p) && (await p.locator('dialog[open]').count()) === 0 && (await p.locator('#sheet .cand[aria-pressed=true]').innerText()).includes('보통'), 'font: opens as a sheet');
   await fk(p, 'opt:l').click(); ok(!(await sheetOpen(p)) && (await fk(p, 's-font').innerText()).includes('크게') && await p.evaluate(() => document.documentElement.dataset.font === 'l'), 'font: choosing applies and closes');
-  await fk(p, 's-lang').click(); await fk(p, 'opt:en').click(); ok((await p.locator('h1').innerText()) === 'Settings' && !(await sheetOpen(p)), 'language: applies and closes');
+  await fk(p, 's-lang').click(); await fk(p, 'opt:en').click(); await p.waitForFunction(() => document.querySelector('h1').innerText === 'Settings').catch(() => {}); ok((await p.locator('h1').innerText()) === 'Settings' && !(await sheetOpen(p)), 'language: applies and closes');
   ok(p.errs.length === 0, 'settings: no errors', p.errs);
 }
 

@@ -75,6 +75,8 @@
     async signOut() { current = null; try { localStorage.removeItem('__fbUser'); } catch (e) { /* */ } notify(); },
     async getDoc(ref) { const v = await rpc('get', { path: ref.path }); return snapOf(ref.path, v); },
     async setDoc(ref, data, o) { await rpc('write', { ops: [{ op: o && o.merge ? 'merge' : 'set', path: ref.path, data: enc(data) }] }); },
+    // 팀원 화면의 실제 묶음에만 있어요 (팀장 화면에서 쓰면 시험이 깨지게 해요)
+    ...(/\/r\//.test(location.pathname) ? { async updateDoc(ref, data) { await rpc('write', { ops: [{ op: 'update', path: ref.path, data: enc(data) }] }); } } : {}),
     async deleteDoc(ref) { await rpc('write', { ops: [{ op: 'delete', path: ref.path }] }); },
     async getDocs(col) { const l = await rpc(col.where ? 'query' : 'list', { path: col.path, where: col.where }); return { docs: l.map(d => snapOf(d.path, { data: d.data })) }; },
     writeBatch() { const ops = []; return { delete(ref) { ops.push({ op: 'delete', path: ref.path }); }, set(ref, d) { ops.push({ op: 'set', path: ref.path, data: enc(d) }); }, update(ref, d) { ops.push({ op: 'update', path: ref.path, data: enc(d) }); }, commit: () => rpc('write', { ops }) }; },
