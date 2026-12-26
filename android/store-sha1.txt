@@ -1,0 +1,5 @@
+# 스토어 앱(com.zihozium.inalandwaeyo)의 Firebase에 있어야 하는 SHA-1. 비밀이 아니에요. 빠지면 그 키로 서명된 앱에서 구글 로그인이 안 돼요
+1021c6472ce0ef4c64b3944351700b5ae852f4bb  업로드 키
+ff8d583db7c0b7ce702387ab6bd3bbcc1f01e15b  Play 앱 서명 키
+761ae7daf6a3a5711f4d217164e20d27d140db52  Play 앱 서명 키
+f7721feaf7c3305258af6594f55d6483555fd3c1  Play 앱 서명 키

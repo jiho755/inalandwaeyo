@@ -1,11 +1,12 @@
 name: 스토어 앱 서명 등록 확인
 
-# Firebase에 어떤 앱과 지문(SHA-1)이 등록돼 있는지 읽기만 해요. 지문은 비밀이 아니에요
+# android/store-sha1.txt에 적은 지문(SHA-1)이 Firebase의 스토어 앱에 있는지 보고, 빠진 것만 더해요. 지우지는 않아요. 지문은 비밀이 아니에요
 on:
   push:
     branches: [main]
     paths:
       - '.github/workflows/check-signing.yml'
+      - 'android/store-sha1.txt'
   workflow_dispatch:
 
 permissions:
@@ -18,6 +19,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4.2.2
+
       - name: Google Cloud 로그인 (키 없이)
         uses: google-github-actions/auth@v2.1.10
         with:
@@ -25,6 +28,18 @@ jobs:
           service_account: github-deploy@service-rota-f45ef.iam.gserviceaccount.com
           create_credentials_file: true
           export_environment_variables: true
+
+      - name: 빠진 지문 더하기
+        run: |
+          set -euo pipefail
+          T=$(gcloud auth print-access-token); echo "::add-mask::$T"
+          P=service-rota-f45ef; API="https://firebase.googleapis.com/v1beta1/projects/$P"
+          call() { curl -sS --fail-with-body -H "Authorization: Bearer $T" -H "x-goog-user-project: $P" -H 'Content-Type: application/json' "$@"; }
+          ID=$(call "$API/androidApps?pageSize=100" | jq -r '.apps[] | select(.packageName=="com.zihozium.inalandwaeyo") | .appId'); test -n "$ID"
+          HAVE=$(call "$API/androidApps/$ID/sha" | jq -r '.certificates[]?.shaHash' | tr 'A-F' 'a-f')
+          grep -oE '^[0-9a-f]{40}' android/store-sha1.txt | while read -r H; do
+            if grep -q "$H" <<< "$HAVE"; then echo "이미 있음 $H"; else call -X POST "$API/androidApps/$ID/sha" -d "{\"shaHash\":\"$H\",\"certType\":\"SHA_1\"}" > /dev/null; echo "더함 $H"; fi
+          done
 
       - name: 등록된 지문 보기
         run: |
