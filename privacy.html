@@ -47,6 +47,7 @@ html[lang=en] hr.sep{ display:none; }
 <li>배정 확인: 팀원이 배정 결과 화면에서 ‘배정 확인했어요’를 눌렀는지와 누른 시각. 팀장만 볼 수 있어요.</li>
 <li>대타 요청: 요청한 팀원과 맡겠다는 팀원의 이름, 날짜와 역할, 요청 사유(선택), 진행 상태와 시각. 요청한 사람의 이름, 날짜와 역할, 진행 상태는 그 링크를 가진 사람이 배정 결과 화면에서 볼 수 있어요. 요청 사유는 팀장만 볼 수 있어요. 배정을 확정하면 날짜·역할별로 대타를 맡을 수 있는 팀원과 아직 답하지 않은 팀원의 이름도 링크에 함께 보여요(안 되는 날 자체는 보여 주지 않아요).</li>
 <li>안드로이드 앱에서 로그인한 팀장: 알림을 보내기 위한 기기 푸시 토큰</li>
+<li>플러스를 구독한 팀장: 구독한 요금제, 상태와 기간, Google Play가 준 구매 확인값. 결제는 Google이 처리하고, 카드 번호 같은 결제 수단은 운영자가 받지 않아요.</li>
 <li>이 기기에만 저장되는 설정: 화면 모드, 테마 색상, 글자 크기, 시작 화면, 언어, 못 하는 날 답을 어디까지 봤는지, 앱 잠금 비밀번호 확인값(비밀번호 자체는 저장하지 않아요). 이 설정은 서버로 보내지 않아요.</li>
 </ul>
 <p>로그인하지 않고 쓰면 자료는 이 기기에만 저장되고 서버로 보내지 않아요. 광고, 행동 분석(애널리틱스), 추적 도구는 쓰지 않아요.</p>
@@ -57,12 +58,13 @@ html[lang=en] hr.sep{ display:none; }
 <li>팀원이 모두 답하거나 대타 요청이 오면 팀장에게 알림 보내기</li>
 <li>답장 마감과 모이는 날이 다가오면 팀장에게 알림 보내기 (서버가 정해진 시간마다 저장된 팀 자료를 확인해요. 앱 설정에서 날짜와 시간을 바꾸거나 끌 수 있어요)</li>
 <li>대타 요청을 받고 팀장의 승인을 거쳐 배정을 바꾸기</li>
+<li>구독을 확인하고 플러스 기능을 켜기</li>
 <li>문의에 답하고 서비스 오류를 바로잡기</li>
 </ul>
 <h2>4. 보관 위치와 맡기는 곳</h2>
 <p>자료는 Google LLC의 Firebase(Cloud Firestore, Firebase Authentication)에 저장돼요. 답 알림은 Firebase Cloud Messaging으로 보내요. Google은 운영자의 위탁을 받아 저장, 인증, 알림 전송을 처리해요. 서버는 Google Cloud 리전에 있고 대한민국 밖에 있을 수 있어요. 팀원이 대타 요청을 카카오톡으로 보내면 날짜, 역할, 요청한 사람의 이름과 링크가 담긴 메시지가 카카오(주식회사 카카오)의 카카오톡 공유 기능으로 전달돼요. 운영자는 자료를 판매하거나 광고 목적으로 제3자에게 제공하지 않아요.</p>
 <h2>5. 보관 기간</h2>
-<p>팀장이 링크, 팀, 계정을 지울 때까지 보관해요. 링크를 지우면 그 링크로 받은 답도 함께 지워지고, 계정을 삭제하면 그 계정의 팀 자료, 링크, 받은 답, 로그인 계정이 모두 지워져요. 기기 푸시 토큰은 로그아웃하거나 계정을 삭제하면 지워요.</p>
+<p>팀장이 링크, 팀, 계정을 지울 때까지 보관해요. 링크를 지우면 그 링크로 받은 답도 함께 지워지고, 계정을 삭제하면 그 계정의 팀 자료, 링크, 받은 답, 로그인 계정이 모두 지워져요. 기기 푸시 토큰은 로그아웃하거나 계정을 삭제하면 지워요. 구독 확인 정보는 계정을 삭제하면 지워요. 결제 기록은 Google이 자체 방침에 따라 보관해요.</p>
 <h2>6. 삭제하는 방법</h2>
 <ul>
 <li>팀장: 앱의 설정 &gt; 계정 &gt; 계정 삭제에서 직접 삭제할 수 있어요. 자세한 안내는 <a href="delete-account.html">계정 삭제 안내</a>를 봐 주세요.</li>
@@ -94,6 +96,7 @@ html[lang=en] hr.sep{ display:none; }
 <li>Schedule confirmations: whether a member tapped the button on the schedule page to say they checked it, and when. Only the leader can see this.</li>
 <li>Substitute requests: the names of the member asking and the member taking over, the date and role, an optional reason, and the status and times. Anyone with that link can see, on the schedule page, the requester's name, the date, role and status. Only the leader can see the reason. Once a schedule is confirmed, the link also shows, per date and role, which members can take over and who hasn't answered yet (off days themselves are not shown).</li>
 <li>Leaders signed in on the Android app: a device push token, used to send notifications</li>
+<li>Leaders who subscribe to Plus: the plan, its status and period, and the purchase token Google Play gives us. Google handles the payment; we never receive your card or other payment details.</li>
 <li>Settings kept only on your device: theme, theme color, text size, start screen, language, which off-day answers you have already looked at, and a verification value for the app lock PIN (the PIN itself is never stored). These are not sent to our servers.</li>
 </ul>
 <p>If you use the Service without signing in, your data stays on your device and is not sent to a server. We do not use ads, analytics, or tracking tools.</p>
@@ -104,12 +107,13 @@ html[lang=en] hr.sep{ display:none; }
 <li>To notify the leader when every member has answered or a substitute request arrives</li>
 <li>To notify the leader when an answer deadline or a gathering date is coming up (our server checks the saved team data at set times; you can change the day and time or turn this off in the app settings)</li>
 <li>To take substitute requests and change the schedule after the leader approves</li>
+<li>To check the subscription and turn on Plus features</li>
 <li>To answer inquiries and fix problems</li>
 </ul>
 <h2>4. Where it is stored and who processes it</h2>
 <p>Data is stored in Google LLC's Firebase (Cloud Firestore and Firebase Authentication). Answer notifications are sent through Firebase Cloud Messaging. Google processes storage, authentication, and notification delivery on our behalf. Servers are in a Google Cloud region and may be outside South Korea. When a member sends a substitute request through KakaoTalk, a message with the date, role, requester's name and link is delivered through Kakao Corp.'s KakaoTalk sharing. We do not sell data or give it to third parties for advertising.</p>
 <h2>5. Retention</h2>
-<p>We keep data until the leader deletes the link, the team, or the account. Deleting a link also deletes the answers received through it. Deleting an account deletes that account's team data, links, received answers, and the sign-in account. The device push token is deleted when you log out or delete the account.</p>
+<p>We keep data until the leader deletes the link, the team, or the account. Deleting a link also deletes the answers received through it. Deleting an account deletes that account's team data, links, received answers, and the sign-in account. The device push token is deleted when you log out or delete the account. Subscription records are deleted when you delete the account. Google keeps payment records under its own policy.</p>
 <h2>6. How to delete</h2>
 <ul>
 <li>Leaders: delete the account yourself in the app under Settings &gt; Account &gt; Delete account. See <a href="delete-account.html?lang=en">Account deletion</a>.</li>

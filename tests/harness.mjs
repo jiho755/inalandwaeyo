@@ -35,10 +35,11 @@ export function makeStore() {
   const hasOnly = (o, keys) => Object.keys(o).every(k => keys.includes(k));
   const hasAll = (o, keys) => keys.every(k => k in o);
   const POLL_KEYS = ['owner', 'team', 'month', 'dates', 'deadline', 'closesAt', 'members', 'status', 'assignments', 'time', 'place', 'updatedAt', 'roles'];
-  const PUB_KEYS = ['pool', 'wait'], MEMO_KEYS = ['memos'];   // 배정이 확정된 링크에만 있어요. 메모는 하나라도 있을 때만
+  const PUB_KEYS = ['pool', 'wait'], MEMO_KEYS = ['memos'], SWAP_KEYS = ['swap'];   // swap: false 는 무료 팀장의 확정된 링크에만   // 배정이 확정된 링크에만 있어요. 메모는 하나라도 있을 때만
   function strictPoll(d, uid, tag) {      // 규칙보다 엄격한, 우리 코드가 실제로 보내야 하는 모양
     const bad = [];
-    const want = d.status === 'confirmed' ? POLL_KEYS.concat(PUB_KEYS, 'memos' in d ? MEMO_KEYS : []) : POLL_KEYS;
+    const want = d.status === 'confirmed' ? POLL_KEYS.concat(PUB_KEYS, 'memos' in d ? MEMO_KEYS : [], 'swap' in d ? SWAP_KEYS : []) : POLL_KEYS;
+    if ('swap' in d && d.swap !== false) bad.push('swap');
     if (d.memos && !(Object.keys(d.memos).length && Object.entries(d.memos).every(([k, v]) => d.dates.includes(k) && typeof v === 'string' && v.trim() && v.length <= 200))) bad.push('memos');
     if (JSON.stringify(Object.keys(d).sort()) !== JSON.stringify([...want].sort())) bad.push('keys');
     if (d.pool && !Object.values(d.pool).every(r => Object.values(r).every(l => Array.isArray(l) && l.every(id => id in d.members)))) bad.push('pool');
@@ -88,7 +89,7 @@ export function makeStore() {
     const proved = () => !!after.get(keyPath) && at(after.get(keyPath).data.at);
     const slotHeld = s => (pd.assignments?.[s.date] || []).some(a => Object.keys(a).length === 3 && a.role === s.role && a.memberId === s.from && a.name === s.fromName);
     const KEYS = ['date', 'role', 'from', 'fromName', 'status', 'createdAt', 'expiresAt'];
-    const validRequest = () => pd.status === 'confirmed' && same(Object.keys(d).sort(), [...KEYS].sort()) && d.status === 'open'
+    const validRequest = () => pd.status === 'confirmed' && pd.swap !== false && same(Object.keys(d).sort(), [...KEYS].sort()) && d.status === 'open'
       && /^\d{4}-\d{2}-\d{2}$/.test(d.date) && pd.dates.includes(d.date)
       && typeof d.role === 'string' && d.role.length >= 1 && d.role.length <= 20
       && /^[A-Za-z0-9_-]{1,40}$/.test(d.from) && typeof d.fromName === 'string' && d.fromName.length >= 1 && d.fromName.length <= 20
@@ -116,6 +117,8 @@ export function makeStore() {
       if (kind === 'get' || kind === 'delete') return own;
       return own && hasOnly(data, ['json', 'rev', 'updatedAt']) && typeof data.json === 'string' && data.json.length < 900000 && isInt(data.rev) && isTs(data.updatedAt) && data.updatedAt.$ts === now();
     }
+    if (seg[0] === 'subs' && seg.length === 2) return kind === 'get' && leader && auth.uid === seg[1];
+    if (seg[0] === 'subClaims' && seg.length === 2) return ['create', 'update'].includes(kind) && leader && auth.uid === seg[1] && same(Object.keys(data).sort(), ['at', 'token']) && typeof data.token === 'string' && data.token.length >= 20 && data.token.length <= 2000 && isTs(data.at) && data.at.$ts === now();
     if (seg[0] === 'pushTokens' && seg[2] === 'tokens' && seg.length === 4) {
       const own = leader && auth.uid === seg[1];
       if (kind === 'delete') return own;
@@ -129,7 +132,7 @@ export function makeStore() {
       if (kind === 'list') return !!mine;
       if (kind === 'delete') return !!mine;
       const d = data;
-      const valid = leader && d.owner === auth.uid && hasOnly(d, POLL_KEYS.concat(PUB_KEYS, MEMO_KEYS)) && (!('memos' in d) || (isMap(d.memos) && Object.keys(d.memos).length <= 31))
+      const valid = leader && d.owner === auth.uid && hasOnly(d, POLL_KEYS.concat(PUB_KEYS, MEMO_KEYS, SWAP_KEYS)) && (!('swap' in d) || typeof d.swap === 'boolean') && (!('memos' in d) || (isMap(d.memos) && Object.keys(d.memos).length <= 31))
         && (!('pool' in d) || (isMap(d.pool) && Object.keys(d.pool).length <= 31)) && (!('wait' in d) || (Array.isArray(d.wait) && d.wait.length <= 200)) && (!('roles' in d) || (Array.isArray(d.roles) && d.roles.length <= 50)) && hasAll(d, ['owner', 'team', 'month', 'dates', 'closesAt', 'members', 'status', 'updatedAt'])
         && typeof d.team === 'string' && d.team.length <= 40 && typeof d.month === 'string' && /^[0-9]{4}-[0-9]{2}$/.test(d.month)
         && Array.isArray(d.dates) && d.dates.length >= 1 && d.dates.length <= 31 && (d.closesAt === null || isTs(d.closesAt))
@@ -186,15 +189,16 @@ export function makeStore() {
       store.writes.push({ op: o.op, path: o.path, uid: auth && auth.uid, data: full.get(o) || null });
     }
     notify(ops.map(o => o.path));
+    ops.forEach(o => { if (store.onClaim && o.path.startsWith('subClaims/')) setTimeout(() => store.onClaim(o.path.slice(10), full.get(o)), 0); });   // 시험이 대신 하는 서버 함수
     return {};
   }
   function listDocs(colPath) { const n = colPath.split('/').length + 1; return [...docs.entries()].filter(([p]) => p.startsWith(colPath + '/') && p.split('/').length === n).map(([p, v]) => ({ path: p, data: v.data })); }
   function notify(paths) {
     for (const [id, l] of listeners) {
-      if (paths.some(p => p.startsWith(l.path + '/'))) pushTo(id, l);
+      if (l.doc ? paths.includes(l.path) : paths.some(p => p.startsWith(l.path + '/'))) pushTo(id, l);
     }
   }
-  function pushTo(id, l) { const docsNow = listDocs(l.path); l.page.evaluate(([i, d]) => window.__fbPush && window.__fbPush(i, d), [id, docsNow]).catch(() => {}); }
+  function pushTo(id, l) { const one = docs.get(l.path), docsNow = l.doc ? (one ? [{ path: l.path, data: one.data }] : []) : listDocs(l.path); l.page.evaluate(([i, d]) => window.__fbPush && window.__fbPush(i, d), [id, docsNow]).catch(() => {}); }
   store.handle = async (source, op, a) => {
     store.calls++;
     if (store.failNext) { const f = store.failNext; store.failNext = null; return { error: f }; }
@@ -213,14 +217,16 @@ export function makeStore() {
         const r = apply(a.writes, auth); return r.error ? r : { value: {} };
       }
       case 'listen': {
-        if (!check('list', a.path + '/x', auth)) return { error: 'permission-denied' };
-        const l = { page: source.page, path: a.path }; listeners.set(a.id, l); setTimeout(() => pushTo(a.id, l), 0); return { value: null };
+        if (a.doc ? !check('get', a.path, auth) : !check('list', a.path + '/x', auth)) return { error: 'permission-denied' };
+        const l = { page: source.page, path: a.path, doc: !!a.doc }; listeners.set(a.id, l); setTimeout(() => pushTo(a.id, l), 0); return { value: null };
       }
       case 'unlisten': listeners.delete(a.id); return { value: null };
     }
     return { error: 'unimplemented' };
   };
   store.get = p => docs.get(p)?.data;
+  // 서버가 적는 구독: { plan, state, until(ms), renews, trial, claimAt(ms), error }
+  store.putSub = (uid, o) => { const ts = v => (v == null ? null : { $ts: v }), d = { plan: 'monthly', state: 'active', renews: true, trial: false, error: null, ...o }; docs.set('subs/' + uid, { data: { ...d, until: ts(d.until), claimAt: ts(d.claimAt), checkedAt: { $ts: now() } }, version: 1 }); notify(['subs/' + uid]); };
   store.putLeader = (uid, state, rev = 1) => docs.set('leaders/' + uid, { data: { json: JSON.stringify(state), rev, updatedAt: { $ts: now() } }, version: 1 });
   return store;
 }

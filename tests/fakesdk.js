@@ -20,7 +20,7 @@
   };
   const snapOf = (path, v) => ({ id: path.split('/').pop(), ref: { path }, exists: () => !!v, data: () => (v ? dec(v.data) : undefined) });
   const listeners = new Map(); let lid = 0;
-  window.__fbPush = (id, docs) => { const l = listeners.get(id); if (l && !window.__fbOffline) l.cb({ docs: docs.map(d => snapOf(d.path, { data: d.data })) }); };
+  window.__fbPush = (id, docs) => { const l = listeners.get(id); if (l && !window.__fbOffline) l.cb(l.doc ? snapOf(l.doc, docs[0] ? { data: docs[0].data } : null) : { docs: docs.map(d => snapOf(d.path, { data: d.data })) }); };
   window.__FB_OVERRIDE = {
     Timestamp,
     initializeApp: () => ({}), getFirestore: () => ({}), getAuth: () => auth,
@@ -94,8 +94,8 @@
       throw new FirebaseError('aborted');
     },
     onSnapshot(col, cb, errCb) {
-      const id = ++lid; listeners.set(id, { cb });
-      rpc('listen', { path: col.path, id }).catch(e => errCb && errCb(e));
+      const id = ++lid, doc = !col.isCol; listeners.set(id, { cb, doc: doc ? col.path : null });
+      rpc('listen', { path: col.path, id, doc }).catch(e => errCb && errCb(e));
       return () => { listeners.delete(id); rpc('unlisten', { id }).catch(() => {}); };
     }
   };

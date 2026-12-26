@@ -447,7 +447,7 @@ const backend = (() => {
           team: String(d.team || ''), month: d.month, dates: (d.dates || []).slice().sort(), deadline: d.deadline || null,
           closesAtMs: d.closesAt && typeof d.closesAt.toMillis === 'function' ? d.closesAt.toMillis() : null,
           members: Object.keys(d.members || {}).map(k => ({ id: k, name: d.members[k] })), status: d.status === 'confirmed' ? 'confirmed' : 'open',
-          assignments: d.assignments || {}, time: d.time || null, place: d.place || '', pool: d.pool || null, wait: d.wait || [],
+          assignments: d.assignments || {}, time: d.time || null, place: d.place || '', pool: d.pool || null, wait: d.wait || [], swap: d.swap !== false,
           roles: Array.isArray(d.roles) ? d.roles.map(String) : [], memos: d.memos && typeof d.memos === 'object' ? d.memos : {}
         };
       } catch (e) { throw norm(e); }
@@ -1108,7 +1108,7 @@ function swapArea(box, date) {
   roles.forEach(role => {
     const sid = swapId(date, me, role), s = app.swaps[sid], st = s ? swapState(s) : '';
     if (st === 'open' || st === 'pending') { open.push(s); return; }
-    if (!app.data.pool || Date.now() >= expiryMs(date)) return;   // 팀장 앱이 아직 새 정보를 안 올렸거나, 지난 날
+    if (!app.data.pool || !app.data.swap || Date.now() >= expiryMs(date)) return;   // 팀장 앱이 아직 새 정보를 안 올렸거나, 지난 날
     can.push(role);
   });
   const mine = Object.values(app.swaps).filter(s => s.date === date && s.status === 'done' && (s.from === me || s.to === me));
