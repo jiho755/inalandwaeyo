@@ -639,6 +639,7 @@ window.ROTA_EN = {
   "해지함 · {date}까지": "Cancelled · until {date}",
   "무료 체험 중 · {date}까지": "Free trial · until {date}",
   "이용 중 · 다음 결제 {date}": "Active · next payment {date}",
+  "이용 중 · 무료 제공": "Active · free of charge",
   "결제가 안 돼서 멈춤": "Paused, payment failed",
   "결제 기다리는 중": "Waiting for payment",
   "무료 이용 중": "Free plan",

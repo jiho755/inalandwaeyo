@@ -2371,7 +2371,7 @@ function viewSettings() {
   const root = h('div');
   root.append(header(T('설정')));
   root.append(accountSection());
-  if (plusGate() || isPlus()) root.append(settingsGroup(T('구독'), [srow(T('플러스'), plusStatus(), { fk: 's-plus', pop: true, attn: isPlus() && plus.doc.state === 'grace', onclick: () => openPlus() })]));
+  if (plusGate() || isPlus()) root.append(settingsGroup(T('구독'), [srow(T('플러스'), plusStatus(), { fk: 's-plus', pop: true, attn: isPlus() && !plus.doc.gift && plus.doc.state === 'grace', onclick: () => openPlus() })]));
   refreshBio();
   const themeLabel = v => ({ system: T('시스템 설정 따르기'), light: T('라이트'), dark: T('다크') })[v];
   const colorLabel = v => ({ plum: T('자두 (기본)'), navy: T('네이비'), dusty: T('더스티 블루'), sand: T('샌드 베이지'), ivory: T('아이보리'), white: T('소프트 화이트') })[v], swatch = v => h('i', { class: 'swatch', 'data-color': v, 'aria-hidden': 'true' });
@@ -2706,7 +2706,7 @@ const backend = (() => {
     subRefresh(uid) { init(); return run(F.setDoc(F.doc(db, 'subClaims', uid), { at: F.serverTimestamp() }, { merge: true })); },
     subWatch(uid, cb, onErr) {
       init(); const ms = t => (t && t.toMillis ? t.toMillis() : 0);
-      return F.onSnapshot(F.doc(db, 'subs', uid), s => { const d = s.exists() ? s.data() : null; cb(d && { plan: d.plan || null, state: String(d.state || 'none'), until: ms(d.until), renews: d.renews === true, trial: d.trial === true, claimAt: ms(d.claimAt), error: d.error || null }); }, e => onErr(norm(e)));
+      return F.onSnapshot(F.doc(db, 'subs', uid), s => { const d = s.exists() ? s.data() : null; cb(d && { plan: d.plan || null, state: String(d.state || 'none'), until: ms(d.until), renews: d.renews === true, trial: d.trial === true, claimAt: ms(d.claimAt), error: d.error || null, gift: d.gift === true }); }, e => onErr(norm(e)));
     },
     pushTokenSave(uid, id, token) { init(); return run(F.setDoc(F.doc(db, 'pushTokens', uid, 'tokens', id), { token, platform: 'android', updatedAt: F.serverTimestamp() })); },
     pushTokenDelete(uid, id) { init(); return run(F.deleteDoc(F.doc(db, 'pushTokens', uid, 'tokens', id))); },
@@ -2825,8 +2825,8 @@ const backend = (() => {
 /* ================= 플러스 구독 =================
    결제는 앱(Google Play)이, 확인은 서버가 해요. 서버가 subs/{uid}에 적은 것만 믿어요.
    팀장만 구독하고 팀원은 늘 무료예요. 구독이 끝나도 자료는 지우거나 가리지 않아요 */
-// 정식 출시할 때 true로 바꿔요. 그 전에는 구독 상품이 보이는 앱(스토어에서 받은 1.5.0부터)에서만 무료와 플러스가 나뉘어요
-const PLUS_LIVE = false;
+// 2026-12-26 정식 출시하면서 켰어요. 끄면(false) 구독 상품이 보이는 앱에서만 무료와 플러스가 나뉘어요
+const PLUS_LIVE = true;
 const PLUS_KEY = 'rota.plus.v1', PLUS_SLACK = 6 * 3600e3, PLUS_PKG = 'com.zihozium.inalandwaeyo';
 const PLUS_MANAGE = 'https://play.google.com/store/account/subscriptions?sku=plus&package=' + PLUS_PKG, PLUS_APP = 'https://play.google.com/store/apps/details?id=' + PLUS_PKG;
 const plusSaved = (() => { try { const o = JSON.parse(localStorage.getItem(PLUS_KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } })();
@@ -2836,6 +2836,7 @@ const plusKeep = () => { try { localStorage.setItem(PLUS_KEY, JSON.stringify({ s
 const plusGate = () => plus.live || plus.store;
 function isPlus() {   // 자동으로 이어지는 구독은 새 기간을 확인하는 동안 끊기지 않게 조금 기다려 줘요
   const d = sync.user && plus.uid === sync.user.uid ? plus.doc : null;
+  if (d && d.gift) return true;   // 무료로 드린 계정
   return !!d && ['active', 'grace', 'canceled'].includes(d.state) && !!d.until && Date.now() < d.until + (d.renews ? PLUS_SLACK : 0);
 }
 const plusLocked = () => plusGate() && !isPlus();
@@ -3010,6 +3011,7 @@ document.addEventListener('keydown', e => { if (e.target.matches && e.target.mat
 const plusDay = ms => { const d = new Date(ms); return labelD(ymd(d.getFullYear(), d.getMonth() + 1, d.getDate())); };
 function plusStatus() {
   const d = sync.user && plus.uid === sync.user.uid ? plus.doc : null, day = d && d.until ? plusDay(d.until) : '';
+  if (d && d.gift) return T('이용 중 · 무료 제공');
   if (isPlus()) return d.state === 'grace' ? T('결제를 확인해 주세요') : !d.renews ? T('해지함 · {date}까지', { date: day }) : d.trial ? T('무료 체험 중 · {date}까지', { date: day }) : T('이용 중 · 다음 결제 {date}', { date: day });
   return d && ['hold', 'paused'].includes(d.state) ? T('결제가 안 돼서 멈춤') : d && d.state === 'pending' ? T('결제 기다리는 중') : T('무료 이용 중');
 }
@@ -3025,7 +3027,7 @@ function plusBody() {
   const link = (t, href, fk) => h('a', { class: 'btn fill wide', href, fk, target: native ? null : '_blank', rel: 'noopener', text: t });
   if (has) {
     const manage = link(T('Play 스토어에서 관리하기'), PLUS_MANAGE, 'plusmanage'); manage.addEventListener('click', () => { plus.away = true; });
-    body.append(h('p', { class: 'ps', role: 'status', text: plus.asking ? T('구독 상태를 확인하고 있어요…') : plusStatus() }), manage); if (!plus.doc.renews) body.append(h('p', { class: 'hint', text: T('그 뒤에도 자료는 그대로 남아요.') + (realTeams().length > 1 ? ' ' + T('팀은 하나만 골라 무료로 쓰고, 나머지는 보기만 할 수 있어요.') : '') })); return body; }
+    body.append(h('p', { class: 'ps', role: 'status', text: plus.asking ? T('구독 상태를 확인하고 있어요…') : plusStatus() }), !plus.doc.gift || plus.doc.renews ? manage : ''); if (!plus.doc.renews && !plus.doc.gift) body.append(h('p', { class: 'hint', text: T('그 뒤에도 자료는 그대로 남아요.') + (realTeams().length > 1 ? ' ' + T('팀은 하나만 골라 무료로 쓰고, 나머지는 보기만 할 수 있어요.') : '') })); return body; }
   if (!native) { body.append(h('p', { text: T('구독은 안드로이드 앱에서 할 수 있어요. 한 번 구독하면 여기서도 그대로 쓸 수 있어요.') })); if (plus.live) body.append(link(T('Play 스토어에서 앱 보기'), PLUS_APP, 'plusapp')); return body; }
   if (!sync.user) { body.append(h('p', { text: T('구독은 구글 계정에 저장돼요. 먼저 로그인해 주세요.') }), h('button', { class: 'btn fill wide', fk: 'pluslogin', text: T('구글로 로그인'), onclick: () => { const w = plus.why, f = plus.then; plus.then = null; closeSheet(true); go('settings'); startSignIn(() => needPlus(w, f || (() => {}))); } })); return body; }
   if (!plus.plans || plus.err) {

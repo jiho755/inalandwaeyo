@@ -7,7 +7,8 @@ export const { chromium } = require('playwright');
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 
 /* ---------- 정적 서버 ---------- */
-export function startServer() {
+// 다른 시험은 팀을 여러 개 만들어서, 무료와 플러스를 나누지 않는 모습(live: false)으로 열어요. 나눈 모습은 plus-live.test.mjs 가 봐요
+export function startServer({ live = false } = {}) {
   const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
   const srv = http.createServer((req, res) => {
     let p = decodeURIComponent(req.url.split(/[?#]/)[0]);
@@ -15,7 +16,7 @@ export function startServer() {
     const f = path.join(ROOT, p);
     if (!f.startsWith(ROOT) || !fs.existsSync(f) || f.includes('node_modules') || f.includes('/tests/')) { res.writeHead(404); res.end('no'); return; }
     res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
-    res.end(fs.readFileSync(f));
+    res.end(!live && p === '/index.html' ? fs.readFileSync(f, 'utf8').replace('const PLUS_LIVE = true;', 'const PLUS_LIVE = false;') : fs.readFileSync(f));
   });
   return new Promise(r => srv.listen(0, '127.0.0.1', () => r({ srv, base: 'http://127.0.0.1:' + srv.address().port + '/' })));
 }

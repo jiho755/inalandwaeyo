@@ -108,7 +108,7 @@ async function save(deps, uid, token, sub, { pending, linked, claimAt } = {}) {
     // 예약 확인은 '다시 시도' 오류만 지우고, claim 의 결과 오류는 그대로 둬요
     const clear = fresh || (scheduled && prev.error === 'retry');
     tx.set(subRef, {
-      ...best(usable, now()), error: clear ? null : prev.error || null,
+      ...(prev.gift ? { gift: true } : {}), ...best(usable, now()), error: clear ? null : prev.error || null,
       claimAt: fresh ? claimAt : prev.claimAt || null,
       checkedAt: FieldValue.serverTimestamp()
     });
@@ -220,12 +220,35 @@ async function refreshSubs(deps) {
   return done.size;
 }
 
+/* ---------- 무료로 드리는 플러스 ---------- */
+// Firebase 콘솔에서 gifts/{구글 메일} 문서를 만들면 켜지고 지우면 꺼져요. 결제와는 따로라서 구독이 끝나도 그대로예요.
+// 화면에서는 아무도 읽거나 쓸 수 없어요 (규칙에 없는 자리). 잘 됐는지는 그 문서의 state 에 적어요
+async function handleGift({ db, auth, FieldValue }, email, on) {
+  const note = state => db.doc(`gifts/${email}`).set({ state, at: FieldValue.serverTimestamp() }, { merge: true });
+  let uid;
+  try { uid = (await auth.getUserByEmail(email.trim().toLowerCase())).uid; }
+  catch (e) {
+    if (!['auth/user-not-found', 'auth/invalid-email'].includes(e.code)) throw e;
+    if (on) await note('이 메일로 로그인한 계정이 없어요. 앱에서 한 번 로그인한 뒤 이 문서를 지우고 다시 만들어 주세요');
+    return false;
+  }
+  const ref = db.doc(`subs/${uid}`);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref), prev = snap.exists ? snap.data() : null;
+    if (!on && !prev) return;
+    tx.set(ref, { ...EMPTY, error: null, claimAt: null, ...prev, gift: on, checkedAt: FieldValue.serverTimestamp() });
+  });
+  if (on) await note('켜짐');
+  return true;
+}
+
 /* ---------- 계정 지우기 ---------- */
-async function dropSub({ db }, uid) {
+async function dropSub({ db }, uid, email) {
+  if (email) await db.doc(`gifts/${email}`).delete();
   await db.doc(`subClaims/${uid}`).delete();
   const snap = await tokensOf(db, uid).get();
   await Promise.all(snap.docs.map(d => d.ref.delete()));
   await db.doc(`subs/${uid}`).delete();
 }
 
-module.exports = { playClient, toSub, handleClaim, refreshSubs, dropSub, sha256 };
+module.exports = { playClient, toSub, handleClaim, refreshSubs, handleGift, dropSub, sha256 };

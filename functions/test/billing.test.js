@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { playClient, toSub, handleClaim, refreshSubs, dropSub, sha256 } = require('../billing');
+const { playClient, toSub, handleClaim, refreshSubs, handleGift, dropSub, sha256 } = require('../billing');
 
 const NOW = Date.parse('2027-01-10T00:00:00Z'), HOUR = 3600e3, DAY = 24 * HOUR;
 const iso = t => new Date(t).toISOString();
@@ -393,4 +393,50 @@ test('계정을 지우면 그 계정의 구독 기록을 모두 지워요', asyn
   f.docs.set('subClaims/u1', { token: 'b' });
   await dropSub(f, 'u1');
   assert.deepEqual([...f.docs.keys()].sort(), ['subTokens/' + sha256('c'), 'subs/u2']);
+});
+
+/* ---------- 무료로 드리는 플러스 ---------- */
+const withAuth = f => Object.assign(f, { auth: { getUserByEmail: async m => { if (m === 'a@b.c') return { uid: 'u1' }; throw Object.assign(new Error('x'), { code: m === 'down@b.c' ? 'app/network' : 'auth/user-not-found' }); } } });
+
+test('메일 문서를 만들면 플러스가 켜지고 지우면 꺼져요', async () => {
+  const f = withAuth(setup());
+  f.docs.set('gifts/A@b.c', {});
+  assert.equal(await handleGift(f, 'A@b.c', true), true);
+  assert.deepEqual([f.sub('u1').gift, f.sub('u1').state, f.sub('u1').error, f.docs.get('gifts/A@b.c').state], [true, 'none', null, '켜짐']);
+  f.docs.delete('gifts/A@b.c');
+  assert.equal(await handleGift(f, 'A@b.c', false), true);
+  assert.equal(f.sub('u1').gift, false);
+  assert.equal(f.docs.has('gifts/A@b.c'), false, '지운 문서를 다시 만들지 않아요');
+});
+
+test('무료로 드린 표시는 구독을 사고, 확인에 실패하고, 끝나도 남아요', async () => {
+  const f = withAuth(setup({ t1: api({ until: NOW + HOUR }), t2: 503 }));
+  await handleGift(f, 'a@b.c', true);
+  await f.claim('u1', 't1');
+  assert.deepEqual([f.sub('u1').gift, f.sub('u1').state], [true, 'active']);
+  f.answers.t1 = api({ state: 'EXPIRED', until: NOW + HOUR, renews: false });
+  f.clock = NOW + 2 * HOUR; await refreshSubs(f);
+  assert.deepEqual([f.sub('u1').gift, f.sub('u1').state], [true, 'expired']);
+  await f.claim('u1', 't2');
+  assert.deepEqual([f.sub('u1').gift, f.sub('u1').error], [true, 'retry']);
+  // 이미 산 사람에게 드리거나 거둬도 산 것은 그대로예요
+  const g = withAuth(setup({ t1: api() }));
+  await g.claim('u1', 't1'); await handleGift(g, 'a@b.c', true); await handleGift(g, 'a@b.c', false);
+  assert.deepEqual([g.sub('u1').gift, g.sub('u1').state, g.sub('u1').renews], [false, 'active', true]);
+});
+
+test('계정이 없는 메일은 까닭을 적고, 잠깐의 오류는 다시 던져요', async () => {
+  const f = withAuth(setup());
+  assert.equal(await handleGift(f, 'no@b.c', true), false);
+  assert.match(f.docs.get('gifts/no@b.c').state, /로그인한 계정이 없어요/);
+  assert.equal(await handleGift(f, 'gone@b.c', false), false);
+  assert.equal(f.docs.has('gifts/gone@b.c'), false);
+  await assert.rejects(handleGift(f, 'down@b.c', true));
+});
+
+test('계정을 지우면 메일이 적힌 문서도 지워요', async () => {
+  const f = withAuth(setup());
+  await handleGift(f, 'a@b.c', true);
+  await dropSub(f, 'u1', 'a@b.c');
+  assert.deepEqual([f.docs.has('gifts/a@b.c'), f.docs.has('subs/u1')], [false, false]);
 });
