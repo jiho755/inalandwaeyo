@@ -1,0 +1,31 @@
+name: 서버 기록 보기
+
+# 구독을 확인하는 함수의 최근 기록이에요. 구매 토큰은 기록에 남기지 않아요
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/server-logs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  logs:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Google Cloud 로그인 (키 없이)
+        uses: google-github-actions/auth@v2.1.10
+        with:
+          workload_identity_provider: projects/544560953810/locations/global/workloadIdentityPools/github/providers/github-provider
+          service_account: github-deploy@service-rota-f45ef.iam.gserviceaccount.com
+          create_credentials_file: true
+          export_environment_variables: true
+
+      - name: 최근 기록
+        run: |
+          for f in claimSub refreshSubs; do echo "LOG == $f"; gcloud functions logs read "$f" --region asia-northeast3 --project service-rota-f45ef --limit 30 --format='value(time_utc,level,log)' 2>&1 | sed 's/^/LOG /'; done
