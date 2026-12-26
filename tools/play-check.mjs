@@ -9,5 +9,7 @@ const e = await api('고치기 시작', 'POST', '/edits', {});
 if (e) {
   const t = await api('내부 테스트 보기', 'GET', `/edits/${e.id}/tracks/internal`);
   if (t) { console.log('CHECK 지금 내부 테스트', (t.releases || []).map(r => `${r.name} ${r.status}`).join(', ')); await api('내부 테스트 고치기 (저장 안 함)', 'PUT', `/edits/${e.id}/tracks/internal`, t); await api('확정해도 되는지 (저장 안 함)', 'POST', `/edits/${e.id}:validate`); }
+  const all = await api('모든 트랙 보기', 'GET', `/edits/${e.id}/tracks`);
+  if (all) (all.tracks || []).forEach(x => console.log('CHECK 트랙', x.track, (x.releases || []).map(r => `${r.name} ${r.status}${r.countryTargeting ? ' ' + JSON.stringify(r.countryTargeting) : ''}`).join(', ') || '비어 있음'));
   await api('고치던 것 지우기', 'DELETE', `/edits/${e.id}`);
 }
