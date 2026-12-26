@@ -145,6 +145,7 @@ async function handleClaim(deps, uid, claim) {
   });
   if (!done) return setError(deps, uid, 'other-account', claimAt);
   if (done.ack) await acknowledge(deps, token);
+  console.log('claim saved', sub.state, done.ack ? 'acknowledged' : '');   // 누구 것인지는 남기지 않아요
 }
 
 /* ---------- 매시 다시 확인 ---------- */
