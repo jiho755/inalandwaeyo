@@ -185,12 +185,14 @@ test('acknowledge 가 실패해도 구독은 남고, 다음 확인 때 다시 �
   assert.equal(f.token('t1').ackPending, false);
 });
 
-test('계정 표시가 다르면 other-account 이고 묶지 않아요', async () => {
-  const f = setup({ t1: api({ account: sha256('someone'), ack: 'PENDING' }) });
+test('살 때의 계정 표시가 달라도 아직 묶이지 않은 토큰이면 써요 (계정을 지우고 다시 만든 사람)', async () => {
+  const f = setup({ t1: api({ account: sha256('old-uid'), ack: 'PENDING' }) });
   await f.claim('u1', 't1');
-  assert.deepEqual([f.sub('u1').state, f.sub('u1').error], ['none', 'other-account']);
-  assert.equal(f.token('t1'), undefined);
-  assert.equal(f.calls.ack.length, 0);
+  assert.deepEqual([f.sub('u1').state, f.sub('u1').error, f.token('t1').uid], ['active', null, 'u1']);
+  assert.equal(f.calls.ack.length, 1);
+  // 이미 묶인 토큰은 다른 계정이 쓸 수 없어요
+  await f.claim('u2', 't1');
+  assert.deepEqual([f.sub('u2').state, f.sub('u2').error, f.token('t1').uid], ['none', 'other-account', 'u1']);
 });
 
 test('계정 표시가 없으면 먼저 쓴 계정에만 묶여요', async () => {
@@ -217,7 +219,8 @@ test('잘못된 토큰은 invalid, 그 밖의 실패는 retry', async () => {
 });
 
 test('오류는 있던 구독을 지우지 않아요', async () => {
-  const f = setup({ t1: api(), t2: 500, t3: api({ account: 'x' }), t4: api({ product: 'other' }) });
+  const f = setup({ t1: api(), t2: 500, t3: api(), t4: api({ product: 'other' }) });
+  await f.claim('u2', 't3');   // 남의 것이 된 토큰
   await f.claim('u1', 't1');
   for (const t of ['t2', 't3', 't4', 'nothing']) {
     f.clock += 1000;

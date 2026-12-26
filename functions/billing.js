@@ -135,8 +135,8 @@ async function handleClaim(deps, uid, claim) {
   }
   const sub = toSub(api);
   if (!sub) return setError(deps, uid, 'invalid', claimAt);
-  const account = api.externalAccountIdentifiers && api.externalAccountIdentifiers.obfuscatedExternalAccountId;
-  if (account && account !== sha256(uid)) return setError(deps, uid, 'other-account', claimAt);
+  // 살 때의 계정 표시(obfuscatedExternalAccountId)는 보지 않아요. 계정을 지우고 다시 만든 사람도 남은 구독을 써야 해서요.
+  // 토큰 하나는 한 계정에만 묶이니(subTokens) 여러 계정이 나눠 쓸 수는 없어요
   const done = await save(deps, uid, token, sub, {
     claimAt, linked: api.linkedPurchaseToken, pending: api.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_PENDING'
   });
