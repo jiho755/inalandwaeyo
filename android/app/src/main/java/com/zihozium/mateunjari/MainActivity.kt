@@ -42,10 +42,12 @@ import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
 
 class MainActivity : AppCompatActivity() {
     private var webView: WebView? = null
@@ -57,6 +59,7 @@ class MainActivity : AppCompatActivity() {
     private var mainFrameFailed = false
     private var rendererGone = false
     private var startUrl = UrlPolicy.START_URL
+    private val billing by lazy { Billing(this) }
 
     /** 알림 허용 창의 답을 기다리는 요청 */
     private var permissionWaiting: Pair<String, JavaScriptReplyProxy>? = null
@@ -346,8 +349,33 @@ class MainActivity : AppCompatActivity() {
                     val ok = Push.openSettings(this)
                     reply.postMessage(if (ok) BridgeMessage.okReply(r.id) else BridgeMessage.failReply(r.id, "unavailable"))
                 }
+                is BridgeRequest.BillingInfo -> answerBilling(r.id, reply) { billing.billingInfo(r.id) }
+                is BridgeRequest.Buy -> answerBilling(r.id, reply) { billing.buy(r.id, r.plan, r.account) }
+                is BridgeRequest.Purchases -> answerBilling(r.id, reply) { billing.purchases(r.id) }
             }
         }
+    }
+
+    /** 오류가 나거나 화면이 닫혀도 답은 꼭 한 번 보내요. */
+    private fun answerBilling(id: String, reply: JavaScriptReplyProxy, work: suspend () -> String) {
+        lifecycleScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            var out = BridgeMessage.failReply(id, "error")
+            try {
+                out = work()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 아래에서 error 로 답해요
+            } finally {
+                // 웹뷰가 이미 없어졌으면 보낼 곳이 없어요
+                runCatching { reply.postMessage(out) }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        billing.onResume()
     }
 
     private fun biometricAuthenticators(): Int =
@@ -478,6 +506,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         Push.onNewToken = null
+        billing.close()
         cover.stop()
         webView?.let {
             (it.parent as? ViewGroup)?.removeView(it)
