@@ -1,5 +1,6 @@
 package com.zihozium.mateunjari
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** 웹 페이지가 보낸 메시지 `{id, op, ...}` 를 읽고, 답 `{id, ok, ...}` 를 만들어요. */
@@ -29,7 +30,22 @@ sealed class BridgeRequest {
     /** 알림 허용 묻기. */
     data class PushPermission(override val id: String) : BridgeRequest()
     data class NotifySettings(override val id: String) : BridgeRequest()
+
+    /** 구독 요금제와 가격. */
+    data class BillingInfo(override val id: String) : BridgeRequest()
+
+    /** 구독 구매. plan 은 monthly, yearly. account 는 sha256(uid) 소문자 hex. */
+    data class Buy(override val id: String, val plan: String, val account: String) : BridgeRequest()
+
+    /** 지금 가진 구독. */
+    data class Purchases(override val id: String) : BridgeRequest()
 }
+
+/** trial 은 지금 받을 수 있는 무료 기간(P1M). 없으면 null. */
+data class BillingPlan(val plan: String, val price: String, val micros: Long, val currency: String, val trial: String?)
+
+/** state 는 purchased, pending. */
+data class BillingPurchase(val token: String, val state: String, val renews: Boolean)
 
 sealed class ParseResult {
     data class Ok(val request: BridgeRequest) : ParseResult()
@@ -49,6 +65,7 @@ object BridgeMessage {
     private val idRe = Regex("^[A-Za-z0-9_-]{1,64}$")
     private val colorRe = Regex("^#[0-9a-fA-F]{6}$")
     private val clientIdRe = Regex("^[A-Za-z0-9._-]{1,200}$")
+    private val accountRe = Regex("^[0-9a-f]{64}$")
 
     fun parse(raw: String?): ParseResult {
         if (raw == null || raw.length > MAX_IMAGE_RAW) return ParseResult.Invalid(null)
@@ -98,6 +115,15 @@ object BridgeMessage {
             "pushToken" -> ParseResult.Ok(BridgeRequest.PushToken(id))
             "pushPermission" -> ParseResult.Ok(BridgeRequest.PushPermission(id))
             "notifySettings" -> ParseResult.Ok(BridgeRequest.NotifySettings(id))
+            "billingInfo" -> ParseResult.Ok(BridgeRequest.BillingInfo(id))
+            "buy" -> {
+                val p = o.opt("plan") as? String
+                val a = o.opt("account") as? String
+                if ((p == "monthly" || p == "yearly") && a != null && accountRe.matches(a)) {
+                    ParseResult.Ok(BridgeRequest.Buy(id, p, a))
+                } else ParseResult.Invalid(id)
+            }
+            "purchases" -> ParseResult.Ok(BridgeRequest.Purchases(id))
             else -> ParseResult.Invalid(id)
         }
     }
@@ -139,6 +165,26 @@ object BridgeMessage {
 
     fun grantedReply(id: String, granted: Boolean): String =
         JSONObject().put("id", id).put("ok", true).put("granted", granted).toString()
+
+    fun billingInfoReply(id: String, plans: List<BillingPlan>): String {
+        val a = JSONArray()
+        for (p in plans) {
+            a.put(
+                JSONObject().put("plan", p.plan).put("price", p.price).put("micros", p.micros)
+                    .put("currency", p.currency).put("trial", p.trial ?: JSONObject.NULL)
+            )
+        }
+        return JSONObject().put("id", id).put("ok", true).put("plans", a).toString()
+    }
+
+    fun buyReply(id: String, token: String, state: String): String =
+        JSONObject().put("id", id).put("ok", true).put("token", token).put("state", state).toString()
+
+    fun purchasesReply(id: String, purchases: List<BillingPurchase>): String {
+        val a = JSONArray()
+        for (p in purchases) a.put(JSONObject().put("token", p.token).put("state", p.state).put("renews", p.renews))
+        return JSONObject().put("id", id).put("ok", true).put("purchases", a).toString()
+    }
 
     fun failReply(id: String, code: String): String =
         JSONObject().put("id", id).put("ok", false).put("code", code).toString()
