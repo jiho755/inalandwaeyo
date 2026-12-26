@@ -153,10 +153,12 @@ async function noticeLeader(deps, uid, today, hour) {
   const due = v => { const at = notiAt(v); return at && at.h === hour ? { d: at.d, date: addDays(today, at.d) } : null; };
   const notify = obj(root.notify), dl = due(notify.dl), eve = due(notify.eve);
   if (!dl && !eve) return 0;
+  // 구독이 끝나 무료로 쓸 팀을 골랐으면 나머지 팀은 보기만 해서 알리지 않아요
+  const free = root.teams.some(t => t && t.id === root.free) ? root.free : null;
   let count = 0;
   const push = async m => { if (m) { await send(deps, uid, m); count++; } };
   for (const t of root.teams) {
-    if (!t || typeof t !== 'object' || t.sample) continue;
+    if (!t || typeof t !== 'object' || t.sample || (free && t.id !== free)) continue;
     if (dl) {
       for (const [month, deadline] of Object.entries(obj(t.deadline))) {
         if (!/^\d{4}-\d{2}$/.test(month) || typeof deadline !== 'string' || deadline.slice(0, 10) !== dl.date) continue;

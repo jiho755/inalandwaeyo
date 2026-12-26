@@ -193,12 +193,14 @@ export function makeStore() {
     return {};
   }
   function listDocs(colPath) { const n = colPath.split('/').length + 1; return [...docs.entries()].filter(([p]) => p.startsWith(colPath + '/') && p.split('/').length === n).map(([p, v]) => ({ path: p, data: v.data })); }
+  // 폰마다 듣기 번호를 1부터 세서, 폰 번호를 붙여 구분해요
+  const pages = new Map(), keyOf = (page, id) => { if (!pages.has(page)) pages.set(page, pages.size + 1); return pages.get(page) + '/' + id; };
   function notify(paths) {
-    for (const [id, l] of listeners) {
-      if (l.doc ? paths.includes(l.path) : paths.some(p => p.startsWith(l.path + '/'))) pushTo(id, l);
+    for (const [, l] of listeners) {
+      if (l.doc ? paths.includes(l.path) : paths.some(p => p.startsWith(l.path + '/'))) pushTo(l);
     }
   }
-  function pushTo(id, l) { const one = docs.get(l.path), docsNow = l.doc ? (one ? [{ path: l.path, data: one.data }] : []) : listDocs(l.path); l.page.evaluate(([i, d]) => window.__fbPush && window.__fbPush(i, d), [id, docsNow]).catch(() => {}); }
+  function pushTo(l) { const one = docs.get(l.path), docsNow = l.doc ? (one ? [{ path: l.path, data: one.data }] : []) : listDocs(l.path); l.page.evaluate(([i, d]) => window.__fbPush && window.__fbPush(i, d), [l.id, docsNow]).catch(() => {}); }
   store.handle = async (source, op, a) => {
     store.calls++;
     if (store.failNext) { const f = store.failNext; store.failNext = null; return { error: f }; }
@@ -218,9 +220,9 @@ export function makeStore() {
       }
       case 'listen': {
         if (a.doc ? !check('get', a.path, auth) : !check('list', a.path + '/x', auth)) return { error: 'permission-denied' };
-        const l = { page: source.page, path: a.path, doc: !!a.doc }; listeners.set(a.id, l); setTimeout(() => pushTo(a.id, l), 0); return { value: null };
+        const l = { id: a.id, page: source.page, path: a.path, doc: !!a.doc }; listeners.set(keyOf(source.page, a.id), l); setTimeout(() => pushTo(l), 0); return { value: null };
       }
-      case 'unlisten': listeners.delete(a.id); return { value: null };
+      case 'unlisten': listeners.delete(keyOf(source.page, a.id)); return { value: null };
     }
     return { error: 'unimplemented' };
   };

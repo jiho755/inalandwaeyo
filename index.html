@@ -480,6 +480,11 @@ body{ word-break:keep-all; overflow-wrap:anywhere; }
 .chip svg{ margin-left:0.375rem; }
 html[data-font=s]{ font-size:90%; } html[data-font=l]{ font-size:115%; } html[data-font=x]{ font-size:130%; }
 .sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+/* 무료로 쓸 팀 고르기, 보기만 하는 팀 */
+.freeb{ display:grid; gap:0.75rem; } .freeb p{ margin:0; } .freeb > p:first-child{ font-weight:600; }
+.lockcard{ display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem 0.75rem; } .lockcard > div{ flex:1 1 11rem; min-width:0; } .lockcard .btn{ flex:none; } .lockcard h3,.lockcard p{ overflow-wrap:anywhere; }
+.tag.lk{ flex:none; color:var(--muted); }
+:is(.btn,.icon-btn,.mini,.linkrow,.memobox,.dtp input,input)[aria-disabled=true]{ opacity:.45; cursor:default; } .chip[aria-disabled=true]{ opacity:.7; cursor:default; }
 /* 플러스 안내 */
 .plusb{ display:grid; gap:1rem; padding-top:0.25rem; } .plusb p{ margin:0; } .plusb .pw{ font-weight:600; }
 .plusb .pl{ list-style:none; margin:0; padding:0; display:grid; gap:0.75rem; } .plusb .pl li{ display:flex; gap:0.75rem; align-items:flex-start; } .plusb .pl .ic{ flex:none; color:var(--plum); margin-top:0.125rem; } .plusb .pl b,.plusb .pl span{ display:block; } .plusb .pl b{ font-weight:600; } .plusb .pl span{ font-size:max(13px,0.875rem); color:var(--muted); }
@@ -962,6 +967,7 @@ function sanitizeRoot(raw) {
   teams.forEach(normalize);
   const root = { v: 2, cur: teams[0] ? teams[0].id : '', teams, people }, notify = cleanNotify(raw.notify);
   if (notify) root.notify = notify;
+  if (typeof raw.free === 'string' && teams.some(t => t.id === raw.free)) root.free = raw.free;   // 구독이 끝난 뒤 무료로 쓰기로 고른 팀
   return root;
 }
 // 미리 알림 값: 끄면 false, 1일 전이면 그 시(6~23), 더 일찍이면 { d, h }. 기본값이면 칸을 만들지 않아요(저장 해시 유지)
@@ -976,7 +982,7 @@ function blankRoot() { const t = newTeam(''); return { v: 2, cur: t.id, teams: [
 const isPlaceholder = t => !t.team.trim() && !t.members.length && !t.roles.length && !t.gone.length && !t.temps.length && !t.gatherSet && !Object.keys(t.polls).length && !Object.keys(t.plan).length && !Object.keys(t.published).length;
 const noTeam = () => R.teams.length === 1 && isPlaceholder(R.teams[0]);
 const stripMonth = t => { const o = Object.assign({}, t); delete o.month; return o; };
-function serRoot(r) { r = r || R; return JSON.stringify({ v: 2, teams: r.teams.map(stripMonth), people: r.people, notify: r.notify }); }   // 클라우드와 이 폰에 저장하는 모양 (보고 있는 달·팀은 빠져요)
+function serRoot(r) { r = r || R; return JSON.stringify({ v: 2, teams: r.teams.map(stripMonth), people: r.people, notify: r.notify, free: r.free }); }   // 클라우드와 이 폰에 저장하는 모양 (보고 있는 달·팀은 빠져요)
 function readDev() { try { const o = JSON.parse(localStorage.getItem(DEV_KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
 function writeDev() { try { localStorage.setItem(DEV_KEY, JSON.stringify({ cur: R.cur, months: Object.fromEntries(R.teams.map(t => [t.id, t.month])) })); } catch (e) { /* ignore */ } }
 function applyDev(r) {
@@ -1302,6 +1308,7 @@ function reasonsFor(st, date, role, idx, mem, prev) {
 
 /* ---------- mutate ---------- */
 function commit(fn, opts) {
+  if (teamLocked(state)) { render(); return; }   // 보기만 하는 팀은 바꾸지 않아요 (화면에서도 막아요)
   if (ui.resNote) { ui.note = ''; ui.attn = false; ui.resNote = false; }   // 지난 작업 결과 안내는 다음 변경 때 지워요
   ui.gnote = null;
   fn(state);
@@ -1489,7 +1496,7 @@ function paintSheet() {
   const y = SH.sc.scrollTop;
   SH.title.replaceChildren(...[].concat(SH.o.title())); SH.inn.replaceChildren(b);
   SH.inn.querySelectorAll(TYPED).forEach(el => { el._base = el.value; });   // 적던 글을 지키려면 그릴 때의 값을 기억해 둬야 해요
-  fitSheet(); SH.sc.scrollTop = y; SH.paint();
+  lockPaint(sheet); fitSheet(); SH.sc.scrollTop = y; SH.paint();
 }
 // 처음 높이(lo)와 다 펼친 높이(hi). 높이는 키보드가 없을 때(full) 기준으로 두고, 키보드가 덮으면 max-height가 바로 줄여요.
 // 그래야 키보드가 오르내리는 순간에도 시트의 윗변이 제자리에 있어요 (스크립트로 줄이면 한 박자 늦어 위로 튀어요)
@@ -1697,7 +1704,7 @@ function teamList() {
     if (to != null) { e.preventDefault(); os[to].focus(); }
     else if (e.key === 'Tab') closeTeamMenu();
   } }, R.teams.map(t => h('button', { type: 'button', class: 'topt', role: 'option', 'aria-selected': t.id === R.cur ? 'true' : 'false', tabindex: t.id === R.cur ? '0' : '-1', fk: 'team:' + t.id, onclick: () => pick(t) },
-    h('span', { class: 'nm' }, teamName(t), t.pinned ? pinMark() : null), h('span', { class: 'c', text: ppl(t.members.length) }))));
+    h('span', { class: 'nm' }, teamName(t), t.pinned ? pinMark() : null), lockTag(t), h('span', { class: 'c', text: ppl(t.members.length) }))));
   // 목록 밖을 누르면 닫기만 해요 (뒤에 있는 버튼이 같이 눌리지 않게)
   return [h('div', { class: 'tdim', onclick: () => closeTeamMenu() }), list];
 }
@@ -2203,7 +2210,7 @@ function saveMonthImage(t, btn) {
 }
 function viewPlan() {
   const st = state, dates = monthDates(st, st.month), root = h('div');
-  root.append(header(T('배정표')), teamPick());
+  root.append(header(T('배정표')), teamPick(), lockCard(st) || '');
   if (!st.roles.length || !st.members.length) {
     // 역할이나 팀원이 없으면 팀 관리로 가는 버튼만 보여요
     root.classList.add('fillv');
@@ -2284,7 +2291,7 @@ function allOk(mem) {
 }
 function viewOff() {
   const st = state, dates = monthDates(st, st.month), root = h('div');
-  root.append(header(T('일정 취합')), teamPick());
+  root.append(header(T('일정 취합')), teamPick(), lockCard(st) || '');
   if (!st.members.length && (!st.roles.length || st.sample)) {
     // 배정표와 같아요: 문구는 화면 가운데, 팀 관리 이동는 아래
     root.classList.add('fillv');
@@ -2554,7 +2561,7 @@ function pendTick() {
     const month = state.month, poll = state.polls[month];
     if (!poll || live.counts[poll.id] != null || live.err[poll.id] || now - p.freeAt >= PEND_ANSWER_MS) {
       dropPend();
-      if (pollOpenNow(month) && state.members.some(m => !isAnswered(state, m.id, month))) nudgeDialog(state, month);
+      if (!teamLocked(state) && pollOpenNow(month) && state.members.some(m => !isAnswered(state, m.id, month))) nudgeDialog(state, month);
       return;
     }
   } else p.freeAt = 0;
@@ -2813,7 +2820,7 @@ const PLUS_KEY = 'rota.plus.v1', PLUS_SLACK = 6 * 3600e3, PLUS_PKG = 'com.zihozi
 const PLUS_MANAGE = 'https://play.google.com/store/account/subscriptions?sku=plus&package=' + PLUS_PKG, PLUS_APP = 'https://play.google.com/store/apps/details?id=' + PLUS_PKG;
 const plusSaved = (() => { try { const o = JSON.parse(localStorage.getItem(PLUS_KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } })();
 // store: 이 앱에서 구독 상품이 보이는지, doc: 서버가 적은 구독, loaded: 이번에 서버에서 받았는지, wait: 서버 답을 기다리는 곳들
-const plus = { live: PLUS_LIVE, store: plusSaved.store === true, uid: plusSaved.uid || null, doc: plusSaved.doc || null, loaded: false, off: null, plans: null, err: '', pick: 'monthly', busy: '', note: '', attn: false, why: '', then: null, wait: [], was: null, asked: 0, asking: false, away: false };
+const plus = { live: PLUS_LIVE, store: plusSaved.store === true, uid: plusSaved.uid || null, doc: plusSaved.doc || null, loaded: false, off: null, plans: null, err: '', pick: 'monthly', busy: '', note: '', attn: false, why: '', then: null, wait: [], was: null, asked: 0, asking: false, away: false, checked: false };
 const plusKeep = () => { try { localStorage.setItem(PLUS_KEY, JSON.stringify({ store: plus.store, uid: plus.uid, doc: plus.doc })); } catch (e) { /* ignore */ } };
 const plusGate = () => plus.live || plus.store;
 function isPlus() {   // 자동으로 이어지는 구독은 새 기간을 확인하는 동안 끊기지 않게 조금 기다려 줘요
@@ -2830,7 +2837,7 @@ function plusPaint() { plusApply(); if (sheetOn('plus')) paintSheet(); bgRender(
 function plusStart(user) {
   if (plus.off) { plus.off(); plus.off = null; }
   if (plus.uid !== (user ? user.uid : null)) { plus.doc = null; plus.uid = user ? user.uid : null; }
-  plus.loaded = false; plus.busy = ''; plus.note = ''; plus.asked = 0; plus.asking = plus.away = false; plusKeep();
+  plus.loaded = false; plus.busy = ''; plus.note = ''; plus.asked = 0; plus.asking = plus.away = false; plus.checked = !native; ui.freeAsked = false; plusKeep();
   if (!user) { plus.then = null; return; }
   plus.off = backend.subWatch(user.uid, d => { const first = !plus.loaded; plus.doc = d; plus.loaded = true; plusKeep(); plus.wait.splice(0).forEach(f => f()); plusPaint(); if (first) plusAsk(0); }, () => { plus.loaded = true; plus.wait.splice(0).forEach(f => f()); });
   if (native) setTimeout(plusStoreCheck, 1500);
@@ -2851,10 +2858,12 @@ async function plusAsk(gap) {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { const gap = plus.away ? 0 : 10 * 60e3; plus.away = false; plusAsk(gap); } });
 // 구독 상품이 보이는 앱인지 보고, 이 폰의 스토어 계정에 있는 구독을 서버에 다시 알려요 (폰을 바꿨거나 확인이 끊겼을 때)
 async function plusStoreCheck() {
-  if (!await plusLoad(true) || !sync.user || isPlus()) return;
-  const uid = sync.user.uid;
-  await plusNext(5000);
-  try { const r = await native.call('purchases', {}, 20000); for (const p of r.purchases || []) if (sync.user && sync.user.uid === uid && !isPlus()) await plusClaim(p.token); } catch (e) { /* 다음에 열 때 다시 봐요 */ }
+  const uid = plus.uid;
+  if (await plusLoad(true) && sync.user && !isPlus()) {
+    await plusNext(5000);
+    try { const r = await native.call('purchases', {}, 20000); for (const p of r.purchases || []) if (sync.user && sync.user.uid === uid && !isPlus()) await plusClaim(p.token); } catch (e) { /* 다음에 열 때 다시 봐요 */ }
+  }
+  if (plus.uid === uid) { plus.checked = true; bgRender(); }
 }
 const plusNext = ms => plus.loaded ? Promise.resolve() : new Promise(ok => { plus.wait.push(ok); setTimeout(ok, ms); });
 async function plusLoad(quiet) {
@@ -2924,6 +2933,69 @@ function openPlus(why, then) {
   if (native && !plus.plans) plusLoad();
   plusAsk(10000);
 }
+/* ---- 무료는 팀 1개 ----
+   구독이 끝났는데 팀이 둘 이상이면 무료로 쓸 팀을 하나 골라요(R.free). 한 번 고르면 못 바꾸고, 나머지 팀은 보기만 해요.
+   다시 구독하면 모두 풀리고 고른 것도 지워져요. 고른 팀을 삭제해도 팀이 둘 이상이면 다시 골라요 */
+const realTeams = () => R.teams.filter(t => !t.sample);
+const freeTeam = () => { const t = R.free ? teamById(R.free) : null; return t && !t.sample ? t : null; };
+// 골라야 하는지. 서버와 이 폰의 스토어에서 구독이 없는 것을 확인하고, 계정 자료를 받은 뒤에만 물어요
+const needFree = () => plusLocked() && realTeams().length > 1 && !freeTeam() && !!sync.user && sync.ready && plus.loaded && plus.checked;
+function teamLocked(st) {
+  if (!st || st.sample || !plusLocked() || realTeams().length < 2) return false;
+  const f = freeTeam();
+  return f ? f.id !== st.id : needFree();
+}
+function lockSay() {
+  if (needFree()) openFree(); else toast(T('보기만 할 수 있는 팀이에요. 플러스를 구독하면 다시 쓸 수 있어요.'), 3500);
+}
+function openFree() {
+  openSheet({ key: 'free', title: () => T('무료로 쓸 팀 고르기'), max: 0.94, onClose: render, body: () => {
+    if (!plusLocked() || realTeams().length < 2 || freeTeam()) return null;   // 자료를 맞추는 동안에는 닫지 않아요
+    return h('div', { class: 'freeb' },
+      h('p', { text: T('무료로는 팀을 1개만 쓸 수 있어요. 계속 쓸 팀을 골라 주세요.') }),
+      h('p', { class: 'hint', text: T('나머지 팀은 지워지지 않고, 보기만 할 수 있어요.') + ' ' + T('플러스를 구독하면 모든 팀을 쓸 수 있어요.') }),
+      h('div', { class: 'dlg-list' }, realTeams().map(t => h('button', { class: 'cand', fk: 'free:' + t.id, onclick: () => askFree(t.id) }, h('span', { class: 'nm', text: teamName(t) }), h('span', { class: 'c', text: ppl(t.members.length) })))),
+      h('button', { class: 'btn ghost wide', fk: 'freeplus', text: T('플러스 보기'), onclick: () => openPlus() }));
+  } });
+}
+function askFree(id) {
+  const t = teamById(id); if (!t) return;
+  confirmDlg(T('무료로 쓸 팀'), T("'{team}' 팀만 무료로 계속 쓰고, 나머지 팀은 보기만 할 수 있어요.", { team: teamName(t) }) + ' ' + T('한 번 고르면 바꿀 수 없어요.') + ' ' + T('이 팀으로 할까요?'), T('확인'), () => {
+    if (!needFree() || !teamById(id)) return;
+    commitRoot(r => { r.free = id; r.cur = id; }, { quiet: true });
+    closeSheet(); render(); toast(T("이제 '{team}' 팀을 무료로 써요.", { team: teamName(teamById(id)) }));
+  });
+}
+// 1초마다: 다시 구독했으면 고른 것을 지우고, 골라야 하면 화면이 비었을 때 한 번 물어봐요 (앱을 열 때마다)
+function freeTick() {
+  if (R.free && sync.user && sync.ready && plus.loaded && isPlus()) { commitRoot(r => { delete r.free; }, { quiet: true }); bgRender(); return; }
+  if (!ui.freeAsked && needFree() && screenFree() && !pend && !mustWait() && !(document.activeElement && document.activeElement.matches(TYPED))) { ui.freeAsked = true; openFree(); bgRender(); }
+}
+// 보기만 하는 팀의 화면 위에 두는 안내 (두 줄과 버튼)
+function lockCard(st) {
+  if (!teamLocked(st)) return null;
+  const f = freeTeam();
+  return h('section', { class: 'card lockcard', id: 'lockcard' }, h('div', {}, h('h3', { text: f ? T('보기만 할 수 있는 팀이에요.') : T('무료로 쓸 팀을 골라 주세요.') }),
+    h('p', { class: 'hint', text: f ? T('무료로 쓰는 팀: {team}', { team: teamName(f) }) : T('고르기 전에는 보기만 할 수 있어요.') })),
+    h('button', { class: 'btn ghost sm', fk: 'lockgo', text: f ? T('플러스 보기') : T('팀 고르기'), onclick: () => f ? openPlus() : openFree() }));
+}
+const lockTag = t => teamLocked(t) ? h('span', { class: 'tag lk', text: T('보기만') }) : null;
+/* 보기만 하는 팀의 화면에서는 아래에 적은 것(보기, 옮겨 다니기, 팀 삭제)만 눌려요. 새로 만드는 버튼은 저절로 막혀요 */
+const LOOK = /^(tsw|mprev|mnext|tprev|tnext|monthview|shclose|gather|offdays|hand|goteam|goplan|pback|teamdel|msearch|lockgo|choosemain)$|^(team|cal|sel|rf|swrow):/;
+const lookTeam = () => { const t = ui.tab === 'plan' || ui.tab === 'off' ? state : ui.tab === 'people' && !ui.nt && ui.peopleTeam ? teamById(ui.peopleTeam) : null; return !!t && !sheetOn('free') && !sheetOn('plus') && teamLocked(t); };
+const canLook = el => !!el.closest('header.top') || (LOOK.test(el.dataset.fk || '') && !(el.classList.contains('free') && /^cal:/.test(el.dataset.fk)));
+const PRESSABLE = 'button,input,textarea,select,a';
+function lockPaint(box) {
+  if (!lookTeam()) return;
+  box.querySelectorAll(PRESSABLE).forEach(el => { if (canLook(el)) return; el.setAttribute('aria-disabled', 'true'); if (el.matches(TYPED)) el.readOnly = true; });
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest ? e.target.closest(PRESSABLE + ',label') : null;
+  if (!el || !inUI(el) || !lookTeam()) return;
+  if (el.tagName === 'LABEL' ? !el.control || canLook(el.control) : canLook(el)) return;
+  e.preventDefault(); e.stopPropagation(); lockSay();
+}, true);
+document.addEventListener('keydown', e => { if (e.target.matches && e.target.matches(TYPED) && e.target.readOnly && inUI(e.target) && e.key === 'Enter' && lookTeam()) { e.preventDefault(); e.stopPropagation(); lockSay(); } }, true);
 const plusDay = ms => { const d = new Date(ms); return labelD(ymd(d.getFullYear(), d.getMonth() + 1, d.getDate())); };
 function plusStatus() {
   const d = sync.user && plus.uid === sync.user.uid ? plus.doc : null, day = d && d.until ? plusDay(d.until) : '';
@@ -2942,7 +3014,7 @@ function plusBody() {
   const link = (t, href, fk) => h('a', { class: 'btn fill wide', href, fk, target: native ? null : '_blank', rel: 'noopener', text: t });
   if (has) {
     const manage = link(T('Play 스토어에서 관리하기'), PLUS_MANAGE, 'plusmanage'); manage.addEventListener('click', () => { plus.away = true; });
-    body.append(h('p', { class: 'ps', role: 'status', text: plus.asking ? T('구독 상태를 확인하고 있어요…') : plusStatus() }), manage); if (!plus.doc.renews) body.append(h('p', { class: 'hint', text: T('그 뒤에도 자료는 그대로 남아요.') })); return body; }
+    body.append(h('p', { class: 'ps', role: 'status', text: plus.asking ? T('구독 상태를 확인하고 있어요…') : plusStatus() }), manage); if (!plus.doc.renews) body.append(h('p', { class: 'hint', text: T('그 뒤에도 자료는 그대로 남아요.') + (realTeams().length > 1 ? ' ' + T('팀은 하나만 골라 무료로 쓰고, 나머지는 보기만 할 수 있어요.') : '') })); return body; }
   if (!native) { body.append(h('p', { text: T('구독은 안드로이드 앱에서 할 수 있어요. 한 번 구독하면 여기서도 그대로 쓸 수 있어요.') })); if (plus.live) body.append(link(T('Play 스토어에서 앱 보기'), PLUS_APP, 'plusapp')); return body; }
   if (!sync.user) { body.append(h('p', { text: T('구독은 구글 계정에 저장돼요. 먼저 로그인해 주세요.') }), h('button', { class: 'btn fill wide', fk: 'pluslogin', text: T('구글로 로그인'), onclick: () => { const w = plus.why, f = plus.then; plus.then = null; closeSheet(true); go('settings'); startSignIn(() => needPlus(w, f || (() => {}))); } })); return body; }
   if (!plus.plans || plus.err) {
@@ -3692,8 +3764,7 @@ async function createPoll(from) {
   if (st.sample) return;
   if (!sync.user) { loginPrompt(() => { go(plan ? 'plan' : 'off'); createPoll(from); }); return; }
   if (!sync.ready) { say(T('저장된 자료를 확인하는 중이에요. 잠시 뒤에 다시 눌러 주세요.'), true); render(); return; }
-  // 구독이 끝나 팀이 여러 개 남아 있으면, 한 달에 한 팀까지 무료로 링크를 만들어요
-  if (plusLocked() && R.teams.some(t => t.id !== st.id && t.polls[month])) { needPlus('teams', () => createPoll(from)); return; }
+  if (teamLocked(st)) { lockSay(); return; }
   // 팀원이 없어도 역할이 있으면 만들 수 있어요: 팀원이 링크에서 이름을 직접 적어요
   if (!monthDates(st, month).length || !(st.members.length || st.roles.length)) { say(T('날짜와 역할이 있어야 링크를 만들 수 있어요.'), true); render(); return; }
   const dl = st.deadline[month];
@@ -3862,6 +3933,7 @@ function shareResult() {
   if (st.sample) return fail(T('예시 팀에서는 링크를 만들 수 없어요. 새로 시작해서 우리 팀을 만든 뒤에 눌러 주세요.'));
   if (!sync.user) { loginPrompt(() => { go('plan'); shareResult(); }); return; }
   if (!sync.ready) return fail(T('저장된 자료를 확인하는 중이에요. 잠시 뒤에 다시 눌러 주세요.'));
+  if (teamLocked(st)) { lockSay(); return; }
   if (!p) {
     if (!monthDates(st, month).length || !st.members.length || !st.roles.length) return fail(T('날짜, 역할, 팀원이 있어야 배정을 공유할 수 있어요.'));
     askPublish(doCreateConfirmed); return;
@@ -3948,6 +4020,7 @@ function guardSwaps(tid, sim, run, cancel) {
 const inTeam = (tid, fn) => r => fn(r.teams.find(x => x.id === tid));
 // 지금 팀의 배정을 바꿔요 (commit 과 같고, 걸린 대타 요청이 있으면 먼저 물어봐요). after 는 바꾼 뒤에 할 일
 function commitSlots(fn, opts, after, cancel) {
+  if (teamLocked(state)) { render(); return; }
   const tid = state.id;
   guardSwaps(tid, inTeam(tid, fn), () => { commit(fn, opts); if (after) after(); }, cancel);
 }
@@ -4819,7 +4892,7 @@ function viewPeople() {
     const names = t.members.map(m => m.name), tn = tempsOf(t, t.month).map(x => x.name);
     const fresh = t.members.filter(isNewMember).length;
     const card = h('button', { class: 'card tcard' + (isNewTeam(t) ? ' newteam' : ''), fk: 'tcard:' + t.id, 'aria-label': T('{name} 팀원 보기', { name: teamName(t) }) + (isNewTeam(t) ? ', ' + T('새 팀') : '') + (t.pinned ? ', ' + T('상단 고정') : '') + (fresh ? ', ' + T('새 팀원 {n}', { n: fresh }) : '') + (t.roles.length ? ', ' + T('역할') + ' ' + t.roles.map(r => r.name).join(', ') : ''), onclick: () => { setCur(t.id); ui.peopleTeam = t.id; ui.tnote = ''; render(); window.scrollTo(0, 0); } },
-      h('span', { class: 'tc-h' }, h('b', { text: teamName(t) }), t.pinned ? pinMark() : null, h('span', { class: 'hint', text: ' ' + ppl(t.members.length) }), fresh ? [' ', h('span', { class: 'tag newm', text: T('새 팀원 {n}', { n: fresh }) })] : null),
+      h('span', { class: 'tc-h' }, h('b', { text: teamName(t) }), t.pinned ? pinMark() : null, h('span', { class: 'hint', text: ' ' + ppl(t.members.length) }), teamLocked(t) ? [' ', lockTag(t)] : null, fresh ? [' ', h('span', { class: 'tag newm', text: T('새 팀원 {n}', { n: fresh }) })] : null),
       h('span', { class: 'tc-n', text: names.length ? names.join(', ') : T('팀원이 아직 없어요. 눌러서 추가해 주세요.') }),
       tn.length ? h('span', { class: 'hint', text: T('{mon} 임시: {names}', { mon: monthOnly(t.month), names: tn.join(', ') }) }) : null,
       t.roles.length ? h('span', { class: 'tc-roles' }, t.roles.map(r => h('span', { class: 'dow', text: r.name }))) : null);
@@ -5007,7 +5080,7 @@ function viewTeamMembers(st) {
   const root = h('div');
   const leave = () => { ui.peopleTeam = null; ui.tnote = ''; ui.search = ''; ui.rfilter = ''; render(); };
   root.append(h('button', { class: 'btn link back', fk: 'pback', text: T('← 팀 목록'), onclick: leave }));
-  root.append(header(teamName(st)));
+  root.append(header(teamName(st)), lockCard(st) || '');
   const head = [...root.childNodes], mid = h('div');
   const tn = markField(h('input', { type: 'text', id: 'teamName', value: st.team, maxlength: '20', placeholder: T('예: 운영팀'), 'aria-label': T('팀 이름'), fk: 'teamName' }), 'teamName');
   tn.addEventListener('change', () => { const v = tn.value.trim(); if (R.teams.some(t => t.id !== st.id && t.team.trim() === v && v)) { tn.value = st.team; setFieldErr('teamName', T('같은 이름의 팀이 있어요.')); return; } clearFieldErr('teamName'); if (v !== state.team) { commit(s => { s.team = v; }, { quiet: true }); render(); } });
@@ -5295,7 +5368,7 @@ function render() {
     paintSheet();
     shownScope = scopeNow();
     typedEls().forEach(el => { el._base = el.value; const old = typed.get(keyOf(el)); if (old) restoreTyped(el, old); });
-    fitNames(main); fitFrame();
+    lockPaint(main); fitNames(main); fitFrame();
     const mid = frameScroller();
     if (mid && fixedOn()) { window.scrollTo(0, 0); mid.scrollTop = pos; } else window.scrollTo(0, pos);
     if (!dlg.open && (fk || focusKey)) {
@@ -5324,7 +5397,7 @@ window.__rota = {
   fillMonth, runDayAuto, centerDelta, centerField, openSlot, openNeed, addDate, ferr, toast,
   useWeekdays: days => { state.weekdays = days; save(); render(); },   // 시험용: 새 팀은 모이는 요일이 비어 있어서, 요일을 정한 팀이 필요한 시험에서 써요
   giveAllRoles: () => { state.members.forEach(m => { m.roleIds = state.roles.map(r => r.id); }); save(); render(); },   // 시험용: 지금 팀의 모든 팀원에게 모든 역할
-  autoAssign, monthDates, normalize, getSlots, nudgeText, shareResult, plus, isPlus, plusLocked, plusPaint,
+  autoAssign, monthDates, normalize, getSlots, nudgeText, shareResult, plus, isPlus, plusLocked, plusPaint, teamLocked, needFree, openFree, commit, commitSlots,
   getState: () => state,
   getRoot: () => R, setRoot: r => { setRoot(applyDev(sanitizeRoot(r) || blankRoot())); render(); }, serRoot, setCur, teamById, nameOfId, xDuty,
   setState: s => { setRoot(applyDev(sanitizeRoot(s) || blankRoot())); render(); },
@@ -5340,6 +5413,7 @@ let dlSig = '';
 const dlSigNow = () => { const st = state, m = st.month, i = deadlineInfo(st, m); return i ? i.label + '|' + pollOpenNow(m, st) : ''; };
 dlSig = dlSigNow();
 setInterval(() => {
+  freeTick();
   const g = dlSigNow(); if (g === dlSig) return;
   const ae = document.activeElement;
   if (dlg.open || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) return;

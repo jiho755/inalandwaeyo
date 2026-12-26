@@ -270,3 +270,14 @@ test('며칠 뒤 문구: 시간이 있을 때, 달이 바뀔 때, 이상한 값'
   assert.equal(f.sent[0].data.act, 'day-2027-01-03');
   for (const eve of [{ d: 0, h: 19 }, { d: 8, h: 9 }, { d: 2 }, { h: 9 }, { d: 2, h: 5 }, { d: '2', h: 9 }, [2, 9]]) assert.equal(await setup([team()], { root: { notify: { eve } } }).run(), 1, JSON.stringify(eve));
 });
+
+test('무료로 쓸 팀을 골랐으면 나머지 팀은 알리지 않아요. 없는 팀을 가리키면 모두 알려요', async () => {
+  const two = () => [team(), team({ id: 't2', team: '찬양팀' })];
+  const all = setup(two()); await all.run();
+  const one = setup(two(), { root: { free: 't2' } }); await one.run();
+  const gone = setup(two(), { root: { free: 'zz' } }); await gone.run();
+  assert.equal(all.sent.length, 2);
+  assert.equal(one.sent.length, 1);
+  assert.match(one.sent[0].notification.body, /찬양팀/);
+  assert.equal(gone.sent.length, 2);
+});
