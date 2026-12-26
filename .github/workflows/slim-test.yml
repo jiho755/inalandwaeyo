@@ -1,0 +1,41 @@
+name: 줄인 앱 비교
+on:
+  push:
+    branches: [app-slim]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-java@v4.7.1
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-node@v4.4.0
+        with: { node-version: '22' }
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - uses: gradle/actions/setup-gradle@v4.4.1
+        with: { gradle-version: '8.14.3' }
+      - name: 세 가지로 만들기
+        working-directory: android
+        run: |
+          export MATEUNJARI_KEYSTORE_PATH="$PWD/test.keystore" MATEUNJARI_KEYSTORE_PASSWORD=mateunjari-test MATEUNJARI_KEY_ALIAS=test MATEUNJARI_KEY_PASSWORD=mateunjari-test
+          rm -f app/google-services.json
+          sed -i 's/WebView.setWebContentsDebuggingEnabled(debuggable)/WebView.setWebContentsDebuggingEnabled(true)/' app/src/main/java/com/zihozium/mateunjari/MainActivity.kt
+          one() { gradle --no-daemon assembleRelease > /tmp/$1.txt 2>&1 || { tail -40 /tmp/$1.txt; exit 1; }; cp app/build/outputs/apk/release/app-release.apk /tmp/$1.apk; echo "LOG size $1 $(stat -c %s /tmp/$1.apk)"; }
+          one slim
+          A=$(find ~/.gradle -name 'billing-9*.aar' | head -1); echo "LOG aar $A"; unzip -p "$A" proguard.txt | sed 's/^/LOG rule /'
+          grep -nE "billingclient|play_billing" app/build/outputs/mapping/release/usage.txt | head -5 | sed 's/^/LOG gone /' || true
+          printf '\n-keep class com.android.billingclient.** { *; }\n-keep class com.google.android.gms.internal.play_billing.** { *; }\n' >> app/proguard-rules.pro; one keep
+          sed -i 's/isMinifyEnabled = true/isMinifyEnabled = false/; s/isShrinkResources = true/isShrinkResources = false/' app/build.gradle.kts; one full
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: bash tools/slim-check.sh
