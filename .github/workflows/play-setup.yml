@@ -1,23 +1,29 @@
-name: 플레이 연결 확인
+name: 플레이 구독 상품
 
-# github-deploy 계정이 Play Console의 이 앱을 볼 수 있는지 봐요 (읽기만 해요)
+# tools/play-products.mjs 가 구독 상품을 만들어요. 이미 있으면 지금 모습만 보여 줘요
 on:
   push:
     branches: [main]
     paths:
-      - '.github/workflows/play-setup.yml'
+      - 'tools/play-products.mjs'
   workflow_dispatch:
 
 permissions:
   contents: read
   id-token: write
 
+concurrency:
+  group: play-products
+  cancel-in-progress: false
+
 jobs:
-  setup:
+  products:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4.2.2
+
       - name: Google 로그인 (키 없이)
         id: auth
         uses: google-github-actions/auth@v2.1.10
@@ -27,9 +33,7 @@ jobs:
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
 
-      - name: 확인
+      - name: 구독 상품 만들기·확인
         env:
-          T: ${{ steps.auth.outputs.access_token }}
-        run: |
-          curl -sS -o out.json -w 'RESULT http %{http_code}\n' -H "Authorization: Bearer $T" "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.zihozium.inalandwaeyo/subscriptions"
-          jq -r '"RESULT " + (.error.message // ("상품 " + ((.subscriptions // []) | length | tostring) + "개"))' out.json
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node tools/play-products.mjs
