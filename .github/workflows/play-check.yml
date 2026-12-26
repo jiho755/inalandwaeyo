@@ -1,0 +1,31 @@
+name: 플레이 권한 확인
+
+# 배포 계정이 내부 테스트에 올릴 수 있는지 봐요 (tools/play-check.mjs). 스토어는 바꾸지 않아요
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/play-check.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - id: auth
+        uses: google-github-actions/auth@v2.1.10
+        with:
+          workload_identity_provider: projects/544560953810/locations/global/workloadIdentityPools/github/providers/github-provider
+          service_account: github-deploy@service-rota-f45ef.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+      - env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node tools/play-check.mjs
