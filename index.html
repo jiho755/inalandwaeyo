@@ -204,6 +204,7 @@ textarea{ min-height:6rem; resize:vertical; }
 .need-row > :first-child{ flex:1; min-width:0; }
 .need-row .nm{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; word-break:keep-all; overflow-wrap:anywhere; }
 .need-row .step{ flex:none; }
+.need-row.flat{ padding:0; border:0; } .need-row.flat .fld{ margin:0; }
 @media (max-width:360px){
   .need-row .step .icon-btn{ width:44px; height:44px; }
   .need-row .step output{ min-width:2rem; font-size:0.875rem; }
@@ -240,6 +241,10 @@ textarea{ min-height:6rem; resize:vertical; }
 .step output{ min-width:2.25rem; text-align:center; font-weight:600; font-variant-numeric:tabular-nums; }
 .item{ padding:0.75rem 0; border-top:1px solid var(--line); }
 .item:first-of-type{ border-top:0; }
+/* 팀 추가: 역할이 많아도 입력 줄은 위에 붙어 있고, 방금 넣은 역할이 그 아래로 보여요 */
+.stick{ position:sticky; top:0; z-index:2; background:var(--bg); padding:0.25rem 0; margin:0.25rem 0 -0.25rem; } .rlist .need-row{ scroll-margin-top:4rem; }
+.rlist{ margin-top:0.75rem; border-bottom:1px solid var(--line); } .rlist .need-row .nm{ font-weight:500; } .rlist .rx{ margin:0 -0.625rem 0 0; color:var(--muted); }
+.rolechips .cnt{ color:var(--muted); font-weight:400; }
 .rolechips{ display:flex; flex-wrap:wrap; gap:0.375rem; margin-top:0.5rem; }
 /* 배정표: 정한 날짜가 없으면 달력 아래 남는 자리 한가운데에 안내를, 공유 상태와 공유 버튼은 화면 맨 아래에 둬요 */
 .empty-mid{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0.5rem; text-align:center; color:var(--muted); }
@@ -305,7 +310,7 @@ nav.tabs{
 .ferr{ font-size:max(13px,0.875rem); color:var(--acc-ink); background:var(--acc-bg); border-radius:0.625rem; padding:0.375rem 0.75rem; margin-top:0.375rem; }
 .ferr:empty{ display:none; }
 .dlg-form{ display:grid; gap:20px; padding-bottom:24px; }  /* 아래 버튼과는 12px → 36px */
-.fgrp{ display:grid; gap:6px; }
+.fgrp{ display:grid; gap:6px; } .fgrp[hidden]{ display:none; }
 .fgrp > .ferr, .fgrp > .fld, .fgrp > .pick, .fgrp > .rolechips{ margin:0; }
 input[aria-invalid=true],textarea[aria-invalid=true]{ border-color:var(--acc-line); }
 .cal{ margin-top:0.75rem; }
@@ -1109,6 +1114,27 @@ function xDuty(st, m, date) {
   return out;
 }
 function xOff(st, m, date) { return peerSlots(st, m).filter(({ t, x }) => isOff(t, x.id, date)).map(({ t }) => t.team.trim() || T('다른 팀')); }
+// 평소 인원을 바꿀 때: 이 달(from) 전의 배정표는 그대로 남게 지난 날짜마다 지금 인원을 적어 둬요
+function pinNeed(s, from, roles) {
+  const months = new Set();
+  [s.plan, s.needBy, s.polls, s.answered, s.extra, s.removed, s.off].forEach(o => Object.keys(o || {}).forEach(k => { if (/^\d{4}-\d{2}/.test(k)) months.add(k.slice(0, 7)); }));
+  Object.values(s.off || {}).forEach(l => l.forEach(d => months.add(monthOf(d))));
+  const pin = d => { s.needBy[d] = Object.assign({}, s.needBy[d], Object.fromEntries(roles.map(r => [r.id, needFor(s, d, r)]))); };
+  months.forEach(m => { if (m < from) { monthDates(s, m).forEach(pin); Object.keys(s.plan).filter(d => monthOf(d) === m).forEach(pin); } });
+}
+// 역할의 하루 인원이 바뀌는 첫 달: 보고 있는 달부터. 지난달이나 먼 달을 보고 있으면 이번 달·다음 달로 맞춰요
+const needFrom = st => { const nx = nextMonthNow(), now = addMonth(nx, -1); return st.month < now ? now : st.month > nx ? nx : st.month; };
+// 하루 인원을 n명으로 줄이면 배정표에서 빠지는 자리 수
+const needLoss = (st, r, n) => Object.keys(st.plan).filter(d => monthOf(d) >= needFrom(st) && !(st.needBy[d] && st.needBy[d][r.id] != null)).reduce((a, d) => a + Math.max(0, getSlots(st, d, r).filter(s => s.m != null).length - n), 0);
+// − 1명 + (1~10명). 누르면 그 자리에서 숫자만 바뀌어요
+function needStep(o) {
+  const out = h('output', { 'aria-live': 'polite' });
+  const btn = (k, by) => h('button', { type: 'button', class: 'icon-btn line', fk: k + o.fk, 'aria-label': T(by < 0 ? '{role} 줄이기' : '{role} 늘리기', { role: o.name() }), onclick: () => { o.set(Math.max(1, Math.min(10, o.get() + by))); paint(); } }, icon(by < 0 ? 'minus' : 'plus'));
+  const dn = btn('nd:', -1), up = btn('nu:', 1);
+  const paint = () => { const n = o.get(); out.textContent = ppl(n); dn.disabled = n <= 1; up.disabled = n >= 10; };
+  paint();
+  return h('span', { class: 'step', role: 'group', 'aria-label': T('하루 인원') }, dn, out, up);
+}
 // 고정 멤버는 평소 인원만큼, 서브는 한 명만 필요한 역할에서만 써요
 const fixOf = r => ({ main: (r.fix || []).slice(0, r.need), sub: r.need === 1 && r.fix && r.sub ? r.sub : null });
 function autoAssign(st, month) {
@@ -1872,11 +1898,7 @@ function askNeedAll(date) {
   const sum = nums.map(x => T('{role} {n}명', { role: x.r.name, n: Math.max(1, x.n) })).join(', ');
   confirmDlg(T('모든 날에 적용'), T('{sum}으로 모든 날의 기본을 바꿔요. {month} 이후에 날짜마다 따로 정한 인원은 지워져요. 지난달 배정표는 그대로예요.', { sum, month: labelM(from) }) + (nums.some(x => x.n === 0) ? ' ' + T('0명인 역할은 1명으로 적용돼요.') : '') + ' ' + T('되돌릴 수 없어요.') + ' ' + T('모든 날에 적용할까요?'), T('적용하기'), () => {
     commitSlots(s => {
-      const months = new Set();
-      [s.plan, s.needBy, s.polls, s.answered, s.extra, s.removed, s.off].forEach(o => Object.keys(o || {}).forEach(k => { if (/^\d{4}-\d{2}/.test(k)) months.add(k.slice(0, 7)); }));
-      Object.values(s.off || {}).forEach(l => l.forEach(d => months.add(monthOf(d))));
-      const pin = d => { s.needBy[d] = Object.fromEntries(s.roles.map(r => [r.id, needFor(s, d, r)])); };
-      months.forEach(m => { if (m < from) { monthDates(s, m).forEach(pin); Object.keys(s.plan).filter(d => monthOf(d) === m).forEach(pin); } });
+      pinNeed(s, from, s.roles);
       Object.keys(s.needBy).forEach(d => { if (d >= from + '-01') delete s.needBy[d]; });
       nums.forEach(x => { const r = s.roles.find(y => y.id === x.r.id); if (r) r.need = Math.max(1, Math.min(10, x.n)); });
     });
@@ -4528,21 +4550,22 @@ function viewNewTeam() {
   tn.addEventListener('input', () => { d.name = tn.value; });
   const nameSec = h('section', { class: 'sec compact' }, h('label', { class: 'fld', for: 'ntName', text: T('팀 이름') }), tn, errBox('ntName'));
   const head = [...root.childNodes], mid = h('div', {}, nameSec);
-  // 역할: 입력 줄 아래에 넣은 역할이 뱃지로 쌓여요 (입력 줄은 제자리에 있어요)
+  // 역할: 입력 줄 아래에 넣은 역할이 한 줄씩 쌓이고, 줄마다 하루 인원을 정해요 (입력 줄은 제자리에 있어요)
   const rin = markField(h('input', { type: 'text', id: 'ntRole', maxlength: '12', value: d.roleIn, placeholder: T('예: 안내'), 'aria-label': T('새 역할 이름'), fk: 'ntRole' }), 'ntRole');
   rin.addEventListener('input', () => { d.roleIn = rin.value; });
   const addR = () => {
     const v = rin.value.trim().slice(0, 12);
     if (!v) { setFieldErr('ntRole', T('역할 이름을 적어 주세요.')); return; }
     if (d.roles.some(x => sameRole(x.name, v))) { setFieldErr('ntRole', T('같은 이름의 역할이 있어요.')); return; }
-    clearFieldErr('ntRole'); d.roles.push({ id: uid('r'), name: v }); d.roleIn = ''; clearTyped('ntRole'); render(); refocusField($('main').querySelector('#ntRole'));
+    clearFieldErr('ntRole'); d.roles.push({ id: uid('r'), name: v, need: 1 }); d.roleIn = ''; clearTyped('ntRole'); render(); refocusField($('main').querySelector('#ntRole')); reveal($('main').querySelector('#ntRoleList .need-row:last-child'));
   };
   rin.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addR(); } });
-  const rl = h('div', { class: 'rolechips', id: 'ntRoleChips' });
-  d.roles.forEach(r => rl.append(h('button', { class: 'chip sm badge', fk: 'ntrd:' + r.id, 'aria-label': T('{role} 역할 빼기', { role: r.name }), onclick: () => { d.roles = d.roles.filter(x => x.id !== r.id); render(); } }, h('span', { text: r.name }), icon('x', 'sm'))));
+  const rl = h('div', { class: 'rlist', id: 'ntRoleList' });
+  d.roles.forEach(r => rl.append(h('div', { class: 'need-row' }, h('div', { class: 'nm', text: r.name }), needStep({ fk: r.id, name: () => r.name, get: () => r.need, set: n => { r.need = n; } }),
+    h('button', { type: 'button', class: 'icon-btn rx', fk: 'ntrd:' + r.id, 'aria-label': T('{role} 역할 빼기', { role: r.name }), onclick: () => { d.roles = d.roles.filter(x => x.id !== r.id); render(); } }, icon('x', 'sm')))));
   mid.append(h('section', { class: 'sec compact' }, h('h2', { text: T('역할') }),
     h('p', { class: 'hint', text: T('역할이 없으면 배정표를 짤 수 없어요. 나중에 팀 관리에서도 추가할 수 있어요.') }),
-    h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, rin), h('button', { class: 'btn ghost', fk: 'ntaddrole', text: T('추가'), onclick: addR })), errBox('ntRole'), d.roles.length ? rl : null));
+    h('div', { class: 'row stick' }, h('div', { class: 'grow' }, rin), h('button', { class: 'btn ghost', fk: 'ntaddrole', text: T('추가'), onclick: addR })), errBox('ntRole'), d.roles.length ? [h('p', { class: 'hint', style: 'margin-top:0.75rem', text: T('하루에 필요한 인원을 역할마다 정해 주세요.') }), rl] : null));
   // 팀원
   const min = markField(h('input', { type: 'text', id: 'ntMember', maxlength: '20', value: d.memberIn, placeholder: T('이름'), 'aria-label': T('팀원 이름'), fk: 'ntMember' }), 'ntMember');
   min.addEventListener('input', () => { d.memberIn = min.value; });
@@ -4561,7 +4584,7 @@ function createNewTeam() {
   const bad = t => { setFieldErr('ntName', t); };
   if (!name) return bad(T('팀 이름을 먼저 적어 주세요.'));
   if (!d.reset && R.teams.some(t => t.team.trim() === name)) return bad(T('같은 이름의 팀이 있어요.'));
-  if (d.roleIn.trim()) d.roles.push({ id: uid('r'), name: d.roleIn.trim().slice(0, 12) });
+  if (d.roleIn.trim()) d.roles.push({ id: uid('r'), name: d.roleIn.trim().slice(0, 12), need: 1 });
   const roles = d.roles.filter((x, i) => d.roles.findIndex(y => sameRole(x.name, y.name)) === i);
   const names = d.members.slice(); const extra = d.memberIn.trim().slice(0, 20); if (extra && !names.includes(extra)) names.push(extra);
   const mo = state.month, linked = [];
@@ -4570,7 +4593,7 @@ function createNewTeam() {
   commitRoot(r => {
     if (replace) { r.teams = []; r.people = []; }
     const t = newTeam(name); t.month = mo; t.createdAt = Date.now();
-    t.roles = roles.map(x => ({ id: uid('r'), name: x.name.trim(), need: 1 }));
+    t.roles = roles.map(x => ({ id: uid('r'), name: x.name.trim(), need: x.need || 1 }));
     names.forEach(n => {
       let pid = null; const peer = r.teams.flatMap(x => x.members).find(m => m.name === n);
       if (peer && peer.personId) { pid = peer.personId; linked.push(n); }
@@ -4872,41 +4895,51 @@ function rolesSection(st) {
   };
   rin.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addRole(); } });
   const chips = h('div', { class: 'rolechips' });
-  st.roles.forEach(r => chips.append(h('button', { class: 'chip sm badge', fk: 'role:' + r.id, 'aria-label': T('{role} 역할 고치기', { role: r.name }), onclick: () => askEditRole(st, r) }, h('span', { text: r.name }), icon('pencil', 'sm'))));
+  st.roles.forEach(r => chips.append(h('button', { class: 'chip sm badge', fk: 'role:' + r.id, 'aria-label': T('{role} 역할 고치기', { role: r.name }) + ', ' + T('하루 인원') + ' ' + ppl(r.need), onclick: () => askEditRole(st, r) }, h('span', {}, r.name, h('span', { class: 'cnt', text: ' ' + ppl(r.need) })), icon('pencil', 'sm'))));
   return h('section', { class: 'sec compact' }, h('h2', { text: T('역할') }),
-    st.roles.length ? null : h('p', { class: 'hint attn', text: T('역할이 없으면 배정표를 짤 수 없어요. 아래에서 역할을 추가해 주세요.') }),
+    st.roles.length ? h('p', { class: 'hint', text: T('숫자는 하루에 필요한 인원이에요. 눌러서 바꿀 수 있어요.') }) : h('p', { class: 'hint attn', text: T('역할이 없으면 배정표를 짤 수 없어요. 아래에서 역할을 추가해 주세요.') }),
     h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { class: 'grow' }, rin), h('button', { class: 'btn ghost', fk: 'addrole', text: T('추가'), onclick: addRole })), errBox('newRole'), st.roles.length ? chips : null);
 }
-function askEditRole(st, r) {
-  const inp = markField(h('input', { type: 'text', id: 'roleName', value: r.name, maxlength: '12', 'aria-label': T('역할 이름'), fk: 'rname' }), 'roleName');
+function askEditRole(st, r, draft) {
+  const inp = markField(h('input', { type: 'text', id: 'roleName', value: draft ? draft.name : r.name, maxlength: '12', 'aria-label': T('역할 이름'), fk: 'rname' }), 'roleName');
   // 고정 멤버: 자동으로 채울 때 먼저 넣을 사람. 서브는 한 명만 필요한 역할에서 고정 멤버가 못 하는 날에 들어가요
-  const cur = fixOf(r), one = r.need === 1, who = st.members.filter(m => m.roleIds.includes(r.id)).sort(byKo);
-  let main = cur.main, sub = cur.sub ? [cur.sub] : [];
+  const cur = fixOf(r), who = st.members.filter(m => m.roleIds.includes(r.id)).sort(byKo);
+  // 하루 인원을 줄이면 고정 멤버도 그만큼만 남기고, 서브는 한 명일 때만 써요. 창을 닫기 전에 다시 늘리면 고른 사람이 돌아와요
+  let need = draft ? draft.need : r.need, picked = draft ? draft.main : cur.main, subs = draft ? draft.sub : cur.sub ? [cur.sub] : [];
+  const mainOf = () => picked.slice(0, need), subOf = () => need === 1 && picked.length ? subs.filter(id => !mainOf().includes(id)) : [];
   const also = id => st.roles.filter(x => x.id !== r.id && fixOf(x).main.includes(id)).map(x => x.name);   // 다른 역할에도 고정된 사람
   const opts = list => list.map(m => ({ v: m.id, name: m.name, note: also(m.id).length ? T('{role} 고정', { role: also(m.id).join(', ') }) : '' }));
-  const mh = h('p', { class: 'hint' }), sh = h('p', { class: 'hint', text: T('고정 멤버가 못 하는 날에 들어가요.') });
+  const mh = h('p', { class: 'hint' }), sh = h('p', { class: 'hint', text: T('고정 멤버가 못 하는 날에 들어가요.') }), nh = h('p', { class: 'hint' });
   const paint = () => {
-    const dup = main.filter(id => also(id).length)[0];
+    nh.textContent = need === r.need ? T('하루만 다르면 배정표에서 날짜를 누르고 인원 조정을 써 주세요.') : T('{month}부터 적용돼요. 따로 정한 날은 그대로예요.', { month: labelM(needFrom(st)) });
+    const main = mainOf(), dup = main.filter(id => also(id).length)[0];
     mh.textContent = !who.length ? T('이 역할을 맡는 팀원이 없어요. 팀원 이름을 눌러 맡는 역할을 먼저 골라 주세요.')
       : dup ? T('{name}님은 {role}에도 고정돼 있어요. 하루에 한 역할에만 들어가요.', { name: who.find(m => m.id === dup).name, role: also(dup).join(', ') })
-      : T('배정표를 자동으로 채울 때 먼저 들어가요.') + (one ? '' : ' ' + T('{n}명까지 고를 수 있어요.', { n: r.need }));
+      : T('배정표를 자동으로 채울 때 먼저 들어가요.') + (need === 1 ? '' : ' ' + T('{n}명까지 고를 수 있어요.', { n: need }));
   };
   const none = T('정하지 않음');
-  const sbox = one ? pickBox({ fk: 'rsub', label: T('서브 고정 멤버'), none, max: 1, opts: () => opts(who.filter(m => !main.includes(m.id))), get: () => sub, set: v => { sub = v; }, off: () => !main.length }) : null;
-  const mbox = pickBox({ fk: 'rfix', label: T('고정 멤버'), none, max: r.need, opts: () => opts(who), get: () => main, set: v => { main = v; sub = main.length ? sub.filter(id => !main.includes(id)) : []; if (sbox) sbox.paint(); paint(); } });
+  const sbox = pickBox({ fk: 'rsub', label: T('서브 고정 멤버'), none, max: 1, opts: () => opts(who.filter(m => !mainOf().includes(m.id))), get: subOf, set: v => { subs = v; }, off: () => !picked.length });
+  const mo = { fk: 'rfix', label: T('고정 멤버'), none, max: need, opts: () => opts(who), get: mainOf, set: v => { picked = v; subs = subOf(); sbox.paint(); paint(); } }, mbox = pickBox(mo);
+  const sgrp = h('div', { class: 'fgrp', hidden: need !== 1 }, h('p', { class: 'fld', text: T('서브 고정 멤버') }), sbox.box, sh);
+  const step = needStep({ fk: 'need', name: () => r.name, get: () => need, set: n => { need = mo.max = n; sgrp.hidden = n !== 1; mbox.paint(); sbox.paint(); paint(); } });
   paint();
   const save = () => { const v = inp.value.trim().slice(0, 12);
     if (!v) { setFieldErr('roleName', T('역할 이름을 적어 주세요.')); return; }
     if (st.roles.some(x => x.id !== r.id && sameRole(x.name, v))) { setFieldErr('roleName', T('같은 이름의 역할이 있어요.')); return; }
     closeDlg();
-    const fixed = main.join() !== cur.main.join() || (sub[0] || null) !== cur.sub;
-    if (v !== r.name || fixed) commit(s => { const x = s.roles.find(y => y.id === r.id); if (!x) return; x.name = v;
-      if (fixed) { delete x.fix; delete x.sub; if (main.length) x.fix = main.slice(); if (sub.length) x.sub = sub[0]; } }, { quiet: true });
-    render(); };
+    const main = mainOf(), sub = subOf(), fixed = main.join() !== cur.main.join() || (sub[0] || null) !== cur.sub, from = needFrom(st);
+    const put = s => { const x = s.roles.find(y => y.id === r.id); if (!x) return; x.name = v;
+      if (need !== x.need) { pinNeed(s, from, [x]); x.need = need; }
+      if (fixed) { delete x.fix; delete x.sub; if (main.length) x.fix = main.slice(); if (sub.length) x.sub = sub[0]; } };
+    if (need === r.need) { if (v !== r.name || fixed) commit(put, { quiet: true }); render(); return; }
+    const back = () => askEditRole(st, r, { name: v, need, main: picked, sub: subs }), go = () => commitSlots(put, null, null, back), lost = need < r.need ? needLoss(st, r, need) : 0;
+    if (!lost) { go(); return; }
+    openDlg(T('하루 인원 줄이기'), h('p', { text: T('{role} 하루 인원을 {n}명으로 줄이면 {month}부터 배정된 {k}자리가 배정표에서 빠져요.', { role: v, n: need, month: labelM(from), k: lost }) + ' ' + T('되돌릴 수 없어요.') + ' ' + T('줄일까요?') }), [
+      h('button', { class: 'btn ghost', fk: 'nl-no', text: T('취소'), onclick: () => { closeDlg(); back(); } }), h('button', { class: 'btn fill red', fk: 'nl-ok', text: T('줄이기'), onclick: () => { closeDlg(); go(); } })]); };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
   openDlg(T('역할 고치기'), h('div', { style: 'display:grid;gap:20px' }, h('div', { class: 'fgrp' }, h('label', { class: 'fld', for: 'roleName', text: T('역할 이름') }), inp, errBox('roleName')),
-    h('div', { class: 'fgrp' }, h('p', { class: 'fld', text: T('고정 멤버') }), mbox.box, mh),
-    sbox ? h('div', { class: 'fgrp' }, h('p', { class: 'fld', text: T('서브 고정 멤버') }), sbox.box, sh) : null), [
+    h('div', { class: 'fgrp' }, h('div', { class: 'need-row flat' }, h('p', { class: 'fld', text: T('하루 인원') }), step), nh),
+    h('div', { class: 'fgrp' }, h('p', { class: 'fld', text: T('고정 멤버') }), mbox.box, mh), sgrp), [
     h('button', { class: 'btn ghost danger', style: 'margin-right:auto', fk: 'rdel:' + r.id, text: T('삭제'), onclick: () => { closeDlg(); confirmDlg(T('역할 삭제'), T('배정표에 들어간 {role} 이름과 팀원의 역할 표시도 함께 없어져요.', { role: r.name }) + ' ' + T('되돌릴 수 없어요.') + ' ' + T('{role} 역할을 삭제할까요?', { role: r.name }), T('삭제'), () => commitSlots(s => { s.roles = s.roles.filter(x => x.id !== r.id); s.members.forEach(m => { m.roleIds = m.roleIds.filter(x => x !== r.id); }); })); } }),
     h('button', { class: 'btn ghost', text: T('취소'), onclick: closeDlg }), h('button', { class: 'btn fill', fk: 'rname-ok', text: T('저장'), onclick: save })]);
 }

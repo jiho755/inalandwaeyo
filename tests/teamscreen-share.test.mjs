@@ -63,13 +63,13 @@ for (const w of [320, 360]) {
   await p.locator('#ntMember').fill('김서연'); await p.locator('#ntMember').press('Enter');
   ok((await p.locator('#ntMemberErr').innerText()).includes('이미 있는 이름이에요'), 'duplicate draft member skipped (inline under the field)');
   await p.locator('button[data-fk=ntbulk]').click(); await p.locator('#bulk').fill('김지우, 최지호'); await p.locator('dialog[open] button[data-fk=addbulk]').click();
-  ok((await p.locator('.rolechips:not(#ntRoleChips) .chip').count()) === 3 && (await p.locator('#ntRoleChips .chip').count()) === 2, 'draft shows 2 role chips (one removed) and 3 member chips');
+  ok((await p.locator('.rolechips .chip').count()) === 3 && (await p.locator('#ntRoleList .need-row').count()) === 2, 'draft shows 2 role rows (one removed) and 3 member chips');
   ok((await p.evaluate(() => localStorage.getItem('rota.v1'))) === before && (await root(p)).teams.length === 2, 'nothing saved before 팀 만들기');
   // leaving with content asks once
   await tab(p, '배정표');
   ok((await dlgText(p)).includes('만들던 팀을 삭제할까요?'), 'leaving by tab asks to discard');
   await p.locator('dialog[open] button[data-fk=nt-keep]').click();
-  ok((await p.locator('#ntName').inputValue()) === '신규팀' && (await p.locator('.rolechips:not(#ntRoleChips) .chip').count()) === 3 && (await p.locator('#ntRoleChips .chip').count()) === 2, 'keep writing keeps the draft');
+  ok((await p.locator('#ntName').inputValue()) === '신규팀' && (await p.locator('.rolechips .chip').count()) === 3 && (await p.locator('#ntRoleList .need-row').count()) === 2, 'keep writing keeps the draft');
   await p.locator('button[data-fk=ntback]').click(); ok((await dlgText(p)).includes('만들던 팀을 삭제할까요?'), 'back link asks too'); await p.locator('dialog[open] button[data-fk=nt-keep]').click();
   // create
   await p.locator('button[data-fk=ntcreate]').click();

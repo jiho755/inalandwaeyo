@@ -353,7 +353,7 @@ await p.evaluate(x => window.__rota.setRoot(JSON.parse(x)), rootBeforeAdd);
   const { p } = await dev({ w: 360 });
   await tab(p, '팀 관리'); await p.locator('button[data-fk=teamadd]').click();
   await p.fill('#ntName', '순서팀'); await p.fill('#ntRole', '진행'); await p.locator('#ntRole').press('Enter'); await p.fill('#ntRole', '건반'); await p.locator('#ntRole').press('Enter');
-  const o1 = await p.evaluate(() => { const c = document.querySelector('#ntRoleChips'), i = document.querySelector('#ntRole'); return { chips: c.querySelectorAll('.chip').length, before: !!(c.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING), cy: c.getBoundingClientRect().bottom, iy: i.getBoundingClientRect().top }; });
+  const o1 = await p.evaluate(() => { const c = document.querySelector('#ntRoleList'), i = document.querySelector('#ntRole'); return { chips: c.querySelectorAll('.need-row').length, before: !!(c.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING), cy: c.getBoundingClientRect().bottom, iy: i.getBoundingClientRect().top }; });
   ok(o1.chips === 2 && !o1.before && o1.cy > o1.iy, 'new-team screen: input row first, added role badges below', o1);
   await p.screenshot({ path: SHOT + 'roles-new-team-360-light.png' });
   await p.locator('button[data-fk=ntcreate]').click(); await p.waitForSelector('#newRole');

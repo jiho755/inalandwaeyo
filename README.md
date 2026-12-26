@@ -59,11 +59,15 @@ npm run build
 
 ## 안드로이드 앱 (팀장용)
 
-`android/`는 Kotlin 웹뷰 앱이에요. 화면은 그대로 https://inalandwaeyo.zihozium.com/ 을 열고, 앱이 하는 일은 구글 로그인(Credential Manager), 복사, 공유하기, 뒤로 가기, 지문·얼굴 확인(`biometric`, androidx.biometric), 상태 표시줄 색(`theme`), 답 알림(`pushToken`, `pushPermission`)뿐이에요. 앱 버전은 1.3.8(versionCode 13)이에요. 1.3.6부터 폰 설정에서 고른 글씨체(갤럭시 글꼴)를 앱이 웹에 넘겨 줘요(`PhoneFont.kt`, 웹은 `font.js`). 켤 때 로딩 화면(`StartCover.kt`)은 1.3.5부터 앱이 직접 보여 주고, 웹의 로딩 화면은 브라우저와 예전 앱에서만 보여요. 웹은 예전 앱에서도 돌아가요(지문 항목만 숨겨져요). 팀원 페이지(`/r/`)는 앱 안에서 열지 않고 브라우저로 보내요. 웹 쪽 연결은 `index.html`의 `MateunjariNative`(앱 안에서만 생겨요)이고, 브라우저에서는 달라지는 게 없어요.
+`android/`는 Kotlin 웹뷰 앱이에요. 화면은 그대로 https://inalandwaeyo.zihozium.com/ 을 열고, 앱이 하는 일은 구글 로그인(Credential Manager), 복사, 공유하기, 뒤로 가기, 지문·얼굴 확인(`biometric`, androidx.biometric), 상태 표시줄 색(`theme`), 답 알림(`pushToken`, `pushPermission`)뿐이에요. 앱 버전은 1.4.0(versionCode 14)이에요. 1.3.6부터 폰 설정에서 고른 글씨체(갤럭시 글꼴)를 앱이 웹에 넘겨 줘요(`PhoneFont.kt`, 웹은 `font.js`). 켤 때 로딩 화면(`StartCover.kt`)은 1.3.5부터 앱이 직접 보여 주고, 웹의 로딩 화면은 브라우저와 예전 앱에서만 보여요. 웹은 예전 앱에서도 돌아가요(지문 항목만 숨겨져요). 팀원 페이지(`/r/`)는 앱 안에서 열지 않고 브라우저로 보내요. 웹 쪽 연결은 `index.html`의 `MateunjariNative`(앱 안에서만 생겨요)이고, 브라우저에서는 달라지는 게 없어요.
 
 - 만들기: 내 컴퓨터에는 안 깔아도 돼요. `android/`를 바꿔 올리면 GitHub Actions(`android.yml`)가 APK를 만들어 Artifacts의 `inalandwaeyo-test-apk`에 올려요. 직접 하려면 Android SDK와 Gradle 8.14.3으로 `cd android && gradle assembleDebug lintDebug testDebugUnitTest`.
 - 시험 앱: `com.zihozium.mateunjari.test`, 이름 "이날안돼요 시험". `android/test.keystore`(비밀번호 mateunjari-test, 별칭 test)로 서명해요. 시험 전용 키라서 저장소에 올려 뒀고, 배포에는 쓰지 않아요. 이 키의 SHA-1을 Firebase의 시험 앱에 등록해야 구글 로그인이 돼요.
-- 배포 앱: `com.zihozium.mateunjari`, 이름 "이날안돼요". 서명 키는 저장소에 두지 않고 환경 변수(`MATEUNJARI_KEYSTORE_PATH`, `MATEUNJARI_KEYSTORE_PASSWORD`, `MATEUNJARI_KEY_ALIAS`, `MATEUNJARI_KEY_PASSWORD`)로만 받아요. 없으면 `assembleRelease`는 일부러 멈춰요. 배포 키를 만들면 그 SHA-1도 Firebase에 등록해요.
+- 스토어 앱: `com.zihozium.inalandwaeyo`, 이름 "이날안돼요". 스토어에 한 번 올리면 이 이름은 바꿀 수 없어요. (시험 앱과 코드 묶음 이름은 예전 이름을 그대로 써요.)
+  - 처음 한 번: Google Cloud Shell에서 `tools/make-upload-key.sh`를 실행해요. 업로드 서명 키를 만들어 Secret Manager(`upload-keystore`, `upload-keystore-password`)에 넣고, Firebase에 스토어 앱과 SHA-1을 등록하고, 그 앱의 `google-services.json`(`play-google-services`)도 넣어 둬요. 읽을 수 있는 건 배포 계정 github-deploy뿐이에요.
+  - 만들기: `versionCode`를 올리고 `android/PLAY_RELEASE`를 고쳐 main에 올리면 `android-release.yml`이 AAB를 만들어 Artifacts의 `inalandwaeyo-play`에 올려요.
+  - 서명 키는 저장소에 두지 않고 환경 변수(`MATEUNJARI_KEYSTORE_PATH`, `MATEUNJARI_KEYSTORE_PASSWORD`, `MATEUNJARI_KEY_ALIAS`, `MATEUNJARI_KEY_PASSWORD`)로만 받아요. 없으면 일부러 멈춰요.
+  - 처음 올린 뒤에는 Play Console > 앱 무결성에 나오는 **앱 서명 키**의 SHA-1도 Firebase의 스토어 앱에 더해요. 빠지면 스토어에서 받은 앱에서만 구글 로그인이 안 돼요.
 - 로그인: `index.html`의 `WEB_CLIENT_ID`(웹 클라이언트 ID, 공개 값)로 앱이 구글 idToken을 받고, 웹 페이지가 `signInWithCredential`로 Firebase에 로그인해요. nonce는 쓰지 않아요.
 
 ## 알림 (팀원이 모두 답하면, 마감 전, 모이는 날 전)
@@ -75,7 +79,7 @@ npm run build
 처음 한 번 해 둘 일:
 
 1. Firebase 요금제를 Blaze로 바꿔요(함수 배포에 필요).
-2. Firebase 콘솔 > 프로젝트 설정에서 Android 앱 두 개(`com.zihozium.mateunjari`, `com.zihozium.mateunjari.test`)를 등록하고, **두 앱이 모두 들어 있는** `google-services.json`을 내려받아 `android/app/`에 넣어 올려요. 한쪽이 빠지면 그 앱의 빌드가 실패해요. 파일이 없어도 앱은 만들어지고, 알림만 꺼져요.
+2. Firebase 콘솔 > 프로젝트 설정에서 시험 앱(`com.zihozium.mateunjari.test`)을 등록하고 `google-services.json`을 내려받아 `android/app/`에 넣어 올려요. 스토어 앱의 설정은 위 스크립트가 넣어 둔 것을 빌드할 때 받아 와요. 파일이 없어도 앱은 만들어지고, 알림만 꺼져요.
 3. 배포는 키 없이 GitHub 신원으로 로그인해요(Workload Identity Federation, 저장소 번호 1500236470에 묶임). Google Cloud Shell에서 배포 계정 github-deploy와 연결을 한 번 만들어 두면, functions·firestore.rules가 바뀔 때 "Firebase 배포"가 자동으로 올려요.
 4. 예약 실행(`dailyNotices`)을 올리려면 배포 계정 github-deploy에 "Cloud Scheduler 관리자"(`roles/cloudscheduler.admin`) 역할이 있어야 해요.
 
@@ -96,6 +100,7 @@ node tests/teams3.test.mjs          # 임시 멤버, 두 기기 충돌(v2), 360p
 node tests/offtab.test.mjs         # 일정 취합 탭: 링크로만 받기, 재촉 문구, 직접 고치기
 node tests/sheets.test.mjs         # 아래에서 올라오는 시트(날짜 상세·모이는 날·직접 고치기·설정)와 움직임
 node tests/offsheet.test.mjs       # 날짜별로 못 하는 팀원 시트: 끌어서 펼치기·닫기, 공유한 뒤 수정하면 안내 숨기기
+node tests/role-need.test.mjs      # 역할마다 하루 인원: 팀 추가 화면, 역할 고치기, 지난달은 그대로, 줄일 때 확인
 node tests/off-seen.test.mjs       # 날짜별로 못 하는 팀원의 빨간 점: 열어 보면 사라지고, 못 하는 날이 새로 생기면 다시
 node tests/fixes-1225.test.mjs     # 배정표 아래쪽 배치, 모이는 요일 기본값, 초기화 버튼, 뱃지, 팀 추가, 비밀번호 화면
 node tests/choice-splash.test.mjs  # 어느 자료를 쓸까요(고르고 확인·초기화), 로딩 화면, 테마 색상, 링크 칸 자리

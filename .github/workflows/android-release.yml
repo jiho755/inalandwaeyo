@@ -1,0 +1,76 @@
+name: Android 스토어용 앱
+
+# 플레이 스토어에 올릴 파일(AAB)을 만들어요. android/PLAY_RELEASE 를 고쳐 main 에 올리거나, 여기서 직접 실행해요.
+# 서명 키는 저장소에 없고 Google Secret Manager 에만 있어요 (tools/make-upload-key.sh 가 만들어 둬요).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/PLAY_RELEASE'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # 키 없이 Google Cloud에 로그인 (Workload Identity Federation)
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - uses: actions/setup-java@v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK 라이선스 확인
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4.4.1
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Google Cloud 로그인 (키 없이)
+        uses: google-github-actions/auth@v2.1.10
+        with:
+          workload_identity_provider: projects/544560953810/locations/global/workloadIdentityPools/github/providers/github-provider
+          service_account: github-deploy@service-rota-f45ef.iam.gserviceaccount.com
+          create_credentials_file: true
+          export_environment_variables: true
+
+      # 비밀번호는 이 단계 안에서만 써요
+      - name: 스토어용 앱 만들기 (bundleRelease)
+        working-directory: android
+        run: |
+          set -euo pipefail
+          get() { gcloud secrets versions access latest --secret="$1" --project service-rota-f45ef --out-file="$2"; }
+          umask 077; D=$(mktemp -d "$RUNNER_TEMP/key.XXXXXX"); trap 'rm -rf "$D"' EXIT
+          get upload-keystore "$D/upload.p12"; get upload-keystore-password "$D/pw"; get play-google-services "$D/gs.json"
+          PW=$(cat "$D/pw"); echo "::add-mask::$PW"
+          cp "$D/gs.json" app/google-services.json; chmod 644 app/google-services.json
+          export MATEUNJARI_KEYSTORE_PATH="$D/upload.p12" MATEUNJARI_KEYSTORE_PASSWORD="$PW" MATEUNJARI_KEY_ALIAS=upload MATEUNJARI_KEY_PASSWORD="$PW"
+          gradle --no-daemon lintRelease testReleaseUnitTest bundleRelease
+
+      - name: 만든 파일 확인
+        working-directory: android/app/build/outputs/bundle/release
+        run: |
+          set -euo pipefail
+          ls -l app-release.aab
+          jarsigner -verify app-release.aab | tee /tmp/verify.txt; grep -q 'jar verified' /tmp/verify.txt
+          { echo '### 스토어용 앱'; echo '```'; keytool -printcert -jarfile app-release.aab | grep -E 'SHA1|SHA256' | sort -u
+            echo '들어 있는 네이티브 라이브러리(없으면 빈칸):'; unzip -l app-release.aab | grep '\.so$' || true; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          mv app-release.aab inalandwaeyo.aab
+
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: inalandwaeyo-play
+          path: android/app/build/outputs/bundle/release/inalandwaeyo.aab
+          if-no-files-found: error
+          retention-days: 30

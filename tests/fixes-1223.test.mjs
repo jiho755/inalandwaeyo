@@ -263,7 +263,7 @@ for (const [w, locale] of [[320, 'ko-KR'], [360, 'ko-KR'], [320, 'en-US']]) {
   await p.locator('#ntName').fill('역할팀');
   await p.locator('#ntRole').fill('MC'); await p.locator('#ntRole').press('Enter');
   await p.locator('#ntRole').fill(' mc '); await p.locator('#ntRole').press('Enter');
-  ok((await main(p)).includes('같은 이름의 역할이 있어요.') && (await p.locator('#ntRoleChips button').count()) === 1, 'new team: duplicate refused');
+  ok((await main(p)).includes('같은 이름의 역할이 있어요.') && (await p.locator('#ntRoleList .need-row').count()) === 1, 'new team: duplicate refused');
   await fk(p, 'ntcreate').click(); await p.waitForSelector('#newMember');
   ok((await gs(p)).roles.map(r => r.name).join() === 'MC', 'pending duplicate dropped on create', (await gs(p)).roles);
   await p.locator('#newRole').fill('mc'); await p.locator('#newRole').press('Enter');

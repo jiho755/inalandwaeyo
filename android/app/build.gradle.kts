@@ -23,11 +23,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.zihozium.mateunjari"
+        // 스토어에 올리는 이름이라 한 번 올리면 바꿀 수 없어요. (코드 묶음 이름 namespace 는 예전 그대로예요)
+        applicationId = "com.zihozium.inalandwaeyo"
         minSdk = 24
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.3.8"
+        versionCode = 14
+        versionName = "1.4.0"
     }
 
     signingConfigs {
@@ -50,7 +51,6 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".test"
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
@@ -70,6 +70,11 @@ android {
         abortOnError = true
         checkReleaseBuilds = false
     }
+}
+
+// 시험 앱은 이미 깔려 있는 앱에 이어서 업데이트되게 예전 이름을 그대로 써요
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { it.applicationId.set("com.zihozium.mateunjari.test") }
 }
 
 kotlin {

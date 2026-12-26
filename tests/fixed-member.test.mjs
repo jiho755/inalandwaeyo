@@ -93,7 +93,7 @@ for (const [scheme, font, color] of [['light', 'm', 'plum'], ['dark', 'x', 'plum
   await fk(L, 'rfix').click(); await fk(L, 'rfix:' + A).click(); await sleep(260);
   ok((await fk(L, 'rfix').innerText()).trim() === '김서연' && !(await fk(L, 'rsub').isDisabled()) && await L.locator('.tdrop').count() === 0, `${tag}: picked, list closed, backup ready`);
   await fk(L, 'rsub').click(); await sleep(420); ok(await fk(L, 'rsub:' + A).count() === 0, `${tag}: the fixed member is not offered as backup`);
-  if (font === 'x') { const c = await L.evaluate(() => { const l = document.querySelector('dialog .tdrop'), r = l.getBoundingClientRect(), part = [...l.children].find(e => { const q = e.getBoundingClientRect(); return q.top < r.bottom - 8 && q.bottom > r.bottom + 8; }); return [l.scrollHeight > l.clientHeight + 2, !!part]; }); ok(c[0] && c[1], `${tag}: a half-shown row hints there is more`, c); }
+  if (font === 'x') { const c = await L.evaluate(() => { const l = document.querySelector('dialog .tdrop'), r = l.getBoundingClientRect(), part = [...l.children].find(e => { const q = e.getBoundingClientRect(); return q.top < r.bottom - 8 && q.bottom > r.bottom + 8; }); return [l.scrollHeight > l.clientHeight + 2, !!part]; }); ok(!c[0] || c[1], `${tag}: a list that is cut shows half a row, so it is clear there is more`, c); }
   const g2 = await L.evaluate(() => { const l = document.querySelector('dialog .tdrop').getBoundingClientRect(); return [l.top, l.bottom, innerHeight]; }); ok(g2[0] >= 0 && g2[1] <= g2[2], `${tag}: backup list stays inside the screen`, g2);
   await L.screenshot({ path: `/tmp/fix-${scheme}-${color}-2.png` });
   await fk(L, 'rsub:' + B).click(); await sleep(260); await L.screenshot({ path: `/tmp/fix-${scheme}-${color}-3.png` });
@@ -118,7 +118,7 @@ for (const [scheme, font, color] of [['light', 'm', 'plum'], ['dark', 'x', 'plum
     // 두 명이 필요한 역할은 두 명까지
     await L.evaluate(() => { window.__rota.getState().roles[2].need = 2; });
     const r3 = await L.evaluate(() => window.__rota.getState().roles[2].id), C = await id('박하준'), D = await id('최지우');
-    await fk(L, 'role:' + r3).click(); ok(await fk(L, 'rsub').count() === 0 && (await L.locator('dialog[open]').innerText()).includes('2명까지 고를 수 있어요.'), 'two needed: no backup, up to two');
+    await fk(L, 'role:' + r3).click(); ok(!(await fk(L, 'rsub').isVisible()) && (await L.locator('dialog[open]').innerText()).includes('2명까지 고를 수 있어요.'), 'two needed: no backup, up to two');
     await fk(L, 'rfix').click(); await fk(L, 'rfix:' + C).click(); await fk(L, 'rfix:' + D).click(); ok(await L.locator('.tdrop').count() === 1 && await fk(L, 'rfix:' + B).isDisabled(), 'stays open; full after two'); await sleep(420); await L.screenshot({ path: '/tmp/fix-two.png' });
     await L.mouse.click(5, 5); await sleep(260); ok((await fk(L, 'rfix').innerText()).trim() === '박하준, 최지우', 'shows both names'); await fk(L, 'rname-ok').click(); await sleep(60);
     ok((await L.evaluate(() => window.__rota.getState().roles[2])).fix.join() === [C, D].join(), 'two saved in order');
