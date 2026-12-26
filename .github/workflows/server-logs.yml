@@ -27,7 +27,13 @@ jobs:
           export_environment_variables: true
 
       - name: 지금 다시 확인하기
-        run: gcloud scheduler jobs run firebase-schedule-refreshSubs-asia-northeast3 --location asia-northeast3 --project service-rota-f45ef 2>&1 | sed 's/^/LOG run /'; sleep 40
+        run: |
+          J=firebase-schedule-refreshSubs-asia-northeast3; P=service-rota-f45ef; OK=
+          for L in $(gcloud scheduler locations list --project $P --format='value(locationId)' 2>/dev/null) asia-northeast3 asia-northeast1 us-central1; do
+            if gcloud scheduler jobs run $J --location "$L" --project $P > /dev/null 2>&1; then echo "LOG ran in $L"; OK=1; break; fi
+          done
+          [ -n "$OK" ] || gcloud pubsub topics publish $J --project $P --message=check 2>&1 | sed 's/^/LOG /'
+          sleep 35
 
       - name: 최근 기록
         run: |
