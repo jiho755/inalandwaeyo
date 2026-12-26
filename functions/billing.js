@@ -21,8 +21,11 @@ const EMPTY = { plan: null, state: 'none', until: null, renews: false, trial: fa
 function playClient(auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/androidpublisher'] })) {
   async function call(url, more) {
     try { return (await auth.request({ url, timeout: 20000, ...more })).data; }
-    // 원래 오류에는 토큰이 든 주소가 있어서 상태 번호만 남겨요
-    catch (e) { throw Object.assign(new Error('play api failed'), { status: (e.response && e.response.status) || e.status || 0 }); }
+    // 원래 오류에는 토큰이 든 주소가 있어서 상태 번호와 이유 이름만 남겨요
+    catch (e) {
+      const err = (e.response && e.response.data && e.response.data.error) || {}, first = (err.errors || [])[0] || {};
+      throw Object.assign(new Error('play api failed'), { status: (e.response && e.response.status) || e.status || 0, reason: String(first.reason || err.status || '').slice(0, 60) });
+    }
   }
   return {
     get: token => call(`${API}/subscriptionsv2/tokens/${encodeURIComponent(token)}`, { method: 'GET' }),
@@ -130,7 +133,7 @@ async function handleClaim(deps, uid, claim) {
   let api;
   try { api = await deps.play.get(token); }
   catch (e) {
-    console.error('play check failed', e.status || '');
+    console.error('play check failed', e.status || '', e.reason || '');
     return setError(deps, uid, errorCode(e), claimAt);
   }
   const sub = toSub(api);
@@ -155,7 +158,7 @@ async function refreshUser(deps, uid) {
     let api;
     try { api = await play.get(t.token); }
     catch (e) {
-      console.error('play check failed', e.status || '');
+      console.error('play check failed', e.status || '', e.reason || '');
       if (errorCode(e) === 'retry') failed = true;
       // 구글에서 사라졌고 기간도 지났으면 끝난 것으로 봐요
       else if (!(ms(t.until) > now())) await save(deps, uid, t.token, { ...best([t], now()), state: 'expired', renews: false, trial: false });
@@ -205,6 +208,13 @@ async function refreshSubs(deps) {
   const due = s => (s.until != null && ms(s.until) <= now() + HOUR) || !(ms(s.checkedAt) > now() - 24 * HOUR);
   await eachPage(db.collection('subs').where('state', 'in', LIVE), docs => run(docs.filter(d => due(d.data())).map(d => d.id)));
   await eachPage(db.collection('subTokens').where('ackPending', '==', true), docs => run(docs.map(d => d.data().uid)));
+  // 살 때 구글에 묻지 못한 구매는 앱을 다시 열지 않아도 여기서 다시 물어요 (사흘 안에 확인하지 못하면 구글이 환불해요)
+  await eachPage(db.collection('subs').where('error', '==', 'retry'), async docs => {
+    for (const d of docs) {
+      try { const c = await db.doc(`subClaims/${d.id}`).get(); if (c.exists) await handleClaim(deps, d.id, c.data()); }
+      catch (e) { failures++; console.error('claim retry failed', e.code || e.name); }
+    }
+  });
   console.log('sub refresh', 'checked', done.size, 'failed', failures);
   return done.size;
 }

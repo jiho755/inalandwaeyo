@@ -341,6 +341,30 @@ test('다시 되면 retry 는 지우고, claim 의 오류는 남겨요', async (
   assert.equal(f.sub('b').error, 'other-account');
 });
 
+test('살 때 구글에 묻지 못한 구매는 매시간 다시 물어서 켜요', async () => {
+  const f = setup({ t1: 401 });
+  f.docs.set('subClaims/u1', { token: 't1', at: ts(NOW) });
+  await f.claim('u1', 't1');
+  assert.deepEqual([f.sub('u1').state, f.sub('u1').error, f.token('t1')], ['none', 'retry', undefined]);
+  f.clock += HOUR;
+  await refreshSubs(f);   // 아직 권한이 없어요
+  assert.deepEqual([f.sub('u1').state, f.sub('u1').error], ['none', 'retry']);
+  f.answers.t1 = api({ ack: 'PENDING' });
+  f.clock += HOUR;
+  await refreshSubs(f);
+  assert.deepEqual([f.sub('u1').state, f.sub('u1').error, f.token('t1').uid, f.sub('u1').claimAt.toMillis()], ['active', null, 'u1', NOW]);
+  assert.equal(f.calls.ack.length, 1);
+  // 계정을 지운 사람 것은 건너뛰어요
+  f.docs.set('subs/gone', { state: 'none', error: 'retry' });
+  await refreshSubs(f);
+  assert.equal(f.docs.has('subTokens/' + sha256('gone')), false);
+});
+
+test('오류 기록에는 상태와 이유 이름만 남겨요', async () => {
+  const play = playClient({ request: async () => { throw Object.assign(new Error('https://x/tokens/SECRET'), { response: { status: 401, data: { error: { errors: [{ reason: 'permissionDenied', message: 'SECRET' }] } } } }); } });
+  await assert.rejects(play.get('SECRET'), e => e.status === 401 && e.reason === 'permissionDenied' && !JSON.stringify([e.message, e]).includes('SECRET'));
+});
+
 test('구글에서 사라진 토큰은 기간이 지난 뒤에 끝난 것으로 해요', async () => {
   const f = setup();
   seed(f, 'past', { until: new Date(NOW - 1) });
